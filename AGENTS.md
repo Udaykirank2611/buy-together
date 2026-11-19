@@ -28,3 +28,6 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+- BuyTogether screens live in `src/bt/` (imported from github.com/Udaykirank2611/buytogether); thin TanStack route files in `src/routes/` render them with `ssr: false` because the store reads browser storage. Navigation goes through `src/bt/router.tsx`, an adapter over TanStack Router — never add react-router-dom.
+- `supabase-original/` holds the source repo's database migrations and functions for reference; they are not applied.

@@ -1,0 +1,840 @@
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from 'react'
+import {
+  Navigate,
+  useLocation,
+  useNavigate,
+  Link,
+  useSearchParams,
+} from '@/bt/router'
+import {
+  ArrowRight,
+  Check,
+  ChevronLeft,
+  Mail,
+  MessageCircle,
+  Phone,
+  KeyRound,
+  ShieldCheck,
+  LoaderCircle,
+} from 'lucide-react'
+import { client, isDemo, refresh, useMarket } from '../data/core'
+import {
+  AuthFrame,
+  DemoNote,
+  Field,
+  Header,
+  Preferences,
+  Submit,
+} from './Elements'
+import {
+  emailSchema,
+  identitySchema,
+  passwordSchema,
+  phoneSchema,
+  preferenceSchema,
+  safeNext,
+  signupPasswordSchema,
+} from './validation'
+import {
+  finishOnboarding,
+  googleLogin,
+  requestOtp,
+  requestRecovery,
+  resendSignup,
+  resetPassword,
+  signIn,
+  signUp,
+  verifyOtp,
+} from './service'
+import './auth.css'
+
+export function RequireAuth({ children }: { children: ReactNode }) {
+  const { ready, user, error } = useMarket()
+  const location = useLocation()
+  if (!ready || (error && !user)) return <AccessState error={error} />
+  if (!user)
+    return (
+      <Navigate
+        replace
+        to={
+          '/login?next=' +
+          encodeURIComponent(
+            safeNext(location.pathname + location.search + location.hash),
+          )
+        }
+      />
+    )
+  if (user.status === 'suspended') return <AccessState suspended />
+  return <>{children}</>
+}
+function AccessState({
+  error,
+  suspended,
+}: {
+  error?: string
+  suspended?: boolean
+}) {
+  return (
+    <section className="ba-access" aria-live="polite">
+      {suspended ? (
+        <ShieldCheck size={30} />
+      ) : error ? (
+        <KeyRound size={30} />
+      ) : (
+        <LoaderCircle className="ba-spin" size={30} />
+      )}
+      <h1>
+        {suspended
+          ? 'Account suspended'
+          : error
+            ? 'Unable to load your account'
+            : 'Opening your workspace…'}
+      </h1>
+      {suspended ? (
+        <>
+          <p>
+            Your account is currently suspended. Contact the marketplace
+            operator for a review.
+          </p>
+          <Link to="/">Return home</Link>
+        </>
+      ) : error ? (
+        <>
+          <p>{error}</p>
+          <button className="ba-secondary" onClick={() => void refresh()}>
+            Try again
+          </button>
+        </>
+      ) : null}
+    </section>
+  )
+}
+function useAction() {
+  const [busy, setBusy] = useState(false),
+    [error, setError] = useState(''),
+    [notice, setNotice] = useState('')
+  const locked = useRef(false)
+  async function run(fn: () => Promise<unknown>) {
+    if (locked.current) return
+    locked.current = true
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      await fn()
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Please try again.')
+    } finally {
+      locked.current = false
+      setBusy(false)
+    }
+  }
+  const feedback = (
+    <>
+      {error && (
+        <div className="ba-error" role="alert">
+          {error}
+        </div>
+      )}
+      {notice && (
+        <div className="ba-notice" role="status">
+          {notice}
+        </div>
+      )}
+    </>
+  )
+  return { busy, run, setError, setNotice, feedback }
+}
+function useCooldown(until: number) {
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    if (until <= Date.now()) return
+    setNow(Date.now())
+    const timer = window.setInterval(() => {
+      const time = Date.now()
+      setNow(time)
+      if (time >= until) window.clearInterval(timer)
+    }, 1000)
+    return () => window.clearInterval(timer)
+  }, [until])
+  return Math.max(0, Math.ceil((until - now) / 1000))
+}
+function GoogleMark() {
+  return (
+    <span className="ba-google" aria-hidden="true">
+      G
+    </span>
+  )
+}
+function Login({ next }: { next: string }) {
+  const navigate = useNavigate(),
+    action = useAction()
+  const [mode, setMode] = useState<'login' | 'forgot' | 'whatsapp' | 'sms'>(
+    'login',
+  )
+  const [email, setEmail] = useState(''),
+    [password, setPassword] = useState(''),
+    [remember, setRemember] = useState(true)
+  const [phone, setPhone] = useState('+91'),
+    [code, setCode] = useState(''),
+    [expires, setExpires] = useState(0),
+    [resendAt, setResendAt] = useState(0)
+  const cooldown = useCooldown(resendAt),
+    remaining = useCooldown(expires)
+  function switchMode(value: typeof mode) {
+    setMode(value)
+    setExpires(0)
+    setCode('')
+    action.setError('')
+    action.setNotice('')
+  }
+  async function sendCode() {
+    if (mode !== 'sms' && mode !== 'whatsapp') return
+    const parsed = phoneSchema.safeParse(phone)
+    if (!parsed.success) throw new Error(parsed.error.issues[0].message)
+    const ttl = await requestOtp(mode, parsed.data)
+    setPhone(parsed.data)
+    setCode('')
+    setExpires(Date.now() + ttl * 1000)
+    setResendAt(Date.now() + 60000)
+    action.setNotice(
+      'A verification code was requested for ' + parsed.data + '.',
+    )
+  }
+  function submit(e: FormEvent) {
+    e.preventDefault()
+    void action.run(async () => {
+      if (mode === 'forgot') {
+        await requestRecovery(emailSchema.parse(email))
+        action.setNotice(
+          'If this address has an account, a password reset link will arrive by email.',
+        )
+        return
+      }
+      if (mode === 'login') {
+        await signIn(email, password, remember)
+        navigate(next, { replace: true })
+        return
+      }
+      if (!expires) {
+        await sendCode()
+        return
+      }
+      if (!remaining)
+        throw new Error('This code has expired. Request a new code.')
+      await verifyOtp(mode, phone, code)
+      navigate('/auth/callback?next=' + encodeURIComponent(next), {
+        replace: true,
+      })
+    })
+  }
+  return (
+    <>
+      {' '}
+      {isDemo && <DemoNote />}
+      <Header
+        title={
+          mode === 'login'
+            ? 'Welcome back.'
+            : mode === 'forgot'
+              ? 'Reset your password'
+              : expires
+                ? 'Check your phone'
+                : mode === 'whatsapp'
+                  ? 'Continue with WhatsApp'
+                  : 'Continue with SMS'
+        }
+      >
+        {mode === 'login'
+          ? 'Sign in to find your next deal and pick up where you left off.'
+          : mode === 'forgot'
+            ? 'Enter the email address you use with BuyTogether.'
+            : expires
+              ? 'Enter the six-digit verification code to sign in.'
+              : 'Enter your phone number with the country code.'}
+      </Header>
+      {mode === 'login' && (
+        <>
+          <div className="ba-providers">
+            <button
+              className="ba-secondary"
+              disabled={action.busy}
+              onClick={() => switchMode('whatsapp')}
+            >
+              <MessageCircle size={18} className="ba-whatsapp" />
+              WhatsApp
+            </button>
+            <button
+              className="ba-secondary"
+              disabled={action.busy}
+              onClick={() => void action.run(() => googleLogin(next))}
+            >
+              <GoogleMark /> Google
+            </button>
+          </div>
+          <div className="ba-or">
+            <span />
+            or continue with email
+            <span />
+          </div>
+        </>
+      )}
+      <form className="ba-form" onSubmit={submit}>
+        {mode === 'login' || mode === 'forgot' ? (
+          <Field
+            label="Email address"
+            type="email"
+            autoComplete="email"
+            maxLength={254}
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="you@example.com"
+            required
+          />
+        ) : (
+          <Field
+            label="Phone number"
+            type="tel"
+            autoComplete="tel"
+            value={phone}
+            disabled={Boolean(expires)}
+            onChange={(e) => setPhone(e.target.value)}
+            required
+          />
+        )}
+        {mode === 'login' && (
+          <>
+            <Field
+              label="Password"
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+            />
+            <div className="ba-options">
+              {isDemo ? (
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={remember}
+                    onChange={(e) => setRemember(e.target.checked)}
+                  />
+                  Remember me
+                </label>
+              ) : (
+                <span />
+              )}
+              <button
+                className="ba-text"
+                type="button"
+                onClick={() => switchMode('forgot')}
+              >
+                Forgot password?
+              </button>
+            </div>
+          </>
+        )}
+        {expires > 0 && (
+          <>
+            <Field
+              label="Verification code"
+              inputMode="numeric"
+              pattern="[0-9]{6}"
+              maxLength={6}
+              autoComplete="one-time-code"
+              value={code}
+              onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+              hint={
+                remaining
+                  ? 'Expires in ' + Math.ceil(remaining / 60) + ' min.'
+                  : 'Code expired. Request another code.'
+              }
+              required
+            />
+            <button
+              type="button"
+              className="ba-text"
+              disabled={cooldown > 0 || action.busy}
+              onClick={() => void action.run(sendCode)}
+            >
+              {cooldown ? 'Resend in ' + cooldown + 's' : 'Resend code'}
+            </button>
+          </>
+        )}
+        {(mode === 'whatsapp' || mode === 'sms') && isDemo && (
+          <div className="ba-notice">
+            Phone sign-in requires a connected{' '}
+            {mode === 'sms' ? 'SMS' : 'WhatsApp'} provider. Email and the sample
+            buyer account are available in this demo.
+          </div>
+        )}
+        {action.feedback}
+        <Submit busy={action.busy}>
+          {mode === 'login'
+            ? 'Sign in'
+            : mode === 'forgot'
+              ? 'Send reset link'
+              : expires
+                ? 'Verify and sign in'
+                : 'Request verification code'}{' '}
+          <ArrowRight size={17} />
+        </Submit>
+      </form>
+      {mode === 'login' ? (
+        <>
+          <div className="ba-alt">
+            <button className="ba-text" onClick={() => switchMode('sms')}>
+              <Phone size={15} /> Use a phone number
+            </button>
+          </div>
+          <p className="ba-signlink">
+            New to BuyTogether?{' '}
+            <Link to={'/signup?next=' + encodeURIComponent(next)}>
+              Create an account
+            </Link>
+          </p>
+          {isDemo && (
+            <div className="ba-demo-entry">
+              <button
+                className="ba-secondary"
+                disabled={action.busy}
+                onClick={() =>
+                  void action.run(async () => {
+                    await signIn(
+                      'demo@buytogether.local',
+                      'BuyTogether123!',
+                      false,
+                    )
+                    navigate(next, { replace: true })
+                  })
+                }
+              >
+                Explore as a demo buyer <ArrowRight size={15} />
+              </button>
+              <Link
+                to="/login?next=%2Fadmin"
+                onClick={(e) => {
+                  e.preventDefault()
+                  void action.run(async () => {
+                    await signIn(
+                      'admin@buytogether.local',
+                      'BuyTogether123!',
+                      false,
+                    )
+                    navigate('/admin', { replace: true })
+                  })
+                }}
+              >
+                Open demo administration
+              </Link>
+            </div>
+          )}
+        </>
+      ) : (
+        <button
+          className="ba-text ba-return"
+          onClick={() => switchMode('login')}
+        >
+          <ChevronLeft size={16} /> Back to sign in
+        </button>
+      )}
+    </>
+  )
+}
+const initialProfile = {
+  name: '',
+  email: '',
+  phone: '+91',
+  city: 'Hyderabad',
+  state: 'Telangana',
+  interests: [] as string[],
+}
+function Signup({
+  next,
+  onboarding = false,
+}: {
+  next: string
+  onboarding?: boolean
+}) {
+  const { user } = useMarket(),
+    navigate = useNavigate(),
+    action = useAction()
+  const [step, setStep] = useState(1),
+    [details, setDetails] = useState({
+      ...initialProfile,
+      ...(onboarding && user
+        ? {
+            name: user.name,
+            city: user.city || 'Hyderabad',
+            state: user.state || 'Telangana',
+            interests: user.interests,
+          }
+        : {}),
+    })
+  const [password, setPassword] = useState(''),
+    [confirmation, setConfirmation] = useState(''),
+    [terms, setTerms] = useState(false),
+    [signedIn, setSignedIn] = useState(false),
+    [resendAt, setResendAt] = useState(0)
+  const cooldown = useCooldown(resendAt),
+    dialog = useRef<HTMLDialogElement>(null)
+  const edit = (p: Partial<typeof details>) =>
+    setDetails((v) => ({ ...v, ...p }))
+  function submit(e: FormEvent) {
+    e.preventDefault()
+    void action.run(async () => {
+      const schema =
+        onboarding || step === 2
+          ? preferenceSchema
+          : step === 1
+            ? identitySchema
+            : signupPasswordSchema
+      const validated = schema.safeParse({
+        ...details,
+        password,
+        confirmation,
+        terms,
+      })
+      if (!validated.success) throw new Error(validated.error.issues[0].message)
+      if (onboarding) {
+        if (!terms)
+          throw new Error('Review and accept the community terms to continue.')
+        await finishOnboarding({
+          name: details.name.trim(),
+          city: details.city,
+          state: details.state.trim(),
+          interests: details.interests,
+        })
+        navigate(next, { replace: true })
+        return
+      }
+      if (step === 3) {
+        const active = await signUp(
+          { ...details, ...identitySchema.parse(details), password },
+          next,
+        )
+        setSignedIn(active)
+        setResendAt(Date.now() + 60000)
+      }
+      setStep((s) => s + 1)
+    })
+  }
+  if (step === 4)
+    return (
+      <>
+        <div className="ba-success-icon">{signedIn ? <Check /> : <Mail />}</div>
+        <Header
+          title={signedIn ? 'Welcome to BuyTogether.' : 'Check your inbox.'}
+        >
+          {signedIn
+            ? 'Your buyer profile is ready. Explore offers and groups near ' +
+              details.city +
+              '.'
+            : 'Open the verification link sent to ' +
+              details.email +
+              ' to activate your account.'}
+        </Header>
+        {action.feedback}
+        {signedIn ? (
+          <Link className="ba-primary" to={next}>
+            Explore my dashboard <ArrowRight size={16} />
+          </Link>
+        ) : (
+          <button
+            className="ba-secondary"
+            disabled={action.busy || cooldown > 0}
+            onClick={() =>
+              void action.run(async () => {
+                await resendSignup(details.email, next)
+                setResendAt(Date.now() + 60000)
+                action.setNotice('Verification email requested.')
+              })
+            }
+          >
+            {cooldown
+              ? 'Resend available in ' + cooldown + 's'
+              : 'Resend verification email'}
+          </button>
+        )}
+      </>
+    )
+  return (
+    <>
+      {isDemo && <DemoNote />}
+      {!onboarding && (
+        <div className="ba-steps" aria-label={'Step ' + step + ' of 4'}>
+          {[1, 2, 3, 4].map((i) => (
+            <span key={i} className={i <= step ? 'active' : ''} />
+          ))}
+          <small>{step} / 4</small>
+        </div>
+      )}
+      <Header
+        title={
+          onboarding
+            ? 'Make yourself at home.'
+            : step === 1
+              ? 'Join BuyTogether.'
+              : step === 2
+                ? 'Where do you shop?'
+                : 'Secure your account.'
+        }
+      >
+        {onboarding || step === 2
+          ? 'Choose your city and interests to discover relevant buying groups and offers.'
+          : step === 1
+            ? 'Start with a few details to create your buyer profile.'
+            : 'Choose a strong password to keep your account private.'}
+      </Header>
+      <form className="ba-form" onSubmit={submit}>
+        {!onboarding && step === 1 && (
+          <>
+            <Field
+              label="Full name"
+              value={details.name}
+              onChange={(e) => edit({ name: e.target.value })}
+              autoComplete="name"
+              required
+              maxLength={80}
+            />
+            <Field
+              label="Email address"
+              type="email"
+              value={details.email}
+              onChange={(e) => edit({ email: e.target.value })}
+              autoComplete="email"
+              required
+            />
+            <Field
+              label="Phone number"
+              hint="Only used for your account. Your number stays private."
+              value={details.phone}
+              onChange={(e) => edit({ phone: e.target.value })}
+              type="tel"
+              autoComplete="tel"
+              required
+            />
+          </>
+        )}
+        {(onboarding || step === 2) && (
+          <Preferences {...details} includeName={onboarding} onChange={edit} />
+        )}
+        {!onboarding && step === 3 && (
+          <>
+            <Field
+              type="password"
+              label="Create password"
+              autoComplete="new-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              hint="Use at least 10 characters."
+              required
+            />
+            <Field
+              type="password"
+              label="Confirm password"
+              autoComplete="new-password"
+              value={confirmation}
+              onChange={(e) => setConfirmation(e.target.value)}
+              required
+            />
+          </>
+        )}
+        {(onboarding || step === 3) && (
+          <div className="ba-consent">
+            <label>
+              <input
+                type="checkbox"
+                checked={terms}
+                onChange={(e) => setTerms(e.target.checked)}
+                required
+              />
+              I accept the community terms.
+            </label>
+            <button
+              type="button"
+              className="ba-text"
+              onClick={() => dialog.current?.showModal()}
+            >
+              Read terms
+            </button>
+          </div>
+        )}
+        {action.feedback}
+        <Submit busy={action.busy}>
+          {onboarding
+            ? 'Save profile'
+            : step === 3
+              ? 'Create account'
+              : 'Continue'}{' '}
+          <ArrowRight size={16} />
+        </Submit>
+      </form>
+      {!onboarding && step > 1 && (
+        <button
+          className="ba-text ba-return"
+          onClick={() => {
+            setStep(step - 1)
+            action.setError('')
+          }}
+        >
+          <ChevronLeft size={15} /> Previous step
+        </button>
+      )}
+      {!onboarding && (
+        <p className="ba-signlink">
+          Already a member?{' '}
+          <Link to={'/login?next=' + encodeURIComponent(next)}>Sign in</Link>
+        </p>
+      )}
+      <dialog className="ba-dialog" ref={dialog}>
+        <h2>Community terms</h2>
+        <p>
+          Share accurate listings, communicate respectfully, and report
+          misleading offers. Use public meeting places and keep personal details
+          private.
+        </p>
+        <p>
+          Joining a group expresses interest. Buyers agree on prices directly
+          with sellers and pay sellers directly. Target discounts are estimates.
+        </p>
+        <button className="ba-primary" onClick={() => dialog.current?.close()}>
+          Close
+        </button>
+      </dialog>
+    </>
+  )
+}
+function Callback({ next }: { next: string }) {
+  const navigate = useNavigate(),
+    [error, setError] = useState('')
+  useEffect(() => {
+    let active = true
+    async function complete() {
+      if (!client)
+        throw new Error('Provider sign-in needs a configured Supabase project.')
+      const params = new URLSearchParams(window.location.hash.slice(1))
+      const problem =
+        new URLSearchParams(window.location.search).get('error_description') ||
+        params.get('error_description')
+      if (problem) throw new Error(problem)
+      const { data, error } = await client.auth.getSession()
+      if (error) throw error
+      if (!data.session)
+        throw new Error(
+          'This sign-in link has expired. Sign in again to request a new link.',
+        )
+      await refresh()
+      if (active)
+        navigate(
+          data.session.user.user_metadata.onboarding_complete
+            ? next
+            : '/auth/onboarding?next=' + encodeURIComponent(next),
+          { replace: true },
+        )
+    }
+    void complete().catch((e) => {
+      if (active) setError(e.message)
+    })
+    return () => {
+      active = false
+    }
+  }, [next, navigate])
+  return (
+    <>
+      <Header title={error ? 'Check your sign-in link' : 'Finishing sign-in…'}>
+        {error || 'We’re opening your buyer workspace.'}
+      </Header>
+      {error && (
+        <Link
+          className="ba-secondary"
+          to={'/login?next=' + encodeURIComponent(next)}
+        >
+          Return to sign in
+        </Link>
+      )}
+    </>
+  )
+}
+function Recovery() {
+  const action = useAction(),
+    [password, setPassword] = useState(''),
+    [confirmation, setConfirmation] = useState(''),
+    [done, setDone] = useState(false)
+  return (
+    <>
+      <Header title={done ? 'Password updated.' : 'Choose a new password.'}>
+        {done
+          ? 'Your account is ready to open.'
+          : 'Use the recovery link from your email to set your new password.'}
+      </Header>
+      {done ? (
+        <Link className="ba-primary" to="/dashboard">
+          Open dashboard
+        </Link>
+      ) : (
+        <form
+          className="ba-form"
+          onSubmit={(e) => {
+            e.preventDefault()
+            void action.run(async () => {
+              const parsed = passwordSchema.safeParse(password)
+              if (!parsed.success)
+                throw new Error(parsed.error.issues[0].message)
+              if (password !== confirmation)
+                throw new Error('The passwords must match.')
+              await resetPassword(password)
+              setDone(true)
+            })
+          }}
+        >
+          <Field
+            label="New password"
+            type="password"
+            value={password}
+            autoComplete="new-password"
+            onChange={(e) => setPassword(e.target.value)}
+            required
+          />
+          <Field
+            label="Confirm new password"
+            type="password"
+            value={confirmation}
+            autoComplete="new-password"
+            onChange={(e) => setConfirmation(e.target.value)}
+            required
+          />
+          {action.feedback}
+          <Submit busy={action.busy}>Update password</Submit>
+        </form>
+      )}
+    </>
+  )
+}
+export default function Auth() {
+  const { pathname } = useLocation(),
+    [params] = useSearchParams(),
+    next = safeNext(params.get('next'))
+  const content =
+    pathname === '/signup' ? (
+      <Signup next={next} />
+    ) : pathname === '/auth/onboarding' ? (
+      <RequireAuth>
+        <Signup next={next} onboarding />
+      </RequireAuth>
+    ) : pathname === '/auth/callback' ? (
+      <Callback next={next} />
+    ) : pathname === '/auth/reset' ? (
+      <Recovery />
+    ) : (
+      <Login next={next} />
+    )
+  return <AuthFrame>{content}</AuthFrame>
+}

@@ -1,0 +1,400 @@
+import { useEffect, useRef, useState } from 'react'
+import { Link } from '@/bt/router'
+import { animate, motion, useReducedMotion } from 'framer-motion'
+import {
+  ArrowRight,
+  ArrowUpRight,
+  CarFront,
+  ChevronDown,
+  ChevronRight,
+  CirclePlay,
+  GitMerge,
+  HandCoins,
+  MapPin,
+  Menu,
+  ShoppingBag,
+  Tag,
+  UsersRound,
+} from 'lucide-react'
+import { calculateSavings, money, useMarket } from '../data'
+import Brand from '../components/Brand'
+import { Dialog } from '../components/ui/Dialog'
+import { Avatars, catalog, image, Progress } from './common'
+const nav = [
+  ['Home', '#top'],
+  ['How It Works', '#how-it-works'],
+  ['Explore Deals', '#deals'],
+  ['Group Buying', '#group-buying'],
+  ['Categories', '#categories'],
+  ['FAQ', '#faq'],
+]
+export function Navigation() {
+  const [open, setOpen] = useState(false),
+    [scrolled, setScrolled] = useState(false),
+    [active, setActive] = useState('#top')
+  const { user } = useMarket()
+  useEffect(() => {
+    const changed = () => {
+      setScrolled(window.scrollY > 12)
+      let link = '#top'
+      for (const [, id] of nav) {
+        const el = document.getElementById(id.slice(1))
+        if (el && el.getBoundingClientRect().top <= 160) link = id
+      }
+      setActive(link)
+    }
+    changed()
+    window.addEventListener('scroll', changed, { passive: true })
+    return () => window.removeEventListener('scroll', changed)
+  }, [])
+  return (
+    <header className={'bt-header' + (scrolled ? ' scrolled' : '')}>
+      <div className="bt-home-wrap bt-header-inner">
+        <a href="#top" aria-label="BuyTogether home">
+          <Brand />
+        </a>
+        <nav className="bt-desktop-nav" aria-label="Main navigation">
+          {nav.map(([label, url]) => (
+            <a key={url} className={active === url ? 'active' : ''} href={url}>
+              {label}
+            </a>
+          ))}
+        </nav>
+        <div className="bt-nav-actions">
+          {user ? (
+            <Link className="bt-btn" to="/dashboard">
+              Dashboard <ArrowRight />
+            </Link>
+          ) : (
+            <>
+              <Link className="bt-login" to="/login">
+                Log in
+              </Link>
+              <Link className="bt-btn" to="/signup">
+                Get Started <ArrowRight />
+              </Link>
+            </>
+          )}
+          <button
+            className="bt-menu"
+            aria-label="Open navigation"
+            onClick={() => setOpen(true)}
+          >
+            <Menu />
+          </button>
+        </div>
+      </div>
+      <Dialog open={open} onOpenChange={setOpen} title="BuyTogether" drawer>
+        <nav className="bt-home-mobile-nav" aria-label="Mobile navigation">
+          {nav.map(([label, url]) => (
+            <a key={url} href={url} onClick={() => setOpen(false)}>
+              {label}
+              <ChevronRight size={16} />
+            </a>
+          ))}
+          <Link to={user ? '/dashboard' : '/login'}>
+            {user ? 'Dashboard' : 'Log in'}
+            <ArrowRight size={16} />
+          </Link>
+        </nav>
+      </Dialog>
+    </header>
+  )
+}
+export function Hero({
+  city,
+  chooseCity,
+}: {
+  city: string
+  chooseCity: () => void
+}) {
+  const { mode, offers, groups } = useMarket()
+  const o =
+      offers.find((o) => o.title.includes('Nike') && o.city === city) ||
+      offers.find((o) => o.city === city),
+    g = groups.find((g) => g.category === 'Cars' && g.city === city)
+  return (
+    <section className="bt-hero" aria-labelledby="hero-title">
+      <div className="bt-home-wrap bt-hero-grid">
+        <div className="bt-hero-copy">
+          <button className="bt-location-pill" onClick={chooseCity}>
+            <MapPin size={15} />
+            <span>
+              Discover savings near <b>{city}</b>
+            </span>
+            <ChevronDown size={14} />
+          </button>
+          <h1 id="hero-title">
+            Why pay more
+            <br />
+            when we can
+            <br />
+            <em>buy together?</em>
+          </h1>
+          <p>
+            Join nearby shoppers, split amazing offers, and unlock better deals
+            on everything from everyday essentials to your dream car.
+          </p>
+          <div className="bt-hero-actions">
+            <a className="bt-btn" href="#deals">
+              Explore Offers <ArrowRight />
+            </a>
+            <Link className="bt-btn outline" to="/dashboard/groups/new">
+              <UsersRound />
+              Start a Buying Group
+            </Link>
+          </div>
+          <a className="bt-how-link" href="#how-it-works">
+            <CirclePlay size={17} />
+            See how it works
+          </a>
+        </div>
+        <div className="bt-stage">
+          <div className="bt-stage-photo">
+            <img
+              src={image('hero')}
+              srcSet="/images/hero-480.webp 480w, /images/hero-800.webp 800w, /images/hero.webp 1400w"
+              sizes="(max-width: 700px) 90vw, (max-width: 1500px) 46vw, 680px"
+              width="1400"
+              height="933"
+              fetchPriority="high"
+              alt="Silver SUV, coral running shoe and a teal shopping bag on studio display stands"
+            />
+          </div>
+          <div className="bt-stage-dots" aria-hidden="true" />
+          <span className="bt-spark a" aria-hidden="true">
+            ✦
+          </span>
+          <span className="bt-spark b" aria-hidden="true">
+            ✦
+          </span>
+          {g && (
+            <motion.div
+              initial={{ y: 6 }}
+              animate={{ y: 0 }}
+              transition={{ duration: 0.6 }}
+              className="bt-group-float"
+            >
+              <Link to={'/dashboard/groups/' + g.id}>
+                <span className="bt-tag blue">
+                  <UsersRound size={12} />
+                  Buying group
+                </span>
+                <strong>
+                  {g.title} {g.variant}
+                </strong>
+                <span className="bt-mini-progress">
+                  <Avatars count={3} />
+                  <small>
+                    {g.joined}/{g.capacity} buyers
+                  </small>
+                </span>
+                <Progress value={g.joined} total={g.capacity} />
+                <span className="bt-float-foot">
+                  Target saving <b>{money(g.targetDiscount)}</b>
+                  <ArrowUpRight size={13} />
+                </span>
+              </Link>
+            </motion.div>
+          )}
+          {o && (
+            <motion.div
+              className="bt-offer-float"
+              initial={{ y: 6 }}
+              animate={{ y: 0 }}
+              transition={{ duration: 0.55, delay: 0.12 }}
+            >
+              <Link to={'/dashboard/offers/' + o.id}>
+                <span className="bt-mini-photo">
+                  <img
+                    loading="lazy"
+                    fetchPriority="low"
+                    src={
+                      o.image === image('sneakers')
+                        ? image('sneakers-small')
+                        : o.image
+                    }
+                    alt=""
+                  />
+                </span>
+                <span>
+                  <small className="bt-green">
+                    <span className="bt-dot" />
+                    Split offer
+                  </small>
+                  <strong>{o.title}</strong>
+                  <small>
+                    {o.offerType} · {o.joined}/{o.capacity} joined
+                  </small>
+                </span>
+              </Link>
+            </motion.div>
+          )}
+          {mode === 'demo' && g && (
+            <a className="bt-stage-match" href="#matching">
+              <GitMerge size={12} />
+              Example buyer match
+            </a>
+          )}
+          <span className="bt-stage-note">
+            {mode === 'demo'
+              ? 'Demo marketplace'
+              : 'Illustrative product imagery'}
+          </span>
+        </div>
+      </div>
+    </section>
+  )
+}
+function Count({
+  value,
+  currency = false,
+}: {
+  value: number
+  currency?: boolean
+}) {
+  const ref = useRef<HTMLSpanElement>(null),
+    reduce = useReducedMotion()
+  const format = (n: number) =>
+    currency
+      ? '₹' +
+        new Intl.NumberFormat('en-IN', {
+          notation: 'compact',
+          maximumFractionDigits: 1,
+        }).format(n)
+      : new Intl.NumberFormat('en-IN').format(n)
+  useEffect(() => {
+    if (!ref.current || reduce) return
+    const knob = animate(0, value, {
+      duration: 0.65,
+      onUpdate: (v) => {
+        if (ref.current) ref.current.textContent = format(Math.round(v))
+      },
+    })
+    return () => knob.stop()
+  }, [value, reduce, currency])
+  return <span ref={ref}>{format(value)}</span>
+}
+export function Stats() {
+  const { profiles, offers, groups, mode } = useMarket()
+  const saved = offers
+    .filter((o) => o.status === 'Open' || o.status === 'Full')
+    .reduce(
+      (n, o) =>
+        n +
+        calculateSavings(o.originalPrice, o.quantity, o.totalPrice, o.capacity)
+          .savingsPerParticipant *
+          o.joined,
+      0,
+    )
+  const stats = [
+    {
+      Icon: UsersRound,
+      num: profiles.filter((p) => p.status === 'active').length,
+      label: 'Active buyers',
+      tone: 'blue',
+    },
+    {
+      Icon: GitMerge,
+      num: groups.filter((g) => !['Closed', 'Cancelled'].includes(g.status))
+        .length,
+      label: 'Buying groups',
+      tone: 'teal',
+    },
+    { Icon: Tag, num: offers.length, label: 'Offers shared', tone: 'orange' },
+    {
+      Icon: HandCoins,
+      num: saved,
+      label: 'Est. community savings',
+      tone: 'purple',
+    },
+  ]
+  return (
+    <section className="bt-home-stats" aria-label="Marketplace activity">
+      <div className="bt-home-wrap bt-stats-grid">
+        {stats.map(({ Icon, num, label, tone }, i) => (
+          <div className="bt-home-stat" key={label}>
+            <span className={'bt-home-stat-icon ' + tone}>
+              <Icon size={23} />
+            </span>
+            <div>
+              <strong>
+                {mode === 'live' && i === 0 && !profiles.length ? (
+                  '—'
+                ) : (
+                  <Count value={num} currency={i === 3} />
+                )}
+              </strong>
+              <p>{label}</p>
+            </div>
+          </div>
+        ))}
+        <span className="bt-stats-note">
+          {mode === 'demo' ? 'Demo statistics' : 'Marketplace totals'}
+        </span>
+      </div>
+    </section>
+  )
+}
+export function TwoWays({ city }: { city: string }) {
+  return (
+    <section id="how-it-works" className="bt-home-wrap bt-section bt-ways">
+      <div className="bt-centered">
+        <p className="bt-home-kicker">
+          <span />
+          How it works
+          <span />
+        </p>
+        <h2>Two ways to save.</h2>
+        <p>Split a deal today, or team up for your next big purchase.</p>
+      </div>
+      <div className="bt-way-grid">
+        {[
+          {
+            title: 'Split an offer',
+            Icon: ShoppingBag,
+            body: 'Found a Buy 1 Get 1 offer but only need one? Find someone nearby and split the savings.',
+            link: 'Explore split offers',
+            to: catalog('offers', city),
+            img: 'split-community',
+            tone: 'peach',
+          },
+          {
+            title: 'Buy as a group',
+            Icon: CarFront,
+            body: 'Planning to buy a car, bike, or appliance? Join other buyers and negotiate a better price together.',
+            link: 'Explore buying groups',
+            to: catalog('groups', city),
+            img: 'group-community',
+            tone: 'ice',
+          },
+        ].map(({ title, Icon, body, link, to, img, tone }) => (
+          <article className={'bt-way ' + tone} key={title}>
+            <div className="bt-way-content">
+              <span className="bt-way-icon">
+                <Icon size={21} />
+              </span>
+              <h3>{title}</h3>
+              <p>{body}</p>
+              <Link to={to}>
+                {link}
+                <ArrowRight size={15} />
+              </Link>
+            </div>
+            <img
+              src={image(img)}
+              srcSet={image(img + '-320') + ' 320w, ' + image(img) + ' 540w'}
+              sizes="(max-width: 700px) 40vw, 260px"
+              loading="lazy"
+              alt={
+                title === 'Split an offer'
+                  ? 'Two shoppers sharing a sneaker promotion'
+                  : 'A group of buyers meeting beside a compact SUV'
+              }
+            />
+          </article>
+        ))}
+      </div>
+    </section>
+  )
+}
