@@ -35,6 +35,7 @@ import Brand from '../components/Brand'
 import { api, cities, useMarket } from '../data'
 import { Marketplace } from './Marketplace'
 import { Details } from './Details'
+import { OfferChatEntry } from './OfferChatEntry'
 import { Wizard } from './Wizard'
 import { Overview, Matches } from './Overview'
 import { Messages, unreadMessages } from './Messages'
@@ -255,6 +256,7 @@ function Workspace() {
               path="offers/:id"
               element={<Details kind="offer" key={loc.pathname} />}
             />
+            <Route path="offers/:id/chat" element={<OfferChatEntry />} />
             <Route
               path="groups/:id"
               element={<Details kind="group" key={loc.pathname} />}
@@ -314,6 +316,11 @@ function Workspace() {
             >
               <NavIcon size={18} />
               {String(title)}
+              {href === '/dashboard/messages' && unreadChat > 0 && (
+                <b className="bt-inbox-count" aria-label={unreadChat + ' unread messages'}>
+                  {unreadChat > 99 ? '99+' : unreadChat}
+                </b>
+              )}
             </NavLink>
           )
         })}

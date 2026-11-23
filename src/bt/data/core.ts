@@ -20,6 +20,7 @@ import {
   profileFields,
 } from './actions'
 import { quoteExpiry, validateListing } from './domain'
+import { formatOfferMessage, messageCharacterLimit } from './chat'
 import { attachmentUrl, upload } from './uploads'
 import type { DemoStore } from './seed'
 import type { Profile, OfferInput, GroupInput, Kind } from './types'
@@ -77,6 +78,12 @@ export async function adminMutation(
   else throw new Error('Complete the backend configuration.')
   await refresh()
 }
+
+const openConversation = (kind: Kind | 'direct', targetId: string) =>
+  change('open_thread', { kind, id: targetId }, (s) =>
+    openThread(s, kind, targetId),
+  )
+
 export const api = {
   join: (kind: Kind, id: string) =>
     change('join', { kind, id }, (s) => changeMembership(s, kind, id, true)),
@@ -121,7 +128,10 @@ export const api = {
   updateProfile: (p: Partial<Profile>) =>
     change('profile', profileFields(p), (s, user) => {
       if (p.name != null && !p.name.trim()) throw new Error('Name is required.')
-      Object.assign(s.profiles.find((p) => p.id === user)!, profileFields(p))
+      Object.assign(
+        s.profiles.find((p) => p.id === user)!,
+        profileFields(p),
+      )
     }),
   updatePreferences: (p: Record<string, unknown>) =>
     change('preferences', p, (s, user) => {
@@ -132,14 +142,51 @@ export const api = {
       for (const n of s.notifications)
         if (n.userId === user && (!id || n.id === id)) n.read = true
     }),
-  openConversation: (kind: Kind | 'direct', targetId: string) =>
-    change('open_thread', { kind, id: targetId }, (s) =>
-      openThread(s, kind, targetId),
-    ),
-  sendMessage: (conversationId: string, body: string, attachment = '') =>
-    change('message', { id: conversationId, body, attachment }, (s) =>
-      postMessage(s, conversationId, body, attachment),
-    ),
+  openConversation,
+  async openOfferChat(offerId: string) {
+    const { user, offers } = snapshot()
+    if (!user) throw new Error('Sign in to message the seller.')
+    const offer = offers.find((listing) => listing.id === offerId)
+    if (!offer?.ownerId) throw new Error('This offer has no seller to message.')
+    if (offer.ownerId === user.id) throw new Error('You posted this offer.')
+    return openConversation('direct', offer.ownerId)
+  },
+  async sendMessage(
+    conversationId: string,
+    body: string,
+    attachment = '',
+    offerId?: string,
+  ) {
+    if (!body.trim() && !attachment)
+      throw new Error('Write a message or add an attachment.')
+    if (offerId) {
+      const market = snapshot()
+      const offer = market.offers.find((listing) => listing.id === offerId)
+      const thread = market.conversations.find(
+        (chat) => chat.id === conversationId,
+      )
+      if (
+        thread?.kind !== 'direct' ||
+        !offer ||
+        !market.conversationMembers.some(
+          (member) =>
+            member.conversationId === conversationId &&
+            member.userId === offer.ownerId,
+        )
+      )
+        throw new Error('This offer is unavailable in this conversation.')
+    }
+    const message = formatOfferMessage(body, offerId)
+    if (message.length > 5000)
+      throw new Error(
+        `Keep the message within ${messageCharacterLimit(offerId).toLocaleString()} characters.`,
+      )
+    return change(
+      'message',
+      { id: conversationId, body: message, attachment },
+      (s) => postMessage(s, conversationId, message, attachment),
+    )
+  },
   readConversation: (id: string) =>
     change('thread_read', { id }, (s, user) => {
       const m = s.conversationMembers.find(

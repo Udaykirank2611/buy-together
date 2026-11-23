@@ -1,4 +1,5 @@
 export * from './core'
 export * from './domain'
 export * from './types'
+export { messageCharacterLimit, parseOfferMessage } from './chat'
 export { defaultImage, demoId, makeSeed } from './seed'

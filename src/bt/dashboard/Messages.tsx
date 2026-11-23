@@ -1,47 +1,80 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from '@/bt/router'
 import {
   ArrowLeft,
+  ArrowUpRight,
   Check,
   CheckCheck,
-  CircleUserRound,
+  ChevronRight,
   Flag,
+  LoaderCircle,
+  LockKeyhole,
+  MessageCircle,
   MessagesSquare,
   Paperclip,
   Search,
   Send,
   ShieldBan,
+  Tag,
   Users,
   X,
 } from 'lucide-react'
-import { api, useMarket } from '../data'
-import type { Market, Message } from '../data/types'
-import { ReportDialog } from './Details'
 import {
-  Dialog,
-  Empty,
-  Heading,
-  Initials,
-  niceDate,
-  useNotice,
-  useTask,
-} from './ui'
+  api,
+  calculateSavings,
+  messageCharacterLimit,
+  money,
+  parseOfferMessage,
+  useMarket,
+} from '../data'
+import type { Conversation, Market, Message, Offer } from '../data/types'
+import { ReportDialog } from './Details'
+import { detailLink, ProductImage } from './Marketplace'
+import { Dialog, Heading, Initials, niceDate, useNotice, useTask } from './ui'
+import './Messages.css'
 
 export function unreadMessages(m: Market, id: string) {
   const member = m.conversationMembers.find(
-    (x) => x.userId === m.user?.id && x.conversationId === id,
+    (row) => row.userId === m.user?.id && row.conversationId === id,
   )
   if (!member) return 0
+  const readAt = Date.parse(member.lastRead) || 0
   return m.messages.filter(
-    (x) =>
-      x.conversationId === id &&
-      x.senderId !== m.user?.id &&
-      Date.parse(x.createdAt) > (Date.parse(member.lastRead) || 0),
+    (message) =>
+      message.conversationId === id &&
+      message.senderId !== m.user?.id &&
+      !m.blockedUsers.includes(message.senderId) &&
+      Date.parse(message.createdAt) > readAt,
   ).length
 }
+
+const clockTime = new Intl.DateTimeFormat('en-IN', {
+  hour: 'numeric',
+  minute: '2-digit',
+})
+
+function dayLabel(value: string) {
+  const date = new Date(value)
+  const today = new Date()
+  if (date.toDateString() === today.toDateString()) return 'Today'
+  today.setDate(today.getDate() - 1)
+  if (date.toDateString() === today.toDateString()) return 'Yesterday'
+  return niceDate(value)
+}
+
+function Avatar({ name, direct }: { name: string; direct: boolean }) {
+  return direct ? (
+    <Initials name={name} small />
+  ) : (
+    <span className="bt-chat-avatar-group" aria-hidden>
+      <Users size={18} />
+    </span>
+  )
+}
+
 function Attachment({ attachment }: { attachment: string }) {
-  const [url, setUrl] = useState(''),
-    { busy, run } = useTask()
+  const [url, setUrl] = useState('')
+  const { busy, run } = useTask()
   return url ? (
     <a
       className="bt-attach"
@@ -50,11 +83,11 @@ function Attachment({ attachment }: { attachment: string }) {
       rel="noreferrer"
       target="_blank"
     >
-      <Paperclip size={14} />
-      Open attachment
+      <Paperclip size={14} /> Open attachment
     </a>
   ) : (
     <button
+      type="button"
       className="bt-attach"
       disabled={busy}
       onClick={() =>
@@ -70,346 +103,439 @@ function Attachment({ attachment }: { attachment: string }) {
         })
       }
     >
-      <Paperclip size={14} />
-      Get attachment
+      <Paperclip size={14} /> {busy ? 'Loading attachment…' : 'View attachment'}
     </button>
   )
 }
-export function Messages() {
-  const m = useMarket(),
-    [params, setParams] = useSearchParams(),
-    id = params.get('conversation') || '',
-    [search, setSearch] = useState(''),
-    [draft, setDraft] = useState(''),
-    [file, setFile] = useState<File | null>(null)
-  const [reportId, setReportId] = useState(''),
-    [blockId, setBlockId] = useState(''),
-    notify = useNotice(),
-    { busy, run } = useTask(),
-    tail = useRef<HTMLDivElement>(null)
-  const ownIds = m.conversationMembers
-    .filter((r) => r.userId === m.user?.id)
-    .map((r) => r.conversationId)
-  const convs = m.conversations.filter((c) => ownIds.includes(c.id)),
-    current = convs.find((c) => c.id === id)
-  const memberRows = m.conversationMembers.filter(
-    (r) => r.conversationId === id && r.userId !== m.user?.id,
+
+function OfferCard({ offer }: { offer: Offer }) {
+  const cost = calculateSavings(
+    offer.originalPrice,
+    offer.quantity,
+    offer.totalPrice,
+    offer.capacity,
   )
-  const peer = current?.kind === 'direct' ? memberRows[0]?.userId : ''
-  const last = (cid: string) =>
-    m.messages
-      .filter((x) => x.conversationId === cid)
-      .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))[0]
-  function name(cid: string) {
-    const c = convs.find((x) => x.id === cid)
-    const other = m.conversationMembers.find(
-      (r) => r.conversationId === cid && r.userId !== m.user?.id,
-    )
-    return c?.kind === 'direct'
-      ? m.profiles.find((p) => p.id === other?.userId)?.name || c.title
-      : c?.title || 'Conversation'
+  return (
+    <Link
+      to={detailLink('offer', offer.id)}
+      className="bt-chat-offer"
+      aria-label={'View offer: ' + offer.title}
+    >
+      <ProductImage
+        key={offer.id}
+        listing={offer}
+        className="bt-chat-product"
+      />
+      <span className="bt-chat-offer-copy">
+        <small>{offer.offerType || 'Split offer'}</small>
+        <strong>{offer.title}</strong>
+        <span>
+          {money(cost.paymentPerParticipant)} per person
+          {offer.area && ' · ' + offer.area}
+        </span>
+      </span>
+      <ChevronRight size={17} aria-hidden />
+    </Link>
+  )
+}
+
+function Composer({
+  id,
+  offerId,
+  canSuggest,
+}: {
+  id: string
+  offerId?: string
+  canSuggest: boolean
+}) {
+  const [draft, setDraft] = useState('')
+  const [file, setFile] = useState<File | null>(null)
+  const [attachmentPath, setAttachmentPath] = useState('')
+  const input = useRef<HTMLTextAreaElement>(null)
+  const { busy, run } = useTask()
+  const notify = useNotice()
+  function chooseFile(value: File | null) {
+    setFile(value)
+    setAttachmentPath('')
   }
-  const messages = m.messages
-    .filter(
-      (x) => x.conversationId === id && !m.blockedUsers.includes(x.senderId),
-    )
-    .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))
-  const lastId = messages.at(-1)?.id,
-    unread = current ? unreadMessages(m, id) : 0
+  const send = async () => {
+    if (!draft.trim() && !file) return
+    const sent = await run(async () => {
+      let attachment = attachmentPath
+      if (!attachment && file) {
+        attachment = await api.upload(file, 'attachments')
+        setAttachmentPath(attachment)
+      }
+      await api.sendMessage(id, draft.trim(), attachment, offerId)
+      setDraft('')
+      chooseFile(null)
+    })
+    if (sent) input.current?.focus({ preventScroll: true })
+  }
+  return (
+    <form
+      className="bt-compose bt-chat-composer"
+      onSubmit={(event) => {
+        event.preventDefault()
+        void send()
+      }}
+    >
+      {canSuggest && !draft && !file && (
+        <div className="bt-chat-prompts" aria-label="Suggested messages">
+          {['Is this still available?', 'Where can we meet?'].map((prompt) => (
+            <button
+              key={prompt}
+              type="button"
+              onClick={() => {
+                setDraft(prompt)
+                input.current?.focus({ preventScroll: true })
+              }}
+            >
+              {prompt}
+            </button>
+          ))}
+        </div>
+      )}
+      {file && (
+        <div className="bt-file-name">
+          <Paperclip size={14} />
+          <span>{file.name}</span>
+          <button
+            type="button"
+            disabled={busy}
+            aria-label="Remove attachment"
+            onClick={() => chooseFile(null)}
+          >
+            <X size={14} />
+          </button>
+        </div>
+      )}
+      <div className="bt-compose-bar">
+        <label
+          className="bt-icon bt-attach-input"
+          title="Attach an image or PDF"
+        >
+          <Paperclip size={20} />
+          <input
+            type="file"
+            aria-label="Attach a file"
+            disabled={busy}
+            accept="image/png,image/jpeg,image/webp,application/pdf"
+            onChange={(event) => {
+              const selected = event.target.files?.[0]
+              event.target.value = ''
+              if (!selected) return
+              if (
+                selected.size > 5 * 1024 * 1024 ||
+                ![
+                  'image/png',
+                  'image/jpeg',
+                  'image/webp',
+                  'application/pdf',
+                ].includes(selected.type)
+              ) {
+                notify('Choose a PNG, JPEG, WebP or PDF under 5 MB.', true)
+                return
+              }
+              chooseFile(selected)
+            }}
+          />
+        </label>
+        <textarea
+          aria-label="Message"
+          placeholder="Write a message…"
+          rows={1}
+          maxLength={messageCharacterLimit(offerId)}
+          ref={input}
+          readOnly={busy}
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          onKeyDown={(event) => {
+            if (
+              event.key === 'Enter' &&
+              !event.shiftKey &&
+              !event.nativeEvent.isComposing &&
+              event.nativeEvent.keyCode !== 229
+            ) {
+              event.preventDefault()
+              event.currentTarget.form?.requestSubmit()
+            }
+          }}
+        />
+        <button
+          className="bt-chat-send"
+          type="submit"
+          aria-label="Send message"
+          title="Send message"
+          disabled={busy || (!draft.trim() && !file)}
+        >
+          {busy ? (
+            <LoaderCircle size={18} className="bt-spin" />
+          ) : (
+            <Send size={17} />
+          )}
+        </button>
+      </div>
+    </form>
+  )
+}
+
+type InboxThread = {
+  conversation: Conversation
+  name: string
+  peerId?: string
+  members: Market['conversationMembers']
+  messages: Message[]
+  unread: number
+}
+
+function ThreadView({
+  thread,
+  requestedOffer,
+  back,
+}: {
+  thread: InboxThread
+  requestedOffer?: string
+  back: () => void
+}) {
+  const m = useMarket()
+  const { conversation, name, peerId, messages, members, unread } = thread
+  const { id, kind } = conversation
+  const direct = kind === 'direct'
+  const userId = m.user?.id
+  const notify = useNotice()
+  const [reportId, setReportId] = useState('')
+  const [block, setBlock] = useState(false)
+  const { busy, run } = useTask()
+  const log = useRef<HTMLDivElement>(null)
+  const pinned = useRef(true)
+  const latest = messages.at(-1)
+  const blocked = !!peerId && m.blockedUsers.includes(peerId)
+  const offers = new Map(
+    m.offers
+      .filter((o) => direct && (o.ownerId === peerId || o.ownerId === userId))
+      .map((o) => [o.id, o]),
+  )
+  const parsed = messages.map((message) => {
+    const content = direct
+      ? parseOfferMessage(message.body)
+      : { body: message.body, offerId: undefined }
+    return {
+      message,
+      body: content.body,
+      offer: (content.offerId && offers.get(content.offerId)) || undefined,
+    }
+  })
+  const latestOffer = parsed.reduce<Offer | undefined>(
+    (last, item) => item.offer || last,
+    undefined,
+  )
+  const offer = (requestedOffer && offers.get(requestedOffer)) || latestOffer
   useEffect(() => {
-    if (current && unread)
-      api
-        .readConversation(id)
-        .catch((e: unknown) =>
-          notify(
-            e instanceof Error ? e.message : 'Read status unavailable',
-            true,
-          ),
+    if (!unread) return
+    let pending = false
+    function readVisible() {
+      if (document.visibilityState !== 'visible' || pending) return
+      pending = true
+      void api.readConversation(id).catch((error: unknown) => {
+        pending = false
+        notify(
+          error instanceof Error ? error.message : 'Read status unavailable',
+          true,
         )
-  }, [id, unread, current?.id, notify])
+      })
+    }
+    readVisible()
+    document.addEventListener('visibilitychange', readVisible)
+    return () => document.removeEventListener('visibilitychange', readVisible)
+  }, [id, unread, latest?.id, notify])
   useEffect(() => {
-    setDraft('')
-    setFile(null)
-  }, [id])
-  useEffect(() => {
-    const el = tail.current?.parentElement
-    if (el) el.scrollTop = el.scrollHeight
-  }, [lastId, id])
-  function sentRead(message: Message) {
-    return memberRows.some(
-      (r) => (Date.parse(r.lastRead) || 0) >= Date.parse(message.createdAt),
-    )
-  }
-  const blocked = !!peer && m.blockedUsers.includes(peer)
+    const el = log.current
+    if (el && (pinned.current || latest?.senderId === userId))
+      el.scrollTop = el.scrollHeight
+  }, [latest?.id, latest?.senderId, userId])
   return (
     <>
-      <Heading
-        kicker="Community"
-        title="Messages"
-        sub="Coordinate purchases privately with your groups and fellow buyers."
-      />
-      <div className={'bt-inbox ' + (current ? 'has-current' : '')}>
-        <aside className="bt-threads">
-          <label className="bt-search">
-            <Search size={16} />
-            <input
-              placeholder="Find a conversation"
-              aria-label="Search conversations"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </label>
-          {convs
-            .filter((c) =>
-              name(c.id).toLowerCase().includes(search.trim().toLowerCase()),
-            )
-            .sort(
-              (a, b) =>
-                Date.parse(last(b.id)?.createdAt || b.createdAt) -
-                Date.parse(last(a.id)?.createdAt || a.createdAt),
-            )
-            .map((c) => {
-              const message = last(c.id),
-                unreadCount = unreadMessages(m, c.id)
-              return (
-                <button
-                  key={c.id}
-                  className={'bt-thread ' + (c.id === id ? 'active' : '')}
-                  onClick={() => setParams({ conversation: c.id })}
-                >
-                  <Initials small name={name(c.id)} />
-                  <span>
-                    <strong>{name(c.id)}</strong>
-                    <small>
-                      {message?.body ||
-                        (message?.attachment
-                          ? 'Attachment'
-                          : 'Start the conversation')}
-                    </small>
-                  </span>
-                  {unreadCount > 0 && <b>{unreadCount}</b>}
-                </button>
-              )
-            })}
-          {!convs.length && (
-            <p className="bt-sub">
-              Open a discussion from an offer or group you have joined.
-            </p>
-          )}
-        </aside>
-        <section className="bt-chat">
-          {current ? (
-            <>
-              <header>
-                <button
-                  aria-label="Return to conversations"
-                  className="bt-icon bt-chat-back"
-                  onClick={() => setParams({})}
-                >
-                  <ArrowLeft size={18} />
-                </button>
-                {current.kind === 'direct' ? (
-                  <CircleUserRound size={23} />
-                ) : (
-                  <Users size={23} />
-                )}
-                <div>
-                  <h3>{name(id)}</h3>
-                  <small>
-                    {current.kind === 'direct'
-                      ? 'Direct conversation'
-                      : 'Member discussion'}
-                  </small>
-                </div>
-                {peer && (
-                  <div className="bt-row">
-                    <button
-                      className="bt-icon"
-                      aria-label="Report user"
-                      onClick={() => setReportId(peer)}
-                    >
-                      <Flag size={16} />
-                    </button>
-                    <button
-                      className="bt-icon"
-                      aria-label="Block user"
-                      disabled={blocked}
-                      onClick={() => setBlockId(peer)}
-                    >
-                      <ShieldBan size={16} />
-                    </button>
-                  </div>
-                )}
-              </header>
-              <div
-                className="bt-chat-log"
-                role="log"
-                aria-label="Messages"
-                aria-live="polite"
-              >
-                {messages.length ? (
-                  messages.map((msg) => {
-                    const mine = msg.senderId === m.user?.id,
-                      author = m.profiles.find((p) => p.id === msg.senderId)
-                    return (
-                      <div
-                        className={'bt-message ' + (mine ? 'mine' : '')}
-                        key={msg.id}
-                      >
-                        {!mine && <small>{author?.name || 'Member'}</small>}
-                        <div className="bt-bubble">
-                          {msg.body && <p>{msg.body}</p>}
-                          {msg.attachment && (
-                            <Attachment attachment={msg.attachment} />
-                          )}
-                        </div>
-                        <time dateTime={msg.createdAt}>
-                          {niceDate(msg.createdAt)} ·{' '}
-                          {new Date(msg.createdAt).toLocaleTimeString('en-IN', {
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          })}
-                          {mine &&
-                            (sentRead(msg) ? (
-                              <CheckCheck size={13} aria-label="Read" />
-                            ) : (
-                              <Check size={13} aria-label="Sent" />
-                            ))}
-                        </time>
-                        {!mine && current.kind !== 'direct' && (
-                          <button
-                            className="bt-msg-report"
-                            onClick={() => setReportId(msg.senderId)}
-                          >
-                            Report sender
-                          </button>
-                        )}
-                      </div>
-                    )
-                  })
-                ) : (
-                  <p className="bt-sub">
-                    Start the conversation with a product question or a proposed
-                    meeting place.
-                  </p>
-                )}
-                <div ref={tail} />
-              </div>
-              {blocked ? (
-                <p className="bt-info">
-                  You blocked this member.{' '}
-                  <Link to="/dashboard/settings">Manage blocked users</Link>
-                </p>
-              ) : (
-                <form
-                  className="bt-compose"
-                  onSubmit={async (e) => {
-                    e.preventDefault()
-                    if (!draft.trim() && !file) return
-                    await run(async () => {
-                      const attachment = file
-                        ? await api.upload(file, 'attachments')
-                        : undefined
-                      await api.sendMessage(id, draft.trim(), attachment)
-                      setDraft('')
-                      setFile(null)
-                    })
-                  }}
-                >
-                  {file && (
-                    <div className="bt-file-name">
-                      {file.name}
-                      <button
-                        aria-label="Remove attachment"
-                        type="button"
-                        onClick={() => setFile(null)}
-                      >
-                        <X size={14} />
-                      </button>
-                    </div>
-                  )}
-                  <div className="bt-row">
-                    <label
-                      className="bt-icon bt-attach-input"
-                      aria-label="Attach a file"
-                    >
-                      <Paperclip size={19} />
-                      <input
-                        type="file"
-                        accept="image/png,image/jpeg,image/webp,application/pdf"
-                        onChange={(e) => {
-                          const f = e.target.files?.[0]
-                          if (
-                            f &&
-                            (f.size > 5 * 1024 * 1024 ||
-                              ![
-                                'image/png',
-                                'image/jpeg',
-                                'image/webp',
-                                'application/pdf',
-                              ].includes(f.type))
-                          ) {
-                            notify(
-                              'Choose a PNG, JPEG, WebP or PDF under 5 MB.',
-                              true,
-                            )
-                          } else setFile(f || null)
-                          e.target.value = ''
-                        }}
-                      />
-                    </label>
-                    <input
-                      aria-label="Message"
-                      placeholder="Write a message…"
-                      maxLength={4000}
-                      value={draft}
-                      onChange={(e) => setDraft(e.target.value)}
-                    />
-                    <button
-                      className="bt-btn bt-primary"
-                      disabled={busy || (!draft.trim() && !file)}
-                      aria-label="Send message"
-                    >
-                      <Send size={16} />
-                    </button>
-                  </div>
-                </form>
-              )}
-            </>
-          ) : (
-            <Empty
-              title="Choose a conversation"
-              action={
-                <Link className="bt-btn" to="/dashboard/my-groups">
-                  <MessagesSquare size={16} /> My buying groups
-                </Link>
-              }
+      <header className="bt-chat-peer">
+        <button
+          type="button"
+          aria-label="Return to conversations"
+          className="bt-icon bt-chat-back"
+          onClick={back}
+        >
+          <ArrowLeft size={19} />
+        </button>
+        <Avatar name={name} direct={direct} />
+        <div className="bt-chat-peer-name">
+          <h2>{name}</h2>
+          <small>
+            {direct ? (
+              <>
+                <LockKeyhole size={12} /> Private chat
+              </>
+            ) : (
+              <>
+                <Users size={13} /> Member discussion
+              </>
+            )}
+          </small>
+        </div>
+        {peerId && (
+          <div className="bt-chat-tools">
+            <button
+              type="button"
+              className="bt-icon"
+              aria-label="Report user"
+              title="Report user"
+              onClick={() => setReportId(peerId)}
             >
-              Select a thread, or visit a listing to start chatting with its
-              members.
-            </Empty>
-          )}
-        </section>
+              <Flag size={16} />
+            </button>
+            <button
+              type="button"
+              className="bt-icon"
+              aria-label="Block user"
+              title="Block user"
+              disabled={blocked}
+              onClick={() => setBlock(true)}
+            >
+              <ShieldBan size={17} />
+            </button>
+          </div>
+        )}
+      </header>
+      {offer && <OfferCard offer={offer} />}
+      <div
+        ref={log}
+        className="bt-chat-log"
+        role="log"
+        aria-label="Messages"
+        aria-live="polite"
+        onScroll={(event) => {
+          const el = event.currentTarget
+          pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80
+        }}
+      >
+        {!messages.length && (
+          <div className="bt-chat-empty">
+            <span className="bt-chat-empty-icon">
+              <MessageCircle size={25} />
+            </span>
+            <h3>{direct ? 'Say hello to ' + name : 'Start the discussion'}</h3>
+            <p>
+              {offer
+                ? 'Ask about this offer or arrange the details here.'
+                : 'Send the first message below.'}
+            </p>
+          </div>
+        )}
+        {parsed.map(({ message, body, offer: linkedOffer }, index) => {
+          const mine = message.senderId === userId
+          const read =
+            mine &&
+            members.some(
+              (member) =>
+                member.userId !== userId &&
+                Date.parse(member.lastRead) >= Date.parse(message.createdAt),
+            )
+          const date = new Date(message.createdAt)
+          const newDay =
+            !index ||
+            date.toDateString() !==
+              new Date(parsed[index - 1].message.createdAt).toDateString()
+          return (
+            <Fragment key={message.id}>
+              {newDay && (
+                <div className="bt-chat-day">
+                  <span>{dayLabel(message.createdAt)}</span>
+                </div>
+              )}
+              <div className={'bt-message ' + (mine ? 'mine' : '')}>
+                {!mine && !direct && (
+                  <small>
+                    {m.profiles.find((p) => p.id === message.senderId)?.name ||
+                      'Member'}
+                  </small>
+                )}
+                <div className="bt-bubble">
+                  {linkedOffer &&
+                    linkedOffer.id !== parsed[index - 1]?.offer?.id && (
+                      <Link
+                        className="bt-chat-reference"
+                        to={detailLink('offer', linkedOffer.id)}
+                      >
+                        <Tag size={12} />
+                        <span>{linkedOffer.title}</span>
+                        <ArrowUpRight size={12} />
+                      </Link>
+                    )}
+                  {body && <p>{body}</p>}
+                  {message.attachment && (
+                    <Attachment attachment={message.attachment} />
+                  )}
+                </div>
+                <time
+                  dateTime={message.createdAt}
+                  title={niceDate(message.createdAt)}
+                >
+                  {clockTime.format(date)}
+                  {mine &&
+                    (read ? (
+                      <CheckCheck size={14} aria-label="Read" />
+                    ) : (
+                      <Check size={13} aria-label="Sent" />
+                    ))}
+                </time>
+                {!mine && !direct && (
+                  <button
+                    type="button"
+                    className="bt-msg-report"
+                    onClick={() => setReportId(message.senderId)}
+                  >
+                    Report sender
+                  </button>
+                )}
+              </div>
+            </Fragment>
+          )
+        })}
       </div>
+      {blocked ? (
+        <p className="bt-info">
+          You blocked this member.{' '}
+          <Link to="/dashboard/settings">Manage blocked users</Link>
+        </p>
+      ) : (
+        <Composer
+          id={id}
+          offerId={offer?.id}
+          canSuggest={!!offer && offer.ownerId !== userId && !messages.length}
+        />
+      )}
       {reportId && (
         <ReportDialog kind="user" id={reportId} close={() => setReportId('')} />
       )}
-      {blockId && (
-        <Dialog title="Block this member?" close={() => setBlockId('')}>
+      {block && peerId && (
+        <Dialog title={'Block ' + name + '?'} close={() => setBlock(false)}>
           <p>
-            Their messages will be hidden, and direct messaging will be
-            disabled.
+            Their messages will be hidden and they’ll be unable to send you
+            direct messages.
           </p>
           <div className="bt-row">
-            <button className="bt-btn" onClick={() => setBlockId('')}>
+            <button
+              type="button"
+              className="bt-btn"
+              onClick={() => setBlock(false)}
+            >
               Cancel
             </button>
             <button
+              type="button"
               className="bt-btn bt-danger"
               disabled={busy}
               onClick={async () => {
-                if (await run(() => api.block(blockId), 'Member blocked'))
-                  setBlockId('')
+                if (await run(() => api.block(peerId), 'Member blocked'))
+                  setBlock(false)
               }}
             >
               Block member
@@ -418,5 +544,177 @@ export function Messages() {
         </Dialog>
       )}
     </>
+  )
+}
+
+function inboxThreads(m: Market): InboxThread[] {
+  const byThread = new Map<string, Message[]>()
+  for (const message of m.messages) {
+    if (m.blockedUsers.includes(message.senderId)) continue
+    const list = byThread.get(message.conversationId)
+    if (list) list.push(message)
+    else byThread.set(message.conversationId, [message])
+  }
+  const threads: InboxThread[] = []
+  for (const conversation of m.conversations) {
+    const members = m.conversationMembers.filter(
+      (r) => r.conversationId === conversation.id,
+    )
+    const membership = members.find((r) => r.userId === m.user?.id)
+    if (!membership) continue
+    const peerId =
+      conversation.kind === 'direct'
+        ? members.find((r) => r.userId !== m.user?.id)?.userId
+        : undefined
+    const name = peerId
+      ? m.profiles.find((p) => p.id === peerId)?.name || 'Buyer'
+      : conversation.title
+    const messages = (byThread.get(conversation.id) || []).sort(
+      (a, b) =>
+        Date.parse(a.createdAt) - Date.parse(b.createdAt) ||
+        a.id.localeCompare(b.id),
+    )
+    const readAt = Date.parse(membership.lastRead) || 0
+    const unread = messages.filter(
+      (msg) =>
+        msg.senderId !== m.user?.id && Date.parse(msg.createdAt) > readAt,
+    ).length
+    threads.push({ conversation, name, peerId, messages, members, unread })
+  }
+  const updated = (row: InboxThread) =>
+    Date.parse(row.messages.at(-1)?.createdAt || row.conversation.createdAt)
+  return threads.sort((a, b) => updated(b) - updated(a))
+}
+
+export function Messages() {
+  const m = useMarket()
+  const [params, setParams] = useSearchParams()
+  const [search, setSearch] = useState('')
+  const threads = useMemo(() => inboxThreads(m), [m])
+  const current = threads.find(
+    (row) => row.conversation.id === params.get('conversation'),
+  )
+  const visible = threads.filter((row) =>
+    row.name.toLowerCase().includes(search.trim().toLowerCase()),
+  )
+  return (
+    <div className="bt-messaging">
+      <Heading title="Messages" />
+      <div className={'bt-inbox ' + (current ? 'has-current' : '')}>
+        <aside className="bt-threads" aria-label="Conversations">
+          <div className="bt-chat-sidebar-head">
+            <h2>Conversations</h2>
+            <label className="bt-search">
+              <Search size={16} />
+              <input
+                placeholder="Search conversations"
+                aria-label="Search conversations"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+            </label>
+          </div>
+          <div className="bt-chat-thread-list">
+            {visible.map(({ conversation, name, messages, unread }) => {
+              const latest = messages.at(-1)
+              const text =
+                latest &&
+                (conversation.kind === 'direct'
+                  ? parseOfferMessage(latest.body).body
+                  : latest.body)
+              const preview = latest
+                ? (latest.senderId === m.user?.id ? 'You: ' : '') +
+                  (text || 'Attachment')
+                : 'No messages yet'
+              const day = latest && dayLabel(latest.createdAt)
+              return (
+                <button
+                  type="button"
+                  key={conversation.id}
+                  className={
+                    'bt-thread ' +
+                    (conversation.id === current?.conversation.id
+                      ? 'active'
+                      : '')
+                  }
+                  aria-current={
+                    conversation.id === current?.conversation.id || undefined
+                  }
+                  onClick={() => setParams({ conversation: conversation.id })}
+                >
+                  <Avatar name={name} direct={conversation.kind === 'direct'} />
+                  <span className="bt-thread-text">
+                    <strong>{name}</strong>
+                    <small>{preview}</small>
+                  </span>
+                  <span className="bt-thread-meta">
+                    {latest && (
+                      <time dateTime={latest.createdAt}>
+                        {day === 'Today'
+                          ? clockTime.format(new Date(latest.createdAt))
+                          : day}
+                      </time>
+                    )}
+                    {unread > 0 && (
+                      <b aria-label={unread + ' unread messages'}>
+                        {unread > 99 ? '99+' : unread}
+                      </b>
+                    )}
+                  </span>
+                </button>
+              )
+            })}
+            {!visible.length && (
+              <div className="bt-chat-list-empty">
+                <p>
+                  {threads.length
+                    ? 'No matching conversations.'
+                    : 'Your chats will appear here.'}
+                </p>
+                {threads.length > 0 ? (
+                  <button
+                    className="bt-text"
+                    type="button"
+                    onClick={() => setSearch('')}
+                  >
+                    Clear search
+                  </button>
+                ) : (
+                  <Link className="bt-text" to="/dashboard/offers">
+                    Browse offers <ArrowUpRight size={14} />
+                  </Link>
+                )}
+              </div>
+            )}
+          </div>
+        </aside>
+        <section className="bt-chat" aria-label="Conversation">
+          {current ? (
+            <ThreadView
+              key={current.conversation.id}
+              thread={current}
+              requestedOffer={params.get('offer') || undefined}
+              back={() => setParams({})}
+            />
+          ) : (
+            <div className="bt-chat-empty">
+              <span className="bt-chat-empty-icon">
+                <MessagesSquare size={29} />
+              </span>
+              <h2>
+                {params.has('conversation')
+                  ? 'Conversation unavailable'
+                  : 'Your messages'}
+              </h2>
+              <p>
+                {threads.length
+                  ? 'Choose a conversation to read and reply.'
+                  : 'Open an offer and select Interested to chat with the person who posted it.'}
+              </p>
+            </div>
+          )}
+        </section>
+      </div>
+    </div>
   )
 }

@@ -1,6 +1,7 @@
 import { makeSeed } from './seed'
 import { useSyncExternalStore } from 'react'
-import type { Market } from './types'
+import type { Market, Notice } from './types'
+import { messageNoticeBody } from './chat'
 import { demoCurrent, demoAdmin, storedDemo, STORE } from './demo'
 import { supabase } from '@/integrations/supabase/client'
 import type { SupabaseClient } from '@supabase/supabase-js'
@@ -59,9 +60,30 @@ function getServerMarket(): Market {
 }
 export const useMarket = () =>
   useSyncExternalStore(subscribe, snapshot, getServerMarket)
-let version = 0
-export async function refresh() {
-  const ticket = ++version
+let sessionVersion = 0
+let lastRefresh = Promise.resolve()
+let pendingRefresh: Promise<void> | undefined
+export function refresh() {
+  // Coalesce overlapping requests. A mutation waits for a read that starts
+  // after it commits, even when a realtime event is refreshing the inbox.
+  if (!pendingRefresh) {
+    pendingRefresh = lastRefresh.then(() => {
+      pendingRefresh = undefined
+      return loadMarket()
+    })
+    lastRefresh = pendingRefresh
+  }
+  return pendingRefresh
+}
+
+function formatNotice(notice: Notice) {
+  return notice.title === 'New message'
+    ? { ...notice, body: messageNoticeBody(notice.body) }
+    : notice
+}
+
+async function loadMarket() {
+  const ticket = sessionVersion
   try {
     if (invalidConfiguration)
       throw new Error('Complete the Supabase URL and public key configuration.')
@@ -109,7 +131,9 @@ export async function refresh() {
         quotes: s.quotes.filter((q) =>
           s.dealers.some((d) => d.id === q.dealerId && d.status === 'verified'),
         ),
-        notifications: s.notifications.filter((n) => n.userId === actor),
+        notifications: s.notifications
+          .filter((n) => n.userId === actor)
+          .map(formatNotice),
         reports: s.reports.filter((n) => isAdmin || n.userId === actor),
         activities: s.activities.filter((n) => isAdmin || n.userId === actor),
         conversationMembers: s.conversationMembers.filter((c) =>
@@ -179,7 +203,7 @@ export async function refresh() {
     )
     const shared = { ...empty, ready: true, offers, groups, dealers, quotes }
     if (!id) {
-      if (ticket === version) publish(shared)
+      if (ticket === sessionVersion) publish(shared)
       return
     }
     const [
@@ -230,7 +254,7 @@ export async function refresh() {
             state: pref.state || '',
           }
         : null
-    if (ticket === version)
+    if (ticket === sessionVersion)
       publish({
         ...shared,
         user,
@@ -243,7 +267,7 @@ export async function refresh() {
         isAdmin,
         groupMembers,
         offerMembers,
-        notifications,
+        notifications: (notifications as Notice[]).map(formatNotice),
         reports,
         conversations,
         messages,
@@ -262,7 +286,7 @@ export async function refresh() {
         auditLogs,
       })
   } catch (e) {
-    if (ticket === version)
+    if (ticket === sessionVersion)
       publish({
         ...empty,
         ready: true,
@@ -275,29 +299,74 @@ export async function refresh() {
 }
 if (typeof window !== 'undefined') {
   void refresh()
-  window.addEventListener('storage', (event) => {
+  const storageChanged = (event: StorageEvent) => {
     if (event.key?.startsWith(STORE)) void refresh()
-  })
+  }
+  window.addEventListener('storage', storageChanged)
+  import.meta.hot?.dispose(() =>
+    window.removeEventListener('storage', storageChanged),
+  )
   if (client) {
-    let timer: ReturnType<typeof setTimeout>
+    let timer: ReturnType<typeof setTimeout> | undefined
     const reload = () => {
-      clearTimeout(timer)
-      timer = setTimeout(() => void refresh(), 80)
+      if (timer) return
+      timer = setTimeout(() => {
+        timer = undefined
+        void refresh()
+      }, 80)
     }
+    let userId: string | undefined
+    let connected = false
     let channel: ReturnType<typeof client.channel> | null = null
-    client.auth.onAuthStateChange((_event, session) => {
+    const {
+      data: { subscription },
+    } = client.auth.onAuthStateChange((event, session) => {
+      const nextUser = session?.user.id
+      const changed = userId !== nextUser
+      if (changed) {
+        userId = nextUser
+        sessionVersion++
+        connected = false
+        if (state.user && state.user.id !== nextUser) publish(empty)
+      }
+      // Supabase's auth callback holds its session lock.
       setTimeout(() => {
-        if (channel) {
-          void client.removeChannel(channel)
+        if (nextUser !== userId) return
+        if (changed) {
+          if (channel) void client.removeChannel(channel)
           channel = null
+          if (nextUser) {
+            const nextChannel = client.channel('market-' + nextUser)
+            channel = nextChannel
+            nextChannel
+              .on('postgres_changes', { event: '*', schema: 'public' }, reload)
+              .subscribe((status) => {
+                if (channel !== nextChannel) return
+                connected = status === 'SUBSCRIBED'
+                if (connected) reload()
+              })
+          }
         }
-        if (session)
-          channel = client
-            .channel('market-' + session.user.id)
-            .on('postgres_changes', { event: '*', schema: 'public' }, reload)
-            .subscribe()
-        reload()
+        if (event !== 'TOKEN_REFRESHED') reload()
       }, 0)
+    })
+    const catchUp = () => {
+      if (userId && document.visibilityState === 'visible' && navigator.onLine)
+        reload()
+    }
+    document.addEventListener('visibilitychange', catchUp)
+    window.addEventListener('online', catchUp)
+    const fallback = window.setInterval(() => {
+      if (!connected) catchUp()
+    }, 15000)
+    import.meta.hot?.dispose(() => {
+      userId = undefined
+      subscription.unsubscribe()
+      if (channel) void client.removeChannel(channel)
+      clearTimeout(timer)
+      clearInterval(fallback)
+      window.removeEventListener('online', catchUp)
+      document.removeEventListener('visibilitychange', catchUp)
     })
   }
 }

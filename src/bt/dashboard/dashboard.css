@@ -760,6 +760,7 @@
       padding-bottom: env(safe-area-inset-bottom);
     }
     .bt-bottomnav a {
+      position: relative;
       padding: 8px 4px;
       display: flex;
       flex-direction: column;
@@ -772,6 +773,20 @@
     .bt-bottomnav a.active {
       color: #2056ca;
       background: #f4f7ff;
+    }
+    .bt-inbox-count {
+      position: absolute;
+      left: calc(50% + 5px);
+      top: 3px;
+      padding: 1px 4px;
+      min-width: 15px;
+      border: 1px solid white;
+      border-radius: 10px;
+      color: white;
+      background: #086b61;
+      font-size: 9px;
+      line-height: 12px;
+      text-align: center;
     }
     .bt-work-footer {
       margin-bottom: 61px;

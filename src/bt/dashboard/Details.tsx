@@ -15,6 +15,7 @@ import {
 import { Link, useNavigate, useParams, useSearchParams } from '@/bt/router'
 import { api, calculateSavings, money, quoteExpiry, useMarket } from '../data'
 import type { Group, Kind, Quote } from '../data/types'
+import { OfferInterestLink } from '../components/OfferInterestLink'
 import { available, collection, ProductImage } from './Marketplace'
 import {
   askShare,
@@ -363,10 +364,23 @@ export function Details({ kind }: { kind: Kind }) {
               }}
             />
           </div>
+          {isOffer && (
+            <OfferInterestLink
+              offer={item}
+              className="bt-btn bt-primary"
+              fallback={
+                mine && (
+                  <Link to="/dashboard/messages" className="bt-btn">
+                    <MessageSquare size={16} /> Open inbox
+                  </Link>
+                )
+              }
+            />
+          )}
           {joined ? (
             <>
               <button
-                className="bt-btn bt-primary"
+                className={isOffer ? 'bt-btn' : 'bt-btn bt-primary'}
                 disabled={busy}
                 onClick={() => void run(() => chat(kind, id))}
               >
@@ -385,7 +399,7 @@ export function Details({ kind }: { kind: Kind }) {
             </>
           ) : (
             <button
-              className="bt-btn bt-primary"
+              className={isOffer ? 'bt-btn' : 'bt-btn bt-primary'}
               disabled={busy || !available(item)}
               onClick={() =>
                 void run(() => api.join(kind, id), 'You joined this ' + kind)

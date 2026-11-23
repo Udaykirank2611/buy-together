@@ -24,6 +24,7 @@ import {
   useMarket,
 } from '../data'
 import type { Group, Offer } from '../data'
+import { OfferInterestLink } from '../components/OfferInterestLink'
 import {
   catalog,
   image,
@@ -143,10 +144,15 @@ function OfferCard({ o }: { o: Offer }) {
             day: 'numeric',
           })}
         </p>
-        <Link className="bt-card-action" to={to}>
-          Join offer
-          <ArrowRight size={15} />
-        </Link>
+        <OfferInterestLink
+          offer={o}
+          className="bt-card-action"
+          fallback={
+            <Link className="bt-card-action" to={to}>
+              View offer <ArrowRight size={15} />
+            </Link>
+          }
+        />
         {err && <p role="alert">{err}</p>}
       </div>
     </article>

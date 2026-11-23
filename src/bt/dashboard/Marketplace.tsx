@@ -30,6 +30,7 @@ import {
   useMarket,
 } from '../data'
 import type { Group, Kind, Listing, Offer } from '../data/types'
+import { OfferInterestLink } from '../components/OfferInterestLink'
 import { Empty, Field, Heading, niceDate, useNotice, useTask } from './ui'
 
 export const collection = (kind: Kind) =>
@@ -94,6 +95,11 @@ export function ListingCard({
         )
       : null
   const canJoin = available(item) && !joined
+  const details = (
+    <Link to={detailLink(kind, item.id)}>
+      View details <ArrowRight size={14} />
+    </Link>
+  )
   return (
     <article className="bt-listing-card">
       <div className="bt-picture">
@@ -182,9 +188,15 @@ export function ListingCard({
           </span>
         </div>
         <div className="bt-card-foot">
-          <Link to={detailLink(kind, item.id)}>
-            View details <ArrowRight size={14} />
-          </Link>
+          {isOffer ? (
+            <OfferInterestLink
+              offer={item}
+              className="bt-btn bt-small bt-primary"
+              fallback={details}
+            />
+          ) : (
+            details
+          )}
           <button
             disabled={busy || !canJoin}
             className="bt-btn bt-small"
