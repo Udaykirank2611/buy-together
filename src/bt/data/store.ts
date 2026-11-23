@@ -1,23 +1,12 @@
 import { makeSeed } from './seed'
 import { useSyncExternalStore } from 'react'
-import { createClient } from '@supabase/supabase-js'
 import type { Market } from './types'
 import { demoCurrent, demoAdmin, storedDemo, STORE } from './demo'
-const url = import.meta.env.VITE_SUPABASE_URL
-const key =
-  import.meta.env.VITE_SUPABASE_ANON_KEY ||
-  import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
-const invalidConfiguration = Boolean(url) !== Boolean(key)
-export const client =
-  url && key
-    ? createClient(url, key, {
-        auth: {
-          persistSession: true,
-          detectSessionInUrl: true,
-          autoRefreshToken: true,
-        },
-      })
-    : null
+import { supabase } from '@/integrations/supabase/client'
+import type { SupabaseClient } from '@supabase/supabase-js'
+const invalidConfiguration = false
+// The app uses the project's shared Supabase client (untyped: the schema uses camelCase columns).
+export const client = supabase as unknown as SupabaseClient
 export const isDemo = !client && !invalidConfiguration
 const empty: Market = {
   ready: false,

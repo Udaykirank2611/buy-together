@@ -261,15 +261,7 @@ function Login({ next }: { next: string }) {
       </Header>
       {mode === 'login' && (
         <>
-          <div className="ba-providers">
-            <button
-              className="ba-secondary"
-              disabled={action.busy}
-              onClick={() => switchMode('whatsapp')}
-            >
-              <MessageCircle size={18} className="ba-whatsapp" />
-              WhatsApp
-            </button>
+          <div className="ba-providers" style={{ gridTemplateColumns: '1fr' }}>
             <button
               className="ba-secondary"
               disabled={action.busy}
@@ -389,11 +381,6 @@ function Login({ next }: { next: string }) {
       </form>
       {mode === 'login' ? (
         <>
-          <div className="ba-alt">
-            <button className="ba-text" onClick={() => switchMode('sms')}>
-              <Phone size={15} /> Use a phone number
-            </button>
-          </div>
           <p className="ba-signlink">
             New to BuyTogether?{' '}
             <Link to={'/signup?next=' + encodeURIComponent(next)}>
