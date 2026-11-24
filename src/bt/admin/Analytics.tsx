@@ -1,17 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { readMatchMetrics } from './metrics'
-import {
-  AreaChart,
-  Area,
-  CartesianGrid,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ResponsiveContainer,
-  BarChart,
-  Bar,
-  Legend,
-} from 'recharts'
+import { Component, lazy, Suspense } from 'react'
+import type { ChartProps } from './MonthlyChart'
 import {
   ArrowUpRight,
   BadgeIndianRupee,
@@ -22,6 +12,60 @@ import {
 } from 'lucide-react'
 import { Link } from '@/bt/router'
 import type { Market } from '../data/types'
+
+const MonthlyChart = lazy(() => import('./MonthlyChart'))
+
+class ChartSection extends Component<ChartProps, { failed: boolean }> {
+  state = { failed: false }
+
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+
+  render() {
+    if (this.state.failed) {
+      const { buyersOnly, months } = this.props
+      const fields = buyersOnly
+        ? (['Buyers'] as const)
+        : (['Offers', 'Groups'] as const)
+      return (
+        <table className="ad-chart-table" aria-label="Monthly figures">
+          <thead>
+            <tr>
+              <th scope="col">Month</th>
+              {fields.map((field) => (
+                <th scope="col" key={field}>
+                  {field}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {months.map((row) => (
+              <tr key={row.month}>
+                <th scope="row">{row.month}</th>
+                {fields.map((field) => (
+                  <td key={field}>{row[field]}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )
+    }
+    return (
+      <Suspense
+        fallback={
+          <p className="ad-empty" role="status">
+            Loading chart…
+          </p>
+        }
+      >
+        <MonthlyChart {...this.props} />
+      </Suspense>
+    )
+  }
+}
 
 const rupees = (n: number) =>
   new Intl.NumberFormat('en-IN', {
@@ -204,48 +248,7 @@ export function Analytics({
             <span>Last 6 months</span>
           </div>
           <div className="ad-chart">
-            <ResponsiveContainer width="100%" height={220} minWidth={0}>
-              <AreaChart
-                data={months}
-                margin={{ top: 8, left: -20, right: 8, bottom: 0 }}
-              >
-                <CartesianGrid
-                  stroke="#e3ebec"
-                  strokeDasharray="3 4"
-                  vertical={false}
-                />
-                <XAxis
-                  dataKey="month"
-                  axisLine={false}
-                  tickLine={false}
-                  tick={{ fontSize: 11 }}
-                />
-                <YAxis
-                  allowDecimals={false}
-                  axisLine={false}
-                  tickLine={false}
-                  tick={{ fontSize: 11 }}
-                />
-                <Tooltip />
-                <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
-                <Area
-                  type="monotone"
-                  dataKey="Offers"
-                  stroke="#2864dc"
-                  fill="#dce9ff"
-                  strokeWidth={2}
-                  isAnimationActive={false}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="Groups"
-                  stroke="#138778"
-                  fill="#d5f0e8"
-                  strokeWidth={2}
-                  isAnimationActive={false}
-                />
-              </AreaChart>
-            </ResponsiveContainer>
+            <ChartSection months={months} />
           </div>
         </section>
         <section className="ad-card ad-savings">
@@ -277,32 +280,7 @@ export function Analytics({
               <div className="ad-card-head">
                 <h2>Monthly buyer growth</h2>
               </div>
-              <ResponsiveContainer width="100%" height={205} minWidth={0}>
-                <BarChart
-                  data={months}
-                  margin={{ top: 10, left: -20, right: 8, bottom: 0 }}
-                >
-                  <CartesianGrid stroke="#e3ebec" vertical={false} />
-                  <XAxis
-                    dataKey="month"
-                    axisLine={false}
-                    tickLine={false}
-                    tick={{ fontSize: 11 }}
-                  />
-                  <YAxis
-                    allowDecimals={false}
-                    tick={{ fontSize: 11 }}
-                    axisLine={false}
-                  />
-                  <Tooltip />
-                  <Bar
-                    dataKey="Buyers"
-                    fill="#375e74"
-                    radius={[5, 5, 0, 0]}
-                    isAnimationActive={false}
-                  />
-                </BarChart>
-              </ResponsiveContainer>
+              <ChartSection months={months} buyersOnly />
             </section>
             <section className="ad-card">
               <h2>Match success rate</h2>
