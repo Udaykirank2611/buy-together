@@ -1,0 +1,1 @@
+alter function public.assert_safe_market_payload(jsonb) set search_path = public;
