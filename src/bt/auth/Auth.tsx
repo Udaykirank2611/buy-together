@@ -23,7 +23,7 @@ import {
   ShieldCheck,
   LoaderCircle,
 } from 'lucide-react'
-import { client, isDemo, refresh, useMarket } from '../data/core'
+import { client, isDemo, refresh, snapshot, useMarket } from '../data/core'
 import {
   AuthFrame,
   DemoNote,
@@ -58,6 +58,8 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   const { ready, user, error } = useMarket()
   const location = useLocation()
   if (!ready || (error && !user)) return <AccessState error={error} />
+  // The protected screen can render again while the login route is loading.
+  if (!user && location.pathname === '/login') return null
   if (!user)
     return (
       <Navigate
@@ -172,7 +174,7 @@ function GoogleMark() {
     </span>
   )
 }
-function Login({ next }: { next: string }) {
+function Login({ next, useRoleHome }: { next: string; useRoleHome: boolean }) {
   const navigate = useNavigate(),
     action = useAction()
   const [mode, setMode] = useState<'login' | 'forgot' | 'whatsapp' | 'sms'>(
@@ -187,6 +189,11 @@ function Login({ next }: { next: string }) {
     [resendAt, setResendAt] = useState(0)
   const cooldown = useCooldown(resendAt),
     remaining = useCooldown(expires)
+  const adminDestination = /^\/admin(?:[/?#]|$)/.test(next)
+  const loginTitle = adminDestination ? 'Administrator sign-in' : 'Welcome back.'
+  const loginHelp = adminDestination
+    ? 'Sign in with your marketplace administrator account.'
+    : 'Sign in to find your next deal and pick up where you left off.'
   function switchMode(value: typeof mode) {
     setMode(value)
     setExpires(0)
@@ -219,7 +226,9 @@ function Login({ next }: { next: string }) {
       }
       if (mode === 'login') {
         await signIn(email, password, remember)
-        navigate(next, { replace: true })
+        navigate(useRoleHome && snapshot().isAdmin ? '/admin/cars' : next, {
+          replace: true,
+        })
         return
       }
       if (!expires) {
@@ -241,7 +250,7 @@ function Login({ next }: { next: string }) {
       <Header
         title={
           mode === 'login'
-            ? 'Welcome back.'
+            ? loginTitle
             : mode === 'forgot'
               ? 'Reset your password'
               : expires
@@ -252,7 +261,7 @@ function Login({ next }: { next: string }) {
         }
       >
         {mode === 'login'
-          ? 'Sign in to find your next deal and pick up where you left off.'
+          ? loginHelp
           : mode === 'forgot'
             ? 'Enter the email address you use with BuyTogether.'
             : expires
@@ -381,12 +390,14 @@ function Login({ next }: { next: string }) {
       </form>
       {mode === 'login' ? (
         <>
-          <p className="ba-signlink">
-            New to BuyTogether?{' '}
-            <Link to={'/signup?next=' + encodeURIComponent(next)}>
-              Create an account
-            </Link>
-          </p>
+          {!adminDestination && (
+            <p className="ba-signlink">
+              New to BuyTogether?{' '}
+              <Link to={'/signup?next=' + encodeURIComponent(next)}>
+                Create an account
+              </Link>
+            </p>
+          )}
           {isDemo && (
             <div className="ba-demo-entry">
               <button
@@ -821,7 +832,7 @@ export default function Auth() {
     ) : pathname === '/auth/reset' ? (
       <Recovery />
     ) : (
-      <Login next={next} />
+      <Login next={next} useRoleHome={!params.get('next')} />
     )
   return <AuthFrame>{content}</AuthFrame>
 }

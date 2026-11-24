@@ -11,6 +11,7 @@ import {
   ArrowLeft,
   ArrowUpRight,
   Building2,
+  CarFront,
   ChartNoAxesCombined,
   CheckCircle,
   Flag,
@@ -29,6 +30,7 @@ import Brand from '../components/Brand'
 import { RequireAuth } from '../auth/Auth'
 import { api, useMarket } from '../data/core'
 import { Analytics, Audit } from './Analytics'
+import { Cars } from './Cars'
 import { dealerTask, MutationDialog, quoteTask, type Task } from './Dialogs'
 import { Registry, type Section } from './Registry'
 import './admin.css'
@@ -40,6 +42,13 @@ const navigation = [
     icon: LayoutDashboard,
     title: 'Operations overview',
     detail: 'Monitor buyer activity and the work that needs your attention.',
+  },
+  {
+    slug: 'cars',
+    label: 'Cars',
+    icon: CarFront,
+    title: 'Car management',
+    detail: 'Manage car buying groups, buyer participation and dealer quotations.',
   },
   {
     slug: 'users',
@@ -115,6 +124,12 @@ function Console() {
         <ShieldCheck size={32} />
         <h1>Administrator access required</h1>
         <p>Sign in with an authorized marketplace operations account.</p>
+        <Link
+          className="ba-primary"
+          to={'/login?next=' + encodeURIComponent(loc.pathname + loc.search)}
+        >
+          Sign in with another account
+        </Link>
         <Link className="ba-secondary" to="/dashboard">
           Return to dashboard
         </Link>
@@ -242,6 +257,8 @@ function Console() {
           )}
           {slug === '' || slug === 'analytics' ? (
             <Analytics market={m} detail={slug === 'analytics'} />
+          ) : slug === 'cars' ? (
+            <Cars market={m} onTask={setAction} />
           ) : slug === 'settings' ? (
             <>
               <section className="ad-card">

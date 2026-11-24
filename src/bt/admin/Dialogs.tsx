@@ -19,6 +19,7 @@ export type Task = {
   id?: string
   danger?: boolean
   fields?: Field[]
+  initialValues?: Record<string, string>
   button?: string
 }
 const localDate = () => {
@@ -42,9 +43,11 @@ export function dealerTask(): Task {
     ],
   }
 }
-export function quoteTask(market: Market): Task {
-  const groups = market.groups.filter((g) =>
-    ['Negotiating', 'Quotes Received'].includes(g.status),
+export function quoteTask(market: Market, groupId?: string): Task {
+  const groups = market.groups.filter(
+    (g) =>
+      (!groupId || g.id === groupId) &&
+      ['Negotiating', 'Quotes Received'].includes(g.status),
   )
   return {
     action: 'addQuote',
@@ -52,6 +55,7 @@ export function quoteTask(market: Market): Task {
     description:
       'Enter the written quotation provided by a verified dealership. Buyers can compare the terms before contacting the seller.',
     button: 'Save quotation',
+    initialValues: groupId && groups.length ? { groupId } : undefined,
     fields: [
       {
         name: 'dealerId',
@@ -175,7 +179,7 @@ export function MutationDialog({
 }) {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
-    [form, setForm] = useState<Record<string, string>>({})
+    [form, setForm] = useState<Record<string, string>>(task.initialValues ?? {})
   const q = task.action === 'addQuote',
     total =
       (Number(form.basePrice) || 0) -
