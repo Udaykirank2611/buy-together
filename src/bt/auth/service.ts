@@ -1,5 +1,6 @@
 import { api, client, demoLogin, demoSignup, refresh } from '../data/core'
 import { safeNext } from './validation'
+import { assertSafePayload } from '../data/moderation'
 
 type Channel = 'sms' | 'whatsapp'
 function liveClient() {
@@ -35,6 +36,12 @@ type Signup = {
   password: string
 }
 export async function signUp(input: Signup, next: string) {
+  assertSafePayload({
+    name: input.name,
+    city: input.city,
+    state: input.state,
+    interests: input.interests,
+  })
   if (!client) {
     const { password, ...profile } = input
     await demoSignup(profile, password)

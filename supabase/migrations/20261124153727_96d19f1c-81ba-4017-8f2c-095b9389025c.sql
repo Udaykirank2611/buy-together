@@ -1,0 +1,1 @@
+create policy moderation_files_no_client_access on public.moderation_files for all to anon,authenticated using (false) with check (false);

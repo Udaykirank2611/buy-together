@@ -22,6 +22,7 @@ import {
 import { quoteExpiry, validateListing } from './domain'
 import { formatOfferMessage, messageCharacterLimit } from './chat'
 import { attachmentUrl, upload } from './uploads'
+import { assertSafePayload } from './moderation'
 import type { DemoStore } from './seed'
 import type { Profile, OfferInput, GroupInput, Kind } from './types'
 export { client, isDemo, refresh, useMarket, snapshot } from './store'
@@ -32,6 +33,7 @@ async function change<T = void>(
   demo: (s: DemoStore, user: string) => T,
 ) {
   if (!snapshot().user) throw new Error('Sign in to continue.')
+  assertSafePayload(payload)
   let value: T
   if (client) {
     const { data, error } = await client.rpc('market_action', {
@@ -71,6 +73,7 @@ export async function adminMutation(
   action: string,
   payload: Record<string, unknown>,
 ) {
+  assertSafePayload(payload)
   if (client) {
     const { error } = await client.rpc('moderate', { action, payload })
     if (error) throw new Error(error.message)

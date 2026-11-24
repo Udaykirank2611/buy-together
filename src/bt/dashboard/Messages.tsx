@@ -213,28 +213,25 @@ function Composer({
       <div className="bt-compose-bar">
         <label
           className="bt-icon bt-attach-input"
-          title="Attach an image or PDF"
+          title="Attach a checked image"
         >
           <Paperclip size={20} />
           <input
             type="file"
             aria-label="Attach a file"
             disabled={busy}
-            accept="image/png,image/jpeg,image/webp,application/pdf"
+            accept="image/png,image/jpeg,image/webp"
             onChange={(event) => {
               const selected = event.target.files?.[0]
               event.target.value = ''
               if (!selected) return
               if (
                 selected.size > 5 * 1024 * 1024 ||
-                ![
-                  'image/png',
-                  'image/jpeg',
-                  'image/webp',
-                  'application/pdf',
-                ].includes(selected.type)
+                !['image/png', 'image/jpeg', 'image/webp'].includes(
+                  selected.type,
+                )
               ) {
-                notify('Choose a PNG, JPEG, WebP or PDF under 5 MB.', true)
+                notify('Choose a PNG, JPEG or WebP image under 5 MB.', true)
                 return
               }
               chooseFile(selected)

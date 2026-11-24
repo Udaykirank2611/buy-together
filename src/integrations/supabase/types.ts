@@ -440,6 +440,24 @@ export type Database = {
           },
         ]
       }
+      moderation_files: {
+        Row: {
+          created_at: string
+          decision: string
+          sha256: string
+        }
+        Insert: {
+          created_at?: string
+          decision: string
+          sha256: string
+        }
+        Update: {
+          created_at?: string
+          decision?: string
+          sha256?: string
+        }
+        Relationships: []
+      }
       notice_deliveries: {
         Row: {
           kind: string
@@ -985,6 +1003,7 @@ export type Database = {
     }
     Functions: {
       admin_match_metrics: { Args: never; Returns: Json }
+      assert_safe_market_payload: { Args: { value: Json }; Returns: undefined }
       deliver_notice: {
         Args: { detail: string; heading: string; route: string; who: string }
         Returns: undefined
@@ -993,7 +1012,15 @@ export type Database = {
       is_admin: { Args: never; Returns: boolean }
       is_member: { Args: { kind: string; target: string }; Returns: boolean }
       market_action: { Args: { action: string; payload: Json }; Returns: Json }
+      market_action_unmoderated: {
+        Args: { action: string; payload: Json }
+        Returns: Json
+      }
       moderate: { Args: { action: string; payload: Json }; Returns: undefined }
+      moderate_unmoderated: {
+        Args: { action: string; payload: Json }
+        Returns: undefined
+      }
       nearby_listings: {
         Args: {
           origin_lat: number
@@ -1012,6 +1039,7 @@ export type Database = {
         Args: { max_hits: number; op: string; seconds: number; who: string }
         Returns: undefined
       }
+      safe_market_text: { Args: { value: string }; Returns: boolean }
     }
     Enums: {
       [_ in never]: never

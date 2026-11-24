@@ -18,6 +18,7 @@ import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as AuthOnboardingRouteImport } from './routes/auth.onboarding'
 import { Route as AuthResetRouteImport } from './routes/auth.reset'
 import { Route as DashboardSplatRouteImport } from './routes/dashboard.$'
+import { Route as ApiPublicMediaBucketSplatRouteImport } from './routes/api/public/media.$bucket.$'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -64,6 +65,12 @@ const DashboardSplatRoute = DashboardSplatRouteImport.update({
   path: '/dashboard/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicMediaBucketSplatRoute =
+  ApiPublicMediaBucketSplatRouteImport.update({
+    id: '/api/public/media/$bucket/$',
+    path: '/api/public/media/$bucket/$',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -75,6 +82,7 @@ export interface FileRoutesByFullPath {
   '/auth/onboarding': typeof AuthOnboardingRoute
   '/auth/reset': typeof AuthResetRoute
   '/dashboard/$': typeof DashboardSplatRoute
+  '/api/public/media/$bucket/$': typeof ApiPublicMediaBucketSplatRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -86,6 +94,7 @@ export interface FileRoutesByTo {
   '/auth/onboarding': typeof AuthOnboardingRoute
   '/auth/reset': typeof AuthResetRoute
   '/dashboard/$': typeof DashboardSplatRoute
+  '/api/public/media/$bucket/$': typeof ApiPublicMediaBucketSplatRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -98,6 +107,7 @@ export interface FileRoutesById {
   '/auth/onboarding': typeof AuthOnboardingRoute
   '/auth/reset': typeof AuthResetRoute
   '/dashboard/$': typeof DashboardSplatRoute
+  '/api/public/media/$bucket/$': typeof ApiPublicMediaBucketSplatRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -111,6 +121,7 @@ export interface FileRouteTypes {
     | '/auth/onboarding'
     | '/auth/reset'
     | '/dashboard/$'
+    | '/api/public/media/$bucket/$'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -122,6 +133,7 @@ export interface FileRouteTypes {
     | '/auth/onboarding'
     | '/auth/reset'
     | '/dashboard/$'
+    | '/api/public/media/$bucket/$'
   id:
     | '__root__'
     | '/'
@@ -133,6 +145,7 @@ export interface FileRouteTypes {
     | '/auth/onboarding'
     | '/auth/reset'
     | '/dashboard/$'
+    | '/api/public/media/$bucket/$'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -145,6 +158,7 @@ export interface RootRouteChildren {
   AuthOnboardingRoute: typeof AuthOnboardingRoute
   AuthResetRoute: typeof AuthResetRoute
   DashboardSplatRoute: typeof DashboardSplatRoute
+  ApiPublicMediaBucketSplatRoute: typeof ApiPublicMediaBucketSplatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -212,6 +226,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/media/$bucket/$': {
+      id: '/api/public/media/$bucket/$'
+      path: '/api/public/media/$bucket/$'
+      fullPath: '/api/public/media/$bucket/$'
+      preLoaderRoute: typeof ApiPublicMediaBucketSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -225,6 +246,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthOnboardingRoute: AuthOnboardingRoute,
   AuthResetRoute: AuthResetRoute,
   DashboardSplatRoute: DashboardSplatRoute,
+  ApiPublicMediaBucketSplatRoute: ApiPublicMediaBucketSplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -1,9 +1,12 @@
 import { client, isDemo, snapshot } from './store'
+import { approveImageUpload } from './moderation.functions'
+
 export type Bucket = 'listing-images' | 'avatars' | 'attachments'
 const imageMime = new Set(['image/png', 'image/jpeg', 'image/webp'])
-async function validate(file: File, bucket: Bucket) {
+
+async function validate(file: File) {
   if (!file.size || file.size > 5 * 1024 * 1024)
-    throw new Error('Choose a file under 5 MB.')
+    throw new Error('Upload failed. Choose an image under 5 MB.')
   const b = new Uint8Array(await file.slice(0, 16).arrayBuffer())
   const txt = (i: number, len: number) =>
     String.fromCharCode(...b.slice(i, i + len))
@@ -11,17 +14,25 @@ async function validate(file: File, bucket: Bucket) {
   if (b[0] === 255 && b[1] === 216 && b[2] === 255) type = 'image/jpeg'
   if (txt(1, 3) === 'PNG' && b[0] === 137) type = 'image/png'
   if (txt(0, 4) === 'RIFF' && txt(8, 4) === 'WEBP') type = 'image/webp'
-  if (txt(0, 5) === '%PDF-') type = 'application/pdf'
-  if (
-    !type ||
-    type !== file.type ||
-    (!imageMime.has(type) && bucket !== 'attachments')
-  )
-    throw new Error(
-      'Choose a JPEG, PNG, WebP image or a PDF message attachment.',
-    )
+  if (!type || type !== file.type || !imageMime.has(type))
+    throw new Error('Upload failed. Choose a JPEG, PNG or WebP image.')
   return type
 }
+
+function toBase64(file: File) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => {
+      const result = typeof reader.result === 'string' ? reader.result : ''
+      const base64 = result.split(',')[1]
+      if (base64) resolve(base64)
+      else reject(new Error('Upload failed. Please choose the image again.'))
+    }
+    reader.onerror = () => reject(new Error('Upload failed. Please try again.'))
+    reader.readAsDataURL(file)
+  })
+}
+
 async function db() {
   return new Promise<IDBDatabase>((resolve, reject) => {
     const req = indexedDB.open('buytogether-files', 1)
@@ -30,22 +41,24 @@ async function db() {
     req.onerror = () => reject(req.error)
   })
 }
+
 export async function upload(file: File, bucket: Bucket = 'listing-images') {
-  const id = snapshot().user?.id
-  if (!id) throw new Error('Sign in to upload.')
-  const type = await validate(file, bucket),
-    suffix = type.split('/')[1],
-    path = id + '/' + crypto.randomUUID() + '.' + suffix
+  if (!snapshot().user?.id) throw new Error('Sign in to upload.')
+  const type = await validate(file)
   if (client) {
+    const approved = await approveImageUpload({
+      data: { bucket, contentType: type as 'image/jpeg' | 'image/png' | 'image/webp', base64: await toBase64(file) },
+    })
     const { error } = await client.storage
       .from(bucket)
-      .upload(path, file, { contentType: type, upsert: false })
-    if (error) throw error
+      .uploadToSignedUrl(approved.path, approved.token, file, { contentType: type })
+    if (error) throw new Error('Upload failed. Please try again.')
     return bucket === 'attachments'
-      ? path
-      : client.storage.from(bucket).getPublicUrl(path).data.publicUrl
+      ? approved.path
+      : `/api/public/media/${bucket}/${approved.path}`
   }
   if (!isDemo) throw new Error('Complete the backend configuration.')
+  const path = snapshot().user!.id + '/' + crypto.randomUUID() + '.' + type.split('/')[1]
   if (bucket === 'attachments') {
     const d = await db()
     await new Promise<void>((resolve, reject) => {
@@ -66,6 +79,7 @@ export async function upload(file: File, bucket: Bucket = 'listing-images') {
   bmp.close()
   return canvas.toDataURL('image/webp', 0.72)
 }
+
 export async function attachmentUrl(path: string) {
   if (!snapshot().user) throw new Error('Sign in to open the attachment.')
   if (client) {
