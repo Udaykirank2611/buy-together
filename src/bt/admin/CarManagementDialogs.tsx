@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { editCar, loadCarInterests, type CarInterest } from "@/bt/data/carManagement";
 import { carEditLimits } from "@/bt/data/carFields";
+import { upload } from "@/bt/data/uploads";
 import type { Group } from "../data/types";
 import { Dialog } from "./Dialogs";
 
@@ -25,6 +26,25 @@ export function CarEditor({
 }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [image, setImage] = useState<string | undefined>();
+  const [uploading, setUploading] = useState(false);
+
+  async function pickImage(file?: File) {
+    if (!file) return;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) {
+      setError("Choose a JPEG, PNG or WebP image under 5 MB.");
+      return;
+    }
+    setUploading(true);
+    setError("");
+    try {
+      setImage(await upload(file, "listing-images"));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Upload failed.");
+    } finally {
+      setUploading(false);
+    }
+  }
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -45,6 +65,7 @@ export function CarEditor({
         transmission: value("transmission"),
         area: value("area"),
         description: value("description"),
+        ...(image ? { image } : {}),
       });
       onSaved();
     } catch (cause) {
@@ -64,6 +85,23 @@ export function CarEditor({
     >
       <form onSubmit={save} aria-busy={saving}>
         <div className="ad-form ad-car-edit-fields">
+          <label className="ad-wide">
+            Car photo
+            {(image || group.image) && (
+              <img
+                src={image || group.image}
+                alt="Car"
+                style={{ width: 160, height: 100, objectFit: "cover", borderRadius: 8, display: "block" }}
+              />
+            )}
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              disabled={saving || uploading}
+              onChange={(e) => void pickImage(e.target.files?.[0])}
+            />
+            <small>{uploading ? "Checking photo…" : "JPEG, PNG or WebP. Maximum 5 MB."}</small>
+          </label>
           {textFields.map(([key, label]) => (
             <label key={key} className={key === "title" ? "ad-wide" : undefined}>
               {label}
@@ -121,7 +159,7 @@ export function CarEditor({
           <button type="button" className="ad-btn" disabled={saving} onClick={onCancel}>
             Cancel
           </button>
-          <button type="submit" className="ad-btn ad-primary" disabled={saving}>
+          <button type="submit" className="ad-btn ad-primary" disabled={saving || uploading}>
             {saving ? "Saving…" : "Save changes"}
           </button>
         </div>

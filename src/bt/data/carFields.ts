@@ -14,7 +14,7 @@ export type CarEditFields = Pick<
   | "description"
   | "budget"
   | "targetDiscount"
->;
+> & { image?: string };
 
 export function normalizeCarPhone(raw: string): string {
   const input = raw.replace(/[\s()-]/g, "");
@@ -51,6 +51,7 @@ const editableFields = z
     description: text.max(carEditLimits.description),
     budget: z.number().positive("The budget must be greater than zero.").max(carEditLimits.budget),
     targetDiscount: z.number().nonnegative("The target discount cannot be negative."),
+    image: z.string().max(3_000_000).optional(),
   })
   .refine(
     (fields) => fields.targetDiscount <= fields.budget,

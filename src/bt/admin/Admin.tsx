@@ -135,7 +135,8 @@ function Console() {
         </Link>
       </main>
     )
-  if (!current) return <Navigate to="/admin" replace />
+  if (!current)
+    return /^\/admin(\/|$)/.test(loc.pathname) ? <Navigate to="/admin" replace /> : null
   const links = (
     <nav aria-label="Operations navigation">
       {navigation.map((n) => (
