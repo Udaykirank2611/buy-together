@@ -398,6 +398,35 @@ export type Database = {
         }
         Relationships: []
       }
+      group_member_contacts: {
+        Row: {
+          groupId: string
+          phone: string
+          updatedAt: string
+          userId: string
+        }
+        Insert: {
+          groupId: string
+          phone: string
+          updatedAt?: string
+          userId: string
+        }
+        Update: {
+          groupId?: string
+          phone?: string
+          updatedAt?: string
+          userId?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "group_member_contacts_groupId_userId_fkey"
+            columns: ["groupId", "userId"]
+            isOneToOne: true
+            referencedRelation: "buying_group_members"
+            referencedColumns: ["groupId", "userId"]
+          },
+        ]
+      }
       messages: {
         Row: {
           attachment: string
@@ -1002,6 +1031,15 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_car_interests: {
+        Args: { p_group_id: string }
+        Returns: {
+          city: string
+          name: string
+          phone: string
+          userId: string
+        }[]
+      }
       admin_match_metrics: { Args: never; Returns: Json }
       assert_safe_market_payload: { Args: { value: Json }; Returns: undefined }
       deliver_notice: {
