@@ -344,6 +344,7 @@ export interface DemoStore {
   activities: Activity[]
   reports: Market['reports']
   groupMembers: Market['groupMembers']
+  carInterestContacts: { groupId: string; userId: string; phone: string }[]
   offerMembers: Market['offerMembers']
   conversationMembers: Market['conversationMembers']
   saved: { kind: 'offer' | 'group'; targetId: string; userId: string }[]
@@ -560,6 +561,7 @@ export function makeSeed(now = Date.now()): DemoStore {
     notifications,
     conversations,
     groupMembers,
+    carInterestContacts: [],
     offerMembers,
     conversationMembers: [0, 2].map((i) => ({
       conversationId: conversations[0].id,

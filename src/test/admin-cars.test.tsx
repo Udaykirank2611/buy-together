@@ -8,7 +8,7 @@ import {
 } from "@tanstack/react-router";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import Admin from "@/bt/admin/Admin";
-import { demoId, demoSession, makeSeed, snapshot } from "@/bt/data";
+import { api, demoId, demoSession, makeSeed, snapshot } from "@/bt/data";
 import { STORE } from "@/bt/data/demo";
 import { RouteBase } from "@/bt/router";
 
@@ -179,5 +179,63 @@ describe("car administration", () => {
     expect(persisted.auditLogs).toContainEqual(
       expect.objectContaining({ actorId: adminId, targetId: second.id, action: "addQuote" }),
     );
+  });
+
+  it("saves edited car details without changing membership", async () => {
+    const seed = makeSeed();
+    const car = seed.groups.find((group) => group.category === "Cars")!;
+    seed.groups = [car];
+    localStorage.setItem(STORE, JSON.stringify(seed));
+    await demoSession(demoId(1, 1));
+    openAdmin();
+    const row = await screen.findByRole("article", { name: car.title });
+    fireEvent.click(within(row).getByRole("button", { name: "Manage car" }));
+    fireEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: /edit car details/i }),
+    );
+    const form = within(await screen.findByRole("dialog", { name: /edit car details/i }));
+    fireEvent.change(form.getByLabelText(/car title/i), { target: { value: "Updated car model" } });
+    fireEvent.click(form.getByRole("button", { name: /save changes/i }));
+    await screen.findByRole("article", { name: "Updated car model" });
+    expect(snapshot().groups.find((group) => group.id === car.id)).toMatchObject({
+      ownerId: car.ownerId,
+      joined: car.joined,
+      capacity: car.capacity,
+      status: car.status,
+    });
+  });
+
+  it("shows the submitted phone and includes legacy members without a phone", async () => {
+    const seed = makeSeed();
+    const car = seed.groups.find((group) => group.category === "Cars")!;
+    seed.groups = [car];
+    const buyer = seed.profiles.find((p) => p.id !== car.ownerId && p.id !== demoId(1, 1))!;
+    const legacyBuyer = seed.profiles.find(
+      (p) => p.id !== car.ownerId && p.id !== buyer.id && p.id !== demoId(1, 1),
+    )!;
+    seed.groupMembers = seed.groupMembers.filter((member) => member.groupId !== car.id);
+    seed.groupMembers.push(
+      { groupId: car.id, userId: car.ownerId },
+      { groupId: car.id, userId: legacyBuyer.id },
+    );
+    Object.assign(car, { status: "Recruiting", joined: 2, capacity: 5 });
+    localStorage.setItem(STORE, JSON.stringify(seed));
+    await demoSession(buyer.id);
+    await api.join("group", car.id, "+12025550137");
+    await demoSession(demoId(1, 1));
+    openAdmin();
+    const row = await screen.findByRole("article", { name: car.title });
+    fireEvent.click(within(row).getByRole("button", { name: "Manage car" }));
+    fireEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: /interested buyers/i }),
+    );
+    const people = within(await screen.findByRole("dialog", { name: /interested buyers/i }));
+    expect(await people.findByText(buyer.name)).toBeVisible();
+    expect(people.getByText(legacyBuyer.name)).toBeVisible();
+    expect(await people.findByRole("link", { name: /202.*555.*0137/ })).toHaveAttribute(
+      "href",
+      "tel:+12025550137",
+    );
+    expect(people.getByText("Not provided")).toBeVisible();
   });
 });

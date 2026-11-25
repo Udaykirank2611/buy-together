@@ -9,7 +9,11 @@ export const demoCurrent = () =>
   sessionStorage.getItem(SESSION) || localStorage.getItem(SESSION)
 export const storedDemo = (): DemoStore => {
   const raw = localStorage.getItem(STORE)
-  if (raw) return JSON.parse(raw) as DemoStore
+  if (raw) {
+    const store = JSON.parse(raw) as DemoStore
+    store.carInterestContacts ??= []
+    return store
+  }
   if (!cache) cache = makeSeed()
   localStorage.setItem(STORE, JSON.stringify(cache))
   return cache

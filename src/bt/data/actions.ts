@@ -2,6 +2,7 @@ import { activity, demoActor, demoAdmin, notify, now, uuid } from './demo'
 import { defaultImage } from './seed'
 import type { DemoStore } from './seed'
 import { assertJoin, quoteExpiry, validateListing } from './domain'
+import { normalizeCarPhone, validatedCarFields } from './carFields'
 import type {
   Group,
   GroupInput,
@@ -17,6 +18,7 @@ export function changeMembership(
   kind: Kind,
   id: string,
   joining: boolean,
+  phone?: string,
 ) {
   const actor = demoActor(s),
     group = kind === 'group',
@@ -27,7 +29,20 @@ export function changeMembership(
       ? s.groupMembers.filter((m) => m.groupId === id).map((m) => m.userId)
       : s.offerMembers.filter((m) => m.offerId === id).map((m) => m.userId)
   if (joining) {
-    assertJoin(listing, members(), actor)
+    const currentMembers = members()
+    const contact = group && listing.category === 'Cars'
+      ? normalizeCarPhone(phone ?? '')
+      : null
+    const updatingContact = contact !== null && currentMembers.includes(actor)
+    if (!updatingContact) assertJoin(listing, currentMembers, actor)
+    if (contact) {
+      const existing = s.carInterestContacts.find(
+        (member) => member.groupId === id && member.userId === actor,
+      )
+      if (existing) existing.phone = contact
+      else s.carInterestContacts.push({ userId: actor, groupId: id, phone: contact })
+      if (updatingContact) return
+    }
     if (group) s.groupMembers.push({ userId: actor, groupId: id })
     else s.offerMembers.push({ userId: actor, offerId: id })
     const thread = s.conversations.find(
@@ -48,11 +63,14 @@ export function changeMembership(
     if (!members().includes(actor)) throw new Error('You are not a member.')
     if (listing.ownerId === actor)
       throw new Error('The organizer must stay with the listing.')
-    if (group)
+    if (group) {
       s.groupMembers = s.groupMembers.filter(
         (m) => m.groupId !== id || m.userId !== actor,
       )
-    else
+      s.carInterestContacts = s.carInterestContacts.filter(
+        (m) => m.groupId !== id || m.userId !== actor,
+      )
+    } else
       s.offerMembers = s.offerMembers.filter(
         (m) => m.offerId !== id || m.userId !== actor,
       )
@@ -278,6 +296,10 @@ export function moderateDemo(
         : o.joined === o.capacity
           ? 'Full'
           : 'Open'
+  } else if (action === 'editCar') {
+    const group = lookup(s.groups)
+    if (group.category !== 'Cars') throw new Error('Car group unavailable.')
+    Object.assign(group, validatedCarFields(p))
   } else if (action === 'closeGroup') lookup(s.groups).status = 'Closed'
   else if (action === 'resolveReport' || action === 'dismissReport') {
     const r = lookup(s.reports)

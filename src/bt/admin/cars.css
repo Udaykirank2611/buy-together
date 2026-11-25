@@ -4,6 +4,7 @@
 }
 .ad-car-heading,
 .ad-car-filters,
+.ad-car-tools,
 .ad-car-links,
 .ad-car-actions {
   display: flex;
@@ -122,6 +123,52 @@
 }
 .ad-car-links {
   margin-top: 20px;
+}
+.ad-car-tools {
+  margin: 16px 0;
+}
+.ad-car-edit-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.ad-car-edit-fields :is(input, textarea) {
+  min-width: 0;
+}
+.ad-car-buyers {
+  width: 100%;
+  margin: 18px 0;
+  text-align: left;
+  border-collapse: collapse;
+  overflow-wrap: anywhere;
+}
+.ad-car-buyers caption {
+  text-align: left;
+  font-weight: 650;
+  margin-bottom: 10px;
+}
+.ad-car-buyers :is(td, th) {
+  padding: 11px 8px;
+  vertical-align: top;
+  border-bottom: 1px solid var(--ad-edge);
+  font-size: 0.85rem;
+}
+.ad-car-buyers thead {
+  background: #f3f7f7;
+}
+.ad-car-buyers small {
+  display: block;
+  margin-top: 3px;
+  font-weight: 400;
+  color: var(--ad-muted);
+}
+.ad-car-buyers a {
+  color: var(--ad-teal);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (max-width: 480px) {
+  .ad-car-edit-fields {
+    grid-template-columns: 1fr;
+  }
 }
 .ad-car-actions {
   margin-top: 16px;

@@ -198,6 +198,9 @@ export function Deals({ city }: { city: string }) {
 }
 function GroupCard({ g }: { g: Group }) {
   const to = '/dashboard/groups/' + g.id
+  const { joinedGroups } = useMarket()
+  const canJoin = availability(g) && !joinedGroups.includes(g.id)
+  const carInterest = canJoin && g.category === 'Cars'
   return (
     <article className="bt-listing bt-group-listing">
       <div className="bt-listing-image">
@@ -238,8 +241,8 @@ function GroupCard({ g }: { g: Group }) {
             {g.windowDays} days
           </span>
         </div>
-        <Link className="bt-card-action" to={to}>
-          {availability(g) ? 'Join group' : 'View group'}
+        <Link className="bt-card-action" to={carInterest ? to + '?interest=1' : to}>
+          {carInterest ? 'Interested' : canJoin ? 'Join group' : 'View group'}
           <ArrowRight size={15} />
         </Link>
       </div>

@@ -20,6 +20,7 @@ import {
   profileFields,
 } from './actions'
 import { quoteExpiry, validateListing } from './domain'
+import { normalizeCarPhone } from './carFields'
 import { formatOfferMessage, messageCharacterLimit } from './chat'
 import { attachmentUrl, upload } from './uploads'
 // Text moderation paused (images still checked)
@@ -89,8 +90,14 @@ const openConversation = (kind: Kind | 'direct', targetId: string) =>
   )
 
 export const api = {
-  join: (kind: Kind, id: string) =>
-    change('join', { kind, id }, (s) => changeMembership(s, kind, id, true)),
+  async join(kind: Kind, id: string, phone?: string) {
+    const contact = kind === 'group' && phone !== undefined
+      ? { phone: normalizeCarPhone(phone) }
+      : {}
+    await change('join', { kind, id, ...contact }, (s) =>
+      changeMembership(s, kind, id, true, contact.phone),
+    )
+  },
   leave: (kind: Kind, id: string) =>
     change('leave', { kind, id }, (s) => changeMembership(s, kind, id, false)),
   toggleSave: (kind: Kind, id: string) =>
@@ -286,6 +293,9 @@ export const api = {
         s.groups = s.groups.filter((g) => g.ownerId !== id)
         s.offers = s.offers.filter((o) => o.ownerId !== id)
         s.groupMembers = s.groupMembers.filter(
+          (m) => m.userId !== id && !groups.includes(m.groupId),
+        )
+        s.carInterestContacts = s.carInterestContacts.filter(
           (m) => m.userId !== id && !groups.includes(m.groupId),
         )
         s.offerMembers = s.offerMembers.filter(

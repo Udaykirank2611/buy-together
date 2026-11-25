@@ -16,6 +16,7 @@ import { Link, useNavigate, useParams, useSearchParams } from '@/bt/router'
 import { api, calculateSavings, money, quoteExpiry, useMarket } from '../data'
 import type { Group, Kind, Quote } from '../data/types'
 import { OfferInterestLink } from '../components/OfferInterestLink'
+import { CarInterestDialog } from './CarInterestDialog'
 import { available, collection, ProductImage } from './Marketplace'
 import {
   askShare,
@@ -229,6 +230,14 @@ export function Details({ kind }: { kind: Kind }) {
   const isOffer = 'totalPrice' in item,
     joined = (isOffer ? m.joinedOffers : m.joinedGroups).includes(id),
     saved = (isOffer ? m.savedOffers : m.savedGroups).includes(id)
+  const car = !isOffer && item.category === 'Cars' ? item : null
+  function setInterestOpen(open: boolean) {
+    setParams((current) => {
+      if (open) current.set('interest', '1')
+      else current.delete('interest')
+      return current
+    }, { replace: true })
+  }
   const mine = m.user?.id === item.ownerId,
     owner = m.profiles.find((p) => p.id === item.ownerId)
   const members = isOffer
@@ -401,12 +410,14 @@ export function Details({ kind }: { kind: Kind }) {
             <button
               className={isOffer ? 'bt-btn' : 'bt-btn bt-primary'}
               disabled={busy || !available(item)}
-              onClick={() =>
-                void run(() => api.join(kind, id), 'You joined this ' + kind)
-              }
+              aria-haspopup={car ? 'dialog' : undefined}
+              onClick={() => {
+                if (car) setInterestOpen(true)
+                else void run(() => api.join(kind, id), 'You joined this ' + kind)
+              }}
             >
               {available(item)
-                ? 'Join ' + (isOffer ? 'offer' : 'group')
+                ? car ? 'Interested' : 'Join ' + (isOffer ? 'offer' : 'group')
                 : 'No open spots'}{' '}
               <ArrowRight size={16} />
             </button>
@@ -553,6 +564,9 @@ export function Details({ kind }: { kind: Kind }) {
       )}
       {report && (
         <ReportDialog kind={kind} id={id} close={() => setReport(false)} />
+      )}
+      {car && !joined && available(car) && params.get('interest') === '1' && (
+        <CarInterestDialog key={car.id} car={car} close={() => setInterestOpen(false)} />
       )}
       {leave && (
         <Dialog

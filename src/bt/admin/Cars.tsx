@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { ArrowUpRight, CarFront, MapPin, Plus, Search } from "lucide-react";
+import { ArrowUpRight, CarFront, MapPin, Pencil, Plus, Search, UsersRound } from "lucide-react";
 import { Link } from "@/bt/router";
 import { api } from "../data/core";
 import { money } from "../data/domain";
 import type { Group, GroupStatus, Market } from "../data/types";
 import { Dialog, quoteTask, type Task } from "./Dialogs";
+import { CarEditor, CarInterests } from "./CarManagementDialogs";
 import "./cars.css";
 
 const statuses: GroupStatus[] = [
@@ -30,6 +31,7 @@ function CarDetails({
   onTask: (task: Task) => void;
 }) {
   const [busy, setBusy] = useState(false);
+  const [view, setView] = useState<"details" | "edit" | "buyers">("details");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const href = "/dashboard/groups/" + encodeURIComponent(group.id);
@@ -66,8 +68,33 @@ function CarDetails({
     }
   }
 
+  if (view === "edit") {
+    return (
+      <CarEditor
+        group={group}
+        onCancel={() => setView("details")}
+        onSaved={() => {
+          setNotice("Car details saved.");
+          setError("");
+          setView("details");
+        }}
+      />
+    );
+  }
+  if (view === "buyers") {
+    return <CarInterests group={group} onBack={() => setView("details")} />;
+  }
+
   return (
     <Dialog title={group.title} close={onClose}>
+      <div className="ad-car-tools">
+        <button className="ad-btn ad-primary" disabled={busy} onClick={() => setView("edit")}>
+          <Pencil size={15} aria-hidden="true" /> Edit car details
+        </button>
+        <button className="ad-btn" disabled={busy} onClick={() => setView("buyers")}>
+          <UsersRound size={16} aria-hidden="true" /> Interested buyers
+        </button>
+      </div>
       {group.description && <p>{group.description}</p>}
       <dl className="ad-fields">
         {fields

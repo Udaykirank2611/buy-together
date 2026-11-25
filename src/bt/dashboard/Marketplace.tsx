@@ -31,6 +31,7 @@ import {
 } from '../data'
 import type { Group, Kind, Listing, Offer } from '../data/types'
 import { OfferInterestLink } from '../components/OfferInterestLink'
+import { CarInterestDialog } from './CarInterestDialog'
 import { Empty, Field, Heading, niceDate, useNotice, useTask } from './ui'
 
 export const collection = (kind: Kind) =>
@@ -79,6 +80,7 @@ export function ListingCard({
 }) {
   const m = useMarket(),
     { busy, run } = useTask()
+  const [showInterest, setShowInterest] = useState(false)
   const saved = (kind === 'offer' ? m.savedOffers : m.savedGroups).includes(
     item.id,
   )
@@ -95,6 +97,7 @@ export function ListingCard({
         )
       : null
   const canJoin = available(item) && !joined
+  const car = !isOffer && item.category === 'Cars' ? item : null
   const details = (
     <Link to={detailLink(kind, item.id)}>
       View details <ArrowRight size={14} />
@@ -200,12 +203,17 @@ export function ListingCard({
           <button
             disabled={busy || !canJoin}
             className="bt-btn bt-small"
-            onClick={() =>
+            aria-haspopup={car ? 'dialog' : undefined}
+            onClick={() => {
+              if (car) {
+                setShowInterest(true)
+                return
+              }
               void run(
                 () => api.join(kind, item.id),
                 isOffer ? 'You joined this offer' : 'You joined this group',
               )
-            }
+            }}
           >
             {joined ? (
               <>
@@ -214,6 +222,8 @@ export function ListingCard({
             ) : canJoin ? (
               isOffer ? (
                 'Join offer'
+              ) : car ? (
+                'Interested'
               ) : (
                 'Join group'
               )
@@ -223,6 +233,9 @@ export function ListingCard({
           </button>
         </div>
       </div>
+      {car && showInterest && (
+        <CarInterestDialog car={car} close={() => setShowInterest(false)} />
+      )}
     </article>
   )
 }
