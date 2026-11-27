@@ -398,6 +398,24 @@ export type Database = {
         }
         Relationships: []
       }
+      feature_flags: {
+        Row: {
+          enabled: boolean
+          key: string
+          updated_at: string
+        }
+        Insert: {
+          enabled: boolean
+          key: string
+          updated_at?: string
+        }
+        Update: {
+          enabled?: boolean
+          key?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       group_member_contacts: {
         Row: {
           groupId: string
@@ -835,6 +853,251 @@ export type Database = {
           },
         ]
       }
+      room_interests: {
+        Row: {
+          conversation_id: string | null
+          created_at: string
+          duration: string
+          id: string
+          introduction: string
+          listing_id: string
+          message: string
+          move_in: string
+          occupation: string
+          requester_id: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          conversation_id?: string | null
+          created_at?: string
+          duration: string
+          id?: string
+          introduction?: string
+          listing_id: string
+          message?: string
+          move_in: string
+          occupation: string
+          requester_id: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          conversation_id?: string | null
+          created_at?: string
+          duration?: string
+          id?: string
+          introduction?: string
+          listing_id?: string
+          message?: string
+          move_in?: string
+          occupation?: string
+          requester_id?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "room_interests_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: true
+            referencedRelation: "conversations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "room_interests_listing_id_fkey"
+            columns: ["listing_id"]
+            isOneToOne: false
+            referencedRelation: "room_listings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "room_interests_requester_id_fkey"
+            columns: ["requester_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      room_listing_views: {
+        Row: {
+          last_seen: string
+          listing_id: string
+          user_id: string
+          viewed_on: string
+        }
+        Insert: {
+          last_seen?: string
+          listing_id: string
+          user_id: string
+          viewed_on?: string
+        }
+        Update: {
+          last_seen?: string
+          listing_id?: string
+          user_id?: string
+          viewed_on?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "room_listing_views_listing_id_fkey"
+            columns: ["listing_id"]
+            isOneToOne: false
+            referencedRelation: "room_listings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "room_listing_views_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      room_listings: {
+        Row: {
+          created_at: string
+          data: Json
+          deposit_paise: number
+          expires_at: string | null
+          id: string
+          last_public_data: Json | null
+          last_published_rent: number | null
+          latitude: number | null
+          longitude: number | null
+          monthly_paise: number
+          owner_id: string
+          reminded_at: string | null
+          rent_paise: number
+          review_note: string
+          status: string
+          updated_at: string
+          vacancies: number
+        }
+        Insert: {
+          created_at?: string
+          data: Json
+          deposit_paise?: number
+          expires_at?: string | null
+          id?: string
+          last_public_data?: Json | null
+          last_published_rent?: number | null
+          latitude?: number | null
+          longitude?: number | null
+          monthly_paise?: number
+          owner_id: string
+          reminded_at?: string | null
+          rent_paise?: number
+          review_note?: string
+          status?: string
+          updated_at?: string
+          vacancies?: number
+        }
+        Update: {
+          created_at?: string
+          data?: Json
+          deposit_paise?: number
+          expires_at?: string | null
+          id?: string
+          last_public_data?: Json | null
+          last_published_rent?: number | null
+          latitude?: number | null
+          longitude?: number | null
+          monthly_paise?: number
+          owner_id?: string
+          reminded_at?: string | null
+          rent_paise?: number
+          review_note?: string
+          status?: string
+          updated_at?: string
+          vacancies?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "room_listings_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      room_preferences: {
+        Row: {
+          preferences: Json
+          user_id: string
+        }
+        Insert: {
+          preferences?: Json
+          user_id: string
+        }
+        Update: {
+          preferences?: Json
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "room_preferences_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      room_saved_listings: {
+        Row: {
+          listing_id: string
+          user_id: string
+        }
+        Insert: {
+          listing_id: string
+          user_id: string
+        }
+        Update: {
+          listing_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "room_saved_listings_listing_id_fkey"
+            columns: ["listing_id"]
+            isOneToOne: false
+            referencedRelation: "room_listings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "room_saved_listings_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      room_settings: {
+        Row: {
+          amenities: string[]
+          categories: string[]
+          expiry_days: number
+          singleton: boolean
+        }
+        Insert: {
+          amenities: string[]
+          categories: string[]
+          expiry_days?: number
+          singleton?: boolean
+        }
+        Update: {
+          amenities?: string[]
+          categories?: string[]
+          expiry_days?: number
+          singleton?: boolean
+        }
+        Relationships: []
+      }
       saved_groups: {
         Row: {
           groupId: string
@@ -894,6 +1157,45 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      travel_waitlist: {
+        Row: {
+          consent: boolean
+          consent_at: string
+          consent_version: string
+          created_at: string
+          destinations: string[]
+          email: string
+          id: string
+          interests: string[]
+          user_id: string | null
+          withdrawn_at: string | null
+        }
+        Insert: {
+          consent: boolean
+          consent_at?: string
+          consent_version?: string
+          created_at?: string
+          destinations?: string[]
+          email: string
+          id?: string
+          interests?: string[]
+          user_id?: string | null
+          withdrawn_at?: string | null
+        }
+        Update: {
+          consent?: boolean
+          consent_at?: string
+          consent_version?: string
+          created_at?: string
+          destinations?: string[]
+          email?: string
+          id?: string
+          interests?: string[]
+          user_id?: string | null
+          withdrawn_at?: string | null
+        }
+        Relationships: []
       }
       user_blocks: {
         Row: {
@@ -1077,7 +1379,48 @@ export type Database = {
         Args: { max_hits: number; op: string; seconds: number; who: string }
         Returns: undefined
       }
+      room_action: { Args: { action: string; payload: Json }; Returns: Json }
+      room_admin_dashboard: { Args: { page_number?: number }; Returns: Json }
+      room_catalog: { Args: never; Returns: Json }
+      room_chat_context: { Args: { thread_id: string }; Returns: Json }
+      room_dashboard: { Args: never; Returns: Json }
+      room_get: { Args: { listing_id: string }; Returns: Json }
+      room_maintenance: { Args: never; Returns: undefined }
+      room_moderate: {
+        Args: { action: string; payload: Json }
+        Returns: undefined
+      }
+      room_search: {
+        Args: { filters?: Json; page_number?: number; page_size?: number }
+        Returns: Json[]
+      }
       safe_market_text: { Args: { value: string }; Returns: boolean }
+      travel_admin_stats: { Args: never; Returns: Json }
+      travel_member_signup: {
+        Args: {
+          p_consent: boolean
+          p_destinations: string[]
+          p_interests: string[]
+        }
+        Returns: undefined
+      }
+      travel_member_unsubscribe: { Args: never; Returns: undefined }
+      travel_prepare_email: {
+        Args: {
+          p_action: string
+          p_consent: boolean
+          p_destinations: string[]
+          p_digest: string
+          p_email: string
+          p_interests: string[]
+          p_ip_digest: string
+        }
+        Returns: undefined
+      }
+      travel_redeem_email: {
+        Args: { p_action: string; p_digest: string }
+        Returns: undefined
+      }
     }
     Enums: {
       [_ in never]: never
