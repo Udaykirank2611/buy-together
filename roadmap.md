@@ -13,3 +13,13 @@
 - [x] Record requested pieces atomically, with owner removal and matching chat membership.
 - [x] Name offer chats after the product and display its photo.
 - [x] Run quantity/permission tests and verify the signed-in offer lifecycle.
+
+# Google authentication
+
+- [x] Harden Google initiation, callback initialization, safe redirects, and error handling using the existing client.
+- [x] Reuse existing profiles and customer permissions; complete private contact/locality onboarding without phone verification.
+- [x] Verify callback/session logic, logout cache isolation, permissions, and existing authentication through automated tests and signed-out browser checks.
+- [x] Document changed files, exact provider URLs, deployment limitations, and test results.
+- [ ] Complete real new/existing-user Google OAuth checks (requires provider configuration and user-driven Google consent).
+- [x] Check direct callback deployment on the user's confirmed current origin, https://buytogetherr.lovable.app (HTTP 200; currently deployed code, not this unpublished update).
+- [ ] Work on a separate feature branch (blocked: this workspace prohibits branch changes).

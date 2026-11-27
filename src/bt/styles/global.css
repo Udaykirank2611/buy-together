@@ -11,6 +11,9 @@
   --bt-muted: #52637a;
   --bt-edge: #dfe6ed;
   --bt-fig: 'Manrope Variable', Inter, sans-serif;
+  --google-background: #ffffff;
+  --google-border: #747775;
+  --google-foreground: #1f1f1f;
 }
 * {
   box-sizing: border-box;

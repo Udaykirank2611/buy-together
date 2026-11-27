@@ -167,7 +167,9 @@ async function loadMarket() {
     }
     const { data, error: sessionError } = await client.auth.getSession()
     if (sessionError) throw sessionError
-    const id = data.session?.user.id
+    const verified = data.session ? await client.auth.getUser() : null
+    if (verified?.error) throw verified.error
+    const id = verified?.data.user?.id
     const query = async (table: string, field?: string, value?: string) => {
       const compound: Record<string, string[]> = {
         user_roles: ['userId'],
@@ -180,7 +182,7 @@ async function loadMarket() {
         user_blocks: ['userId', 'targetId'],
         conversation_members: ['conversationId', 'userId'],
       }
-      let builder = client!.from(table).select('*')
+      let builder = client.from(table).select('*')
       if (field && value) builder = builder.eq(field, value)
       for (const key of compound[table] || ['id']) builder = builder.order(key)
       const result: NonNullable<Awaited<typeof builder>['data']> = []

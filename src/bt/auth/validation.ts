@@ -73,6 +73,11 @@ export const passwordSchema = z
   .string()
   .min(10, 'Use at least 10 characters.')
   .max(128, 'Use 128 characters or fewer.')
+export const onboardingSchema = preferenceSchema.extend({
+  phone: phoneSchema,
+  locality: z.string().trim().min(2, 'Enter your locality.').max(120),
+  interests: z.array(z.string()).max(12),
+})
 export const signupPasswordSchema = z
   .object({
     password: passwordSchema,

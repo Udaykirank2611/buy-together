@@ -5,6 +5,8 @@ import {
   type FormEvent,
   type ReactNode,
 } from 'react'
+import { useRouter } from '@tanstack/react-router'
+import { Button } from '@/components/ui/button'
 import {
   Navigate,
   useLocation,
@@ -38,12 +40,14 @@ import {
   passwordSchema,
   phoneSchema,
   preferenceSchema,
+  onboardingSchema,
   safeNext,
   signupPasswordSchema,
 } from './validation'
 import {
   finishOnboarding,
   googleLogin,
+  initializeOAuth,
   requestOtp,
   requestRecovery,
   resendSignup,
@@ -52,6 +56,7 @@ import {
   signUp,
   verifyOtp,
 } from './service'
+import { authDestination, callbackProblem, oauthReturnKey, profileComplete } from './oauth'
 import './auth.css'
 
 export function RequireAuth({ children }: { children: ReactNode }) {
@@ -169,9 +174,7 @@ function useCooldown(until: number) {
 }
 function GoogleMark() {
   return (
-    <span className="ba-google" aria-hidden="true">
-      G
-    </span>
+    <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/><path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/></svg>
   )
 }
 function Login({ next, useRoleHome }: { next: string; useRoleHome: boolean }) {
@@ -270,14 +273,15 @@ function Login({ next, useRoleHome }: { next: string; useRoleHome: boolean }) {
       </Header>
       {mode === 'login' && (
         <>
-          <div className="ba-providers" style={{ gridTemplateColumns: '1fr' }}>
-            <button
-              className="ba-secondary"
+          <div className="ba-providers ba-providers-single">
+            <Button
+              variant="outline"
+              className="ba-google-button"
               disabled={action.busy}
-              onClick={() => void action.run(() => googleLogin(next))}
+              onClick={() => void action.run(() => googleLogin(useRoleHome ? '' : next))}
             >
-              <GoogleMark /> Google
-            </button>
+              <GoogleMark /> Continue with Google
+            </Button>
           </div>
           <div className="ba-or">
             <span />
@@ -450,6 +454,7 @@ const initialProfile = {
   name: '',
   email: '',
   phone: '+91',
+  locality: '',
   city: 'Hyderabad',
   state: 'Telangana',
   interests: [] as string[],
@@ -473,6 +478,8 @@ function Signup({
             city: user.city || 'Hyderabad',
             state: user.state || 'Telangana',
             interests: user.interests,
+            phone: typeof user.preferences['contact_phone'] === 'string' ? user.preferences['contact_phone'] : '+91',
+            locality: typeof user.preferences['locality'] === 'string' ? user.preferences['locality'] : '',
           }
         : {}),
     })
@@ -485,11 +492,21 @@ function Signup({
     dialog = useRef<HTMLDialogElement>(null)
   const edit = (p: Partial<typeof details>) =>
     setDetails((v) => ({ ...v, ...p }))
+  useEffect(() => {
+    if (!onboarding || !client) return
+    let active = true
+    void client.auth.getUser().then(({ data }) => {
+      if (!active || !data.user) return
+      const phone = data.user.user_metadata['contact_phone']
+      if (typeof phone === 'string') setDetails((value) => value.phone === '+91' ? { ...value, phone } : value)
+    })
+    return () => { active = false }
+  }, [onboarding])
   function submit(e: FormEvent) {
     e.preventDefault()
     void action.run(async () => {
       const schema =
-        onboarding || step === 2
+        onboarding ? onboardingSchema : step === 2
           ? preferenceSchema
           : step === 1
             ? identitySchema
@@ -509,6 +526,8 @@ function Signup({
           city: details.city,
           state: details.state.trim(),
           interests: details.interests,
+          phone: details.phone,
+          locality: details.locality,
         })
         navigate(next, { replace: true })
         return
@@ -591,6 +610,13 @@ function Signup({
             ? 'Start with a few details to create your buyer profile.'
             : 'Choose a strong password to keep your account private.'}
       </Header>
+      {!onboarding && step === 1 && (
+        <div className="ba-providers ba-providers-single">
+          <Button variant="outline" className="ba-google-button" disabled={action.busy} onClick={() => void action.run(() => googleLogin(next))}>
+            <GoogleMark /> Continue with Google
+          </Button>
+        </div>
+      )}
       <form className="ba-form" onSubmit={submit}>
         {!onboarding && step === 1 && (
           <>
@@ -624,6 +650,10 @@ function Signup({
         {(onboarding || step === 2) && (
           <Preferences {...details} includeName={onboarding} onChange={edit} />
         )}
+        {onboarding && <>
+          <Field label="Mobile number" hint="Private contact number. Adding it does not verify it." type="tel" autoComplete="tel" value={details.phone} onChange={(e) => edit({ phone: e.target.value })} required />
+          <Field label="Locality" autoComplete="address-level3" maxLength={120} value={details.locality} onChange={(e) => edit({ locality: e.target.value })} required />
+        </>}
         {!onboarding && step === 3 && (
           <>
             <Field
@@ -711,32 +741,35 @@ function Signup({
   )
 }
 function Callback({ next }: { next: string }) {
-  const navigate = useNavigate(),
+  const router = useRouter(),
     [error, setError] = useState('')
+  const intendedRef = useRef<string | null | undefined>(undefined)
   useEffect(() => {
     let active = true
     async function complete() {
-      if (!client)
+      if (!client || !initializeOAuth)
         throw new Error('Provider sign-in needs a configured Supabase project.')
-      const params = new URLSearchParams(window.location.hash.slice(1))
-      const problem =
-        new URLSearchParams(window.location.search).get('error_description') ||
-        params.get('error_description')
+      const query = new URLSearchParams(window.location.search)
+      if (intendedRef.current === undefined)
+        intendedRef.current = query.get('next') || window.sessionStorage.getItem(oauthReturnKey)
+      const intended = intendedRef.current
+      window.sessionStorage.removeItem(oauthReturnKey)
+      const problem = callbackProblem(window.location.search, window.location.hash)
       if (problem) throw new Error(problem)
-      const { data, error } = await client.auth.getSession()
-      if (error) throw error
-      if (!data.session)
-        throw new Error(
-          'This sign-in link has expired. Sign in again to request a new link.',
-        )
+      const user = await initializeOAuth()
+      // A code still present after SDK initialization was not successfully exchanged.
+      if (new URLSearchParams(window.location.search).has('code'))
+        throw new Error('This sign-in link has expired. Start sign-in again in the same browser.')
       await refresh()
-      if (active)
-        navigate(
-          data.session.user.user_metadata.onboarding_complete
-            ? next
-            : '/auth/onboarding?next=' + encodeURIComponent(next),
-          { replace: true },
-        )
+      const market = snapshot()
+      if (market.error) throw new Error(market.error)
+      if (!market.user || market.user.id !== user.id)
+        throw new Error('Your profile is unavailable. Please try again or contact BuyTogether.')
+      const target = authDestination(intended, market.isAdmin)
+      if (active) await router.navigate({
+        href: profileComplete(market.user, user) ? target : '/auth/onboarding?next=' + encodeURIComponent(target),
+        replace: true,
+      })
     }
     void complete().catch((e) => {
       if (active) setError(e.message)
@@ -744,7 +777,7 @@ function Callback({ next }: { next: string }) {
     return () => {
       active = false
     }
-  }, [next, navigate])
+  }, [next, router])
   return (
     <>
       <Header title={error ? 'Check your sign-in link' : 'Finishing sign-in…'}>

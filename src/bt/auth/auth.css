@@ -275,11 +275,25 @@
   gap: 6px;
   justify-content: center;
 }
-.ba-google {
-  font:
-    750 1.2rem Arial,
-    sans-serif;
-  color: #336bc2;
+.ba-providers-single {
+  grid-template-columns: 1fr;
+}
+.ba-google-button,
+.ba-google-button:hover {
+  background: var(--google-background);
+  border: 1px solid var(--google-border);
+  color: var(--google-foreground);
+  width: 100%;
+  min-height: 48px;
+  padding: 12px;
+  gap: 10px;
+  border-radius: 12px;
+  font: 500 14px/20px 'Inter Variable', system-ui, sans-serif;
+  letter-spacing: 0;
+}
+.ba-google-button svg {
+  width: 18px;
+  height: 18px;
 }
 .ba-whatsapp {
   color: #12856e;

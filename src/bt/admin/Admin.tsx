@@ -3,7 +3,6 @@ import {
   Link,
   NavLink,
   useLocation,
-  useNavigate,
   Navigate,
 } from '@/bt/router'
 import {
@@ -28,7 +27,8 @@ import {
 } from 'lucide-react'
 import Brand from '../components/Brand'
 import { RequireAuth } from '../auth/Auth'
-import { api, useMarket } from '../data/core'
+import { useSignOut } from '../auth/useSignOut'
+import { useMarket } from '../data/core'
 import { Analytics, Audit } from './Analytics'
 import { Cars } from './Cars'
 import { TravelAdmin } from '../travel/TravelAdmin'
@@ -112,9 +112,9 @@ const navigation = [
   },
 ]
 function Console() {
+  const signOut = useSignOut()
   const m = useMarket(),
     loc = useLocation(),
-    nav = useNavigate(),
     slug = loc.pathname.replace(/^\/admin\/?/, '').replace(/\/$/, ''),
     current = navigation.find((n) => n.slug === slug)
   const [action, setAction] = useState<Task | null>(null),
@@ -180,8 +180,7 @@ function Console() {
         <button
           onClick={async () => {
             try {
-              await api.signOut()
-              nav('/login', { replace: true })
+              await signOut()
             } catch (e) {
               setProblem(e instanceof Error ? e.message : 'Sign-out failed.')
             }

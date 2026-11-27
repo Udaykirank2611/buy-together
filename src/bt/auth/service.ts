@@ -1,5 +1,6 @@
 import { api, client, demoLogin, demoSignup, refresh } from '../data/core'
-import { safeNext } from './validation'
+import { safeNext, onboardingSchema } from './validation'
+import { googleOptions, oauthReturnKey, oauthInitializer } from './oauth'
 // import { assertSafePayload } from '../data/moderation'
 
 type Channel = 'sms' | 'whatsapp'
@@ -70,16 +71,15 @@ export async function signUp(input: Signup, next: string) {
   return Boolean(data.session)
 }
 export async function googleLogin(next: string) {
-  const { error } = await liveClient().auth.signInWithOAuth({
-    provider: 'google',
-    options: {
-      redirectTo: redirect(
-        '/auth/callback?next=' + encodeURIComponent(safeNext(next)),
-      ),
-    },
-  })
-  if (error) throw error
+  // Carry the destination separately, never inside the provider redirect URL.
+  window.sessionStorage.setItem(oauthReturnKey, next ? safeNext(next) : '')
+  const { error } = await liveClient().auth.signInWithOAuth(googleOptions(window.location.origin))
+  if (error) {
+    window.sessionStorage.removeItem(oauthReturnKey)
+    throw new Error('Google sign-in is unavailable. Please try again or sign in with email.')
+  }
 }
+export const initializeOAuth = client ? oauthInitializer(client.auth) : null
 export async function requestOtp(channel: Channel, phone: string) {
   const { data, error } = await liveClient().functions.invoke('phone-auth', {
     body: { action: 'send', channel, phone },
@@ -155,13 +155,16 @@ export async function finishOnboarding(input: {
   city: string
   state: string
   interests: string[]
+  phone: string
+  locality: string
 }) {
-  await api.updateProfile(input)
-  if (client) {
-    const { error } = await client.auth.updateUser({
-      data: { onboarding_complete: true },
-    })
-    if (error) throw error
-  }
+  const { phone, locality, ...profile } = onboardingSchema.parse(input)
+  // user_preferences is owner-only. Never put contact data in public profiles,
+  // and never set profiles.verified or a phone verification flag here.
+  await api.updateProfile({ ...profile, preferences: {
+    contact_phone: phone,
+    locality,
+    onboarding_complete: true,
+  } })
   await refresh()
 }

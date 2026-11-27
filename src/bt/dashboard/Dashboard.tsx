@@ -32,6 +32,7 @@ import {
   Users,
 } from 'lucide-react'
 import Brand from '../components/Brand'
+import { useSignOut } from '../auth/useSignOut'
 import { MarketplaceSearch, PostChoice } from '../components/MarketplaceDialogs'
 import { travelQuery } from '../rooms/search'
 import { api, cities, useMarket } from '../data'
@@ -76,6 +77,7 @@ const menuSections = [
   },
 ] as const
 function Workspace() {
+  const signOut = useSignOut()
   const m = useMarket(),
     u = m.user,
     nav = useNavigate(),
@@ -137,8 +139,7 @@ function Workspace() {
         className="bt-nav-item"
         onClick={() =>
           void run(async () => {
-            await api.signOut()
-            nav('/', { replace: true })
+            await signOut()
           })
         }
       >
