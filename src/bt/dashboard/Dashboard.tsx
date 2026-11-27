@@ -32,11 +32,14 @@ import {
   Users,
 } from 'lucide-react'
 import Brand from '../components/Brand'
+import { MarketplaceSearch, PostChoice } from '../components/MarketplaceDialogs'
+import { travelQuery } from '../rooms/search'
 import { api, cities, useMarket } from '../data'
 import { Marketplace } from './Marketplace'
 import { Details } from './Details'
 import { OfferChatEntry } from './OfferChatEntry'
 import { Wizard } from './Wizard'
+import RoomWorkspace from '../rooms/RoomWorkspace'
 import { Overview, Matches } from './Overview'
 import { Messages, unreadMessages } from './Messages'
 import { Notifications, Profile, Settings } from './Account'
@@ -50,6 +53,7 @@ const menuSections = [
       ['', 'Overview', LayoutDashboard],
       ['offers', 'Discover offers', Compass],
       ['groups', 'Group buying', Users],
+      ['rooms', 'Room Sharing', Home],
     ],
   },
   {
@@ -82,6 +86,7 @@ function Workspace() {
     [city, setCity] = useState(u?.city || 'Hyderabad')
   const [query, setQuery] = useState(''),
     main = useRef<HTMLElement>(null)
+  const [globalSearch,setGlobalSearch]=useState<string|null>(null),[postOpen,setPostOpen]=useState(false)
   const unread = m.notifications.filter(
       (n) => n.userId === u?.id && !n.read,
     ).length,
@@ -198,18 +203,20 @@ function Workspace() {
             className="bt-top-search"
             onSubmit={(e) => {
               e.preventDefault()
-              if (query.trim())
-                nav('/dashboard/offers?q=' + encodeURIComponent(query.trim()))
+              if (travelQuery(query)) nav('/travel')
+              else if (query.trim()) setGlobalSearch(query.trim())
             }}
           >
             <Search size={15} />
             <input
-              aria-label="Quick search offers"
-              placeholder="Search offers"
+              aria-label="Search BuyTogether"
+              placeholder="Search marketplace"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
           </form>
+          <button className="bt-small-global-search" aria-label="Search BuyTogether" onClick={()=>setGlobalSearch('')}><Search size={18}/></button>
+          <button className="bt-global-post" aria-label="Create a post" onClick={()=>setPostOpen(true)}><Plus size={17}/><span>Create post</span></button>
           <button className="bt-city" onClick={navCity}>
             <MapPin size={15} />
             {u.city}
@@ -235,6 +242,7 @@ function Workspace() {
             </div>
           )}
           <Routes>
+            <Route path="rooms" element={<RoomWorkspace />} />
             <Route index element={<Overview />} />
             <Route
               path="offers"
@@ -336,6 +344,8 @@ function Workspace() {
           </nav>
         </Dialog>
       )}
+      {globalSearch!==null&&<MarketplaceSearch initial={globalSearch} close={()=>setGlobalSearch(null)}/>}
+      {postOpen&&<PostChoice close={()=>setPostOpen(false)}/>}
       {picker && (
         <Dialog title="Change city" close={() => setPicker(false)}>
           <form

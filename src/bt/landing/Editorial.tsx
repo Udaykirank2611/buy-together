@@ -297,6 +297,9 @@ export function Stories() {
   )
 }
 const answers = [
+  ['How can I find a room or roommate?', 'Open Room Sharing to browse by locality, budget and availability. Post a requirement to find someone who wants the same living arrangement.'],
+  ['How do I contact a room poster?', 'Open the listing, choose I’m Interested and enter your move-in plans. When the poster accepts, you can message privately in your dashboard.'],
+  ['How do I check room expenses and report concerns?', 'Review the individual rent, estimated monthly expenses and deposit on the listing. Confirm the amounts during a visit. Choose Report on the listing if the details appear misleading.'],
   [
     'What is BuyTogether?',
     'A local marketplace where people share store offers and form buying groups for larger purchases.',

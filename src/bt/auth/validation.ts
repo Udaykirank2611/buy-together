@@ -26,13 +26,13 @@ export const interestOptions = [
 export function safeNext(value: string | null) {
   if (
     !value ||
-    !/^\/(dashboard|admin|contact)(?:[/?#]|$)/.test(value) ||
+    !/^\/(dashboard|admin|contact|rooms|travel)(?:[/?#]|$)/.test(value) ||
     /[\\\r\n]/.test(value)
   )
     return '/dashboard'
   const normalized = new URL(value, 'https://buytogether.invalid')
   if (
-    !/^\/(dashboard|admin|contact)(?:\/|$)/.test(normalized.pathname) ||
+    !/^\/(dashboard|admin|contact|rooms|travel)(?:\/|$)/.test(normalized.pathname) ||
     normalized.pathname.startsWith('//')
   )
     return '/dashboard'

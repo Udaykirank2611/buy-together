@@ -12,6 +12,9 @@ describe('account validation and return paths', () => {
       '/dashboard/offers?q=coffee&city=Pune',
     )
     expect(safeNext('/contact')).toBe('/contact')
+    expect(safeNext('/rooms/123?action=interest')).toBe('/rooms/123?action=interest')
+    expect(safeNext('/travel#waitlist')).toBe('/travel#waitlist')
+    expect(safeNext('/rooms/../login')).toBe('/dashboard')
   })
   it.each([
     'https://example.org',

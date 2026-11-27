@@ -144,6 +144,7 @@ export function Profile() {
             <Initials name={p.name} />
           )}
           <h2>{p.name}</h2>
+          <Link to="/dashboard/rooms?tab=preferences">Roommate preferences and visibility</Link>
           <span className="bt-row">
             <MapPin size={15} />
             {p.city}

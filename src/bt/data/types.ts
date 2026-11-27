@@ -105,7 +105,7 @@ export interface Notice {
 }
 export interface Conversation {
   id: string
-  kind: 'group' | 'offer' | 'direct'
+  kind: 'group' | 'offer' | 'direct' | 'room'
   targetId: string
   title: string
   createdAt: string

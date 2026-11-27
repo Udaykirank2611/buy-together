@@ -75,6 +75,7 @@ export function Closing({ city }: { city: string }) {
               <a href="#deals">Explore deals</a>
               <a href="#group-buying">Buying groups</a>
               <a href="#calculator">Savings calculator</a>
+              <a href="#how-it-works">How it works</a>
             </div>
             <div>
               <h3>Categories</h3>
@@ -88,10 +89,15 @@ export function Closing({ city }: { city: string }) {
                   </Link>
                 ),
               )}
+              <Link to="/rooms">Room Sharing</Link>
+              <Link to="/travel">Travel &amp; Tourism</Link>
+              <Link to="/travel#waitlist">Early Access</Link>
             </div>
             <div>
               <h3>Community</h3>
               <a href="#safety">Trust and safety</a>
+              <Link to="/rooms/safety">Roommate Safety Guide</Link>
+              <Link to="/rooms/safety#report-a-listing">Report a Listing</Link>
               <a href="#faq">Frequently asked questions</a>
               <button onClick={() => setInfo('Contact')}>Contact</button>
               <button onClick={() => setShare(true)}>

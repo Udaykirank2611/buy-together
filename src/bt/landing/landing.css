@@ -125,6 +125,14 @@
   place-items: center;
   border-radius: 10px;
 }
+.bt-market-trigger,.bt-mobile-post{display:inline-flex;align-items:center;justify-content:center;gap:7px;color:#244161;background:transparent}
+.bt-market-trigger{width:33px;height:33px;border:1px solid #dbe3ee;border-radius:9px}
+.bt-soon-pill{display:inline-block;margin-left:4px;padding:2px 5px;border-radius:5px;background:#fcf0dc;color:#7b531a;font-size:9px;font-weight:700}
+.bt-mobile-post{justify-content:flex-start;padding:10px 0;font-weight:600}
+.bt-create-market-post{text-align:center;margin:18px 0 0}
+.bt-way.mint{background:#eaf5ef;border-color:#d6e6dc}.bt-way.mint .bt-way-icon{background:#d9eee2;color:#277054}.bt-way.mint a{color:#25694e}
+.bt-way.sand{background:#f9f3e7;border-color:#e6decb}.bt-way.sand .bt-way-icon{background:#f1e4c8;color:#856124}.bt-way.sand a{color:#78551b}
+@media(min-width:931px) and (max-width:1190px){.bt-header .bt-desktop-nav{gap:10px}.bt-header .bt-desktop-nav a{font-size:11px}.bt-header .bt-desktop-nav .bt-soon-pill{font-size:8px}.bt-header .bt-nav-actions{gap:7px}}
 .bt-home-mobile-nav {
   display: grid;
   margin-top: 26px;

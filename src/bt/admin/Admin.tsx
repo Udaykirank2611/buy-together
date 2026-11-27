@@ -31,6 +31,8 @@ import { RequireAuth } from '../auth/Auth'
 import { api, useMarket } from '../data/core'
 import { Analytics, Audit } from './Analytics'
 import { Cars } from './Cars'
+import { TravelAdmin } from '../travel/TravelAdmin'
+import { RoomAdmin } from '../rooms/RoomAdmin'
 import { dealerTask, MutationDialog, quoteTask, type Task } from './Dialogs'
 import { Registry, type Section } from './Registry'
 import './admin.css'
@@ -49,6 +51,14 @@ const navigation = [
     icon: CarFront,
     title: 'Car management',
     detail: 'Manage car buying groups, buyer participation and dealer quotations.',
+  },
+  {
+    slug: 'rooms', label: 'Room Sharing', icon: Building2,
+    title: 'Room Sharing', detail: 'Review room listings, reports and marketplace activity.',
+  },
+  {
+    slug: 'travel', label: 'Travel waitlist', icon: UsersRound,
+    title: 'Travel & Tourism', detail: 'Manage early access registrations and notification consent.',
   },
   {
     slug: 'users',
@@ -260,6 +270,10 @@ function Console() {
             <Analytics market={m} detail={slug === 'analytics'} />
           ) : slug === 'cars' ? (
             <Cars market={m} onTask={setAction} />
+          ) : slug === 'rooms' ? (
+            <RoomAdmin />
+          ) : slug === 'travel' ? (
+            <TravelAdmin />
           ) : slug === 'settings' ? (
             <>
               <section className="ad-card">

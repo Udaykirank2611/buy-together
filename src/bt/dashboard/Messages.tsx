@@ -1,5 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from '@/bt/router'
+import { useQuery } from '@tanstack/react-query'
+import { roomChatContext } from '../rooms/api'
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -300,6 +302,11 @@ function ThreadView({
   const { id, kind } = conversation
   const direct = kind === 'direct'
   const userId = m.user?.id
+  const room = useQuery({
+    queryKey: ['rooms', 'conversation', userId, id],
+    queryFn: () => roomChatContext(id),
+    enabled: kind === 'room' && !!userId,
+  })
   const notify = useNotice()
   const [reportId, setReportId] = useState('')
   const [block, setBlock] = useState(false)
@@ -366,7 +373,7 @@ function ThreadView({
         <div className="bt-chat-peer-name">
           <h2>{name}</h2>
           <small>
-            {direct ? (
+            {kind === 'room' ? <><LockKeyhole size={12} /> Private Room Sharing chat</> : direct ? (
               <>
                 <LockKeyhole size={12} /> Private chat
               </>
@@ -402,6 +409,14 @@ function ThreadView({
         )}
       </header>
       {offer && <OfferCard offer={offer} />}
+      {kind === 'room' && room.data && (
+        <Link className="bt-chat-offer" to={'/rooms/'+room.data.id}>
+          {room.data.photo && <img className="bt-chat-product" src={room.data.photo} alt="" />}
+          <span className="bt-chat-offer-copy"><small>Room Sharing · {room.data.status}</small>
+            <strong>{room.data.title}</strong><span>{room.data.locality} · {money(room.data.rent / 100)} per person/month</span>
+          </span><ChevronRight size={17} />
+        </Link>
+      )}
       <div
         ref={log}
         className="bt-chat-log"
@@ -497,7 +512,9 @@ function ThreadView({
           )
         })}
       </div>
-      {blocked ? (
+      {kind === 'room' && room.isSuccess && room.data?.connection !== 'accepted' ? (
+        <p className="bt-info">This room connection is closed.</p>
+      ) : blocked ? (
         <p className="bt-info">
           You blocked this member.{' '}
           <Link to="/dashboard/settings">Manage blocked users</Link>
@@ -560,7 +577,7 @@ function inboxThreads(m: Market): InboxThread[] {
     const membership = members.find((r) => r.userId === m.user?.id)
     if (!membership) continue
     const peerId =
-      conversation.kind === 'direct'
+      conversation.kind === 'direct' || conversation.kind === 'room'
         ? members.find((r) => r.userId !== m.user?.id)?.userId
         : undefined
     const name = peerId
@@ -592,7 +609,7 @@ export function Messages() {
     (row) => row.conversation.id === params.get('conversation'),
   )
   const visible = threads.filter((row) =>
-    row.name.toLowerCase().includes(search.trim().toLowerCase()),
+    (row.name + ' ' + row.conversation.title).toLowerCase().includes(search.trim().toLowerCase()),
   )
   return (
     <div className="bt-messaging">
@@ -639,10 +656,10 @@ export function Messages() {
                   }
                   onClick={() => setParams({ conversation: conversation.id })}
                 >
-                  <Avatar name={name} direct={conversation.kind === 'direct'} />
+                  <Avatar name={name} direct={conversation.kind === 'direct' || conversation.kind === 'room'} />
                   <span className="bt-thread-text">
                     <strong>{name}</strong>
-                    <small>{preview}</small>
+                    <small>{conversation.kind === 'room' && 'Room Sharing · '}{preview}</small>
                   </span>
                   <span className="bt-thread-meta">
                     {latest && (

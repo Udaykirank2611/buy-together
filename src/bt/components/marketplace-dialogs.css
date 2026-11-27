@@ -1,0 +1,109 @@
+.bt-market-choices,
+.bt-market-search-results {
+  display: grid;
+  gap: 9px;
+  margin-top: 18px;
+}
+.bt-market-choices > a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid #dce3ed;
+  border-radius: 12px;
+  color: #203b63;
+  text-decoration: none;
+}
+.bt-market-choices > a:hover {
+  background: #f1f5ff;
+}
+.bt-market-choices > a > svg:last-child {
+  margin-left: auto;
+}
+.bt-market-choices strong,
+.bt-market-choices small,
+.bt-market-search-results li small {
+  display: block;
+}
+.bt-market-choices small,
+.bt-market-search-results small,
+.bt-market-search-results p {
+  font-size: 0.78rem;
+  color: #53647c;
+}
+.bt-market-search-form {
+  display: flex;
+  gap: 8px;
+  margin-top: 15px;
+}
+.bt-market-search-form input {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid #cad5e4;
+  border-radius: 8px;
+  padding: 9px;
+  font: inherit;
+  color: #263a53;
+}
+.bt-market-search-results section {
+  border-top: 1px solid #dce3ed;
+  padding-top: 9px;
+}
+.bt-market-search-results section > div,
+.bt-market-search-results section > div > a {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: space-between;
+}
+.bt-market-search-results h3 {
+  margin: 0;
+  font-size: 0.93rem;
+}
+.bt-market-search-results a {
+  color: #2152b2;
+  text-decoration: none;
+}
+.bt-market-search-results section > div > a {
+  font-size: 0.76rem;
+}
+.bt-market-search-results li strong {
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+.bt-market-search-results ul {
+  list-style: none;
+  margin: 5px 0;
+  padding: 0;
+}
+.bt-market-search-results li {
+  padding: 4px 0;
+}
+.bt-small-global-search,
+.bt-global-post {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border: 1px solid #d0dbea;
+  border-radius: 7px;
+  background: white;
+  font-size: 12px;
+  font-weight: 650;
+  color: #294b7b;
+  min-height: 34px;
+  padding: 4px 8px;
+  cursor: pointer;
+  flex: none;
+}
+.bt-small-global-search {
+  display: none;
+}
+@media (max-width: 800px) {
+  .bt-small-global-search {
+    display: inline-flex;
+  }
+  .bt-global-post > span {
+    display: none;
+  }
+}

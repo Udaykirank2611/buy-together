@@ -5,6 +5,7 @@ import {
   ArrowRight,
   ArrowUpRight,
   CarFront,
+  BedDouble,
   ChevronDown,
   ChevronRight,
   CirclePlay,
@@ -12,6 +13,9 @@ import {
   HandCoins,
   MapPin,
   Menu,
+  Mountain,
+  Search,
+  Plus,
   ShoppingBag,
   Tag,
   UsersRound,
@@ -19,25 +23,29 @@ import {
 import { calculateSavings, money, useMarket } from '../data'
 import Brand from '../components/Brand'
 import { Dialog } from '../components/ui/Dialog'
+import { MarketplaceSearch, PostChoice } from '../components/MarketplaceDialogs'
 import { Avatars, catalog, image, Progress } from './common'
 const nav = [
   ['Home', '#top'],
-  ['How It Works', '#how-it-works'],
   ['Explore Deals', '#deals'],
   ['Group Buying', '#group-buying'],
-  ['Categories', '#categories'],
-  ['FAQ', '#faq'],
+  ['Room Sharing', '/rooms'],
+  ['Travel & Tourism', '/travel'],
+  ['Messages', '/dashboard/messages'],
 ]
 export function Navigation() {
   const [open, setOpen] = useState(false),
     [scrolled, setScrolled] = useState(false),
     [active, setActive] = useState('#top')
   const { user } = useMarket()
+  const [searchOpen, setSearchOpen] = useState(false),
+    [postOpen, setPostOpen] = useState(false)
   useEffect(() => {
     const changed = () => {
       setScrolled(window.scrollY > 12)
       let link = '#top'
       for (const [, id] of nav) {
+        if (!id.startsWith('#')) continue
         const el = document.getElementById(id.slice(1))
         if (el && el.getBoundingClientRect().top <= 160) link = id
       }
@@ -54,13 +62,28 @@ export function Navigation() {
           <Brand />
         </a>
         <nav className="bt-desktop-nav" aria-label="Main navigation">
-          {nav.map(([label, url]) => (
-            <a key={url} className={active === url ? 'active' : ''} href={url}>
-              {label}
-            </a>
-          ))}
+          {nav.map(([label, url]) =>
+            url.startsWith('/') ? (
+              <Link key={url} to={url}>
+                {label}
+                {url === '/travel' && <small className="bt-soon-pill">Coming Soon</small>}
+              </Link>
+            ) : (
+              <a key={url} className={active === url ? 'active' : ''} href={url}>
+                {label}
+              </a>
+            ),
+          )}
+          {!user && <Link to="/dashboard">Dashboard</Link>}
         </nav>
         <div className="bt-nav-actions">
+          <button
+            className="bt-market-trigger"
+            aria-label="Search BuyTogether"
+            onClick={() => setSearchOpen(true)}
+          >
+            <Search size={19} />
+          </button>
           {user ? (
             <Link className="bt-btn" to="/dashboard">
               Dashboard <ArrowRight />
@@ -75,39 +98,55 @@ export function Navigation() {
               </Link>
             </>
           )}
-          <button
-            className="bt-menu"
-            aria-label="Open navigation"
-            onClick={() => setOpen(true)}
-          >
+          <button className="bt-menu" aria-label="Open navigation" onClick={() => setOpen(true)}>
             <Menu />
           </button>
         </div>
       </div>
       <Dialog open={open} onOpenChange={setOpen} title="BuyTogether" drawer>
         <nav className="bt-home-mobile-nav" aria-label="Mobile navigation">
-          {nav.map(([label, url]) => (
-            <a key={url} href={url} onClick={() => setOpen(false)}>
-              {label}
-              <ChevronRight size={16} />
-            </a>
-          ))}
-          <Link to={user ? '/dashboard' : '/login'}>
-            {user ? 'Dashboard' : 'Log in'}
+          {nav
+            .concat([
+              ['How It Works', '#how-it-works'],
+              ['Categories', '#categories'],
+              ['FAQ', '#faq'],
+            ])
+            .map(([label, url]) =>
+              url.startsWith('/') ? (
+                <Link key={url} to={url} onClick={() => setOpen(false)}>
+                  {label}
+                  {url === '/travel' ? ' · Coming Soon' : ''}
+                  <ChevronRight size={16} />
+                </Link>
+              ) : (
+                <a key={url} href={url} onClick={() => setOpen(false)}>
+                  {label}
+                  <ChevronRight size={16} />
+                </a>
+              ),
+            )}
+          <button
+            className="bt-mobile-post"
+            onClick={() => {
+              setOpen(false)
+              setPostOpen(true)
+            }}
+          >
+            <Plus size={16} />
+            Create a post
+          </button>
+          <Link to="/dashboard">
+            Dashboard
             <ArrowRight size={16} />
           </Link>
         </nav>
       </Dialog>
+      {searchOpen && <MarketplaceSearch close={() => setSearchOpen(false)} />}
+      {postOpen && <PostChoice close={() => setPostOpen(false)} />}
     </header>
   )
 }
-export function Hero({
-  city,
-  chooseCity,
-}: {
-  city: string
-  chooseCity: () => void
-}) {
+export function Hero({ city, chooseCity }: { city: string; chooseCity: () => void }) {
   const { mode, offers, groups } = useMarket()
   const o =
       offers.find((o) => o.title.includes('Nike') && o.city === city) ||
@@ -132,8 +171,8 @@ export function Hero({
             <em>buy together?</em>
           </h1>
           <p>
-            Join nearby shoppers, split amazing offers, and unlock better deals
-            on everything from everyday essentials to your dream car.
+            Join nearby shoppers, split amazing offers, and unlock better deals on everything from
+            everyday essentials to your dream car.
           </p>
           <div className="bt-hero-actions">
             <a className="bt-btn" href="#deals">
@@ -209,11 +248,7 @@ export function Hero({
                   <img
                     loading="lazy"
                     fetchPriority="low"
-                    src={
-                      o.image === image('sneakers')
-                        ? image('sneakers-small')
-                        : o.image
-                    }
+                    src={o.image === image('sneakers') ? image('sneakers-small') : o.image}
                     alt=""
                   />
                 </span>
@@ -237,22 +272,14 @@ export function Hero({
             </a>
           )}
           <span className="bt-stage-note">
-            {mode === 'demo'
-              ? 'Demo marketplace'
-              : 'Illustrative product imagery'}
+            {mode === 'demo' ? 'Demo marketplace' : 'Illustrative product imagery'}
           </span>
         </div>
       </div>
     </section>
   )
 }
-function Count({
-  value,
-  currency = false,
-}: {
-  value: number
-  currency?: boolean
-}) {
+function Count({ value, currency = false }: { value: number; currency?: boolean }) {
   const ref = useRef<HTMLSpanElement>(null),
     reduce = useReducedMotion()
   const format = (n: number) =>
@@ -296,8 +323,7 @@ export function Stats() {
     },
     {
       Icon: GitMerge,
-      num: groups.filter((g) => !['Closed', 'Cancelled'].includes(g.status))
-        .length,
+      num: groups.filter((g) => !['Closed', 'Cancelled'].includes(g.status)).length,
       label: 'Buying groups',
       tone: 'teal',
     },
@@ -337,6 +363,7 @@ export function Stats() {
   )
 }
 export function TwoWays({ city }: { city: string }) {
+  const [postOpen, setPostOpen] = useState(false)
   return (
     <section id="how-it-works" className="bt-home-wrap bt-section bt-ways">
       <div className="bt-centered">
@@ -345,8 +372,8 @@ export function TwoWays({ city }: { city: string }) {
           How it works
           <span />
         </p>
-        <h2>Two ways to save.</h2>
-        <p>Split a deal today, or team up for your next big purchase.</p>
+        <h2>Find your community.</h2>
+        <p>Share an offer, team up for a purchase, or find a place to call home.</p>
       </div>
       <div className="bt-way-grid">
         {[
@@ -358,6 +385,7 @@ export function TwoWays({ city }: { city: string }) {
             to: catalog('offers', city),
             img: 'split-community',
             tone: 'peach',
+            alt: 'Two shoppers sharing a sneaker promotion',
           },
           {
             title: 'Buy as a group',
@@ -367,13 +395,35 @@ export function TwoWays({ city }: { city: string }) {
             to: catalog('groups', city),
             img: 'group-community',
             tone: 'ice',
+            alt: 'A group of buyers meeting beside a compact SUV',
           },
-        ].map(({ title, Icon, body, link, to, img, tone }) => (
+          {
+            title: 'Room Sharing',
+            Icon: BedDouble,
+            body: 'Find compatible roommates and share living expenses.',
+            link: 'Explore Rooms',
+            to: '/rooms',
+            img: '/images/room-sharing-interior.webp',
+            tone: 'mint',
+            alt: 'A sunlit shared living room',
+          },
+          {
+            title: 'Travel & Tourism',
+            Icon: Mountain,
+            body: 'Discover a future of shared journeys and smarter travel.',
+            link: 'Get Early Access',
+            to: '/travel#waitlist',
+            img: '/images/travel/zoji-la.jpg',
+            tone: 'sand',
+            alt: 'A winding road in the Himalayas',
+          },
+        ].map(({ title, Icon, body, link, to, img, tone, alt }) => (
           <article className={'bt-way ' + tone} key={title}>
             <div className="bt-way-content">
               <span className="bt-way-icon">
                 <Icon size={21} />
               </span>
+              {tone === 'sand' && <small className="bt-soon-pill">Coming Soon</small>}
               <h3>{title}</h3>
               <p>{body}</p>
               <Link to={to}>
@@ -382,19 +432,26 @@ export function TwoWays({ city }: { city: string }) {
               </Link>
             </div>
             <img
-              src={image(img)}
-              srcSet={image(img + '-320') + ' 320w, ' + image(img) + ' 540w'}
+              src={img.startsWith('/') ? img : image(img)}
+              srcSet={
+                img.startsWith('/')
+                  ? undefined
+                  : image(img + '-320') + ' 320w, ' + image(img) + ' 540w'
+              }
               sizes="(max-width: 700px) 40vw, 260px"
               loading="lazy"
-              alt={
-                title === 'Split an offer'
-                  ? 'Two shoppers sharing a sneaker promotion'
-                  : 'A group of buyers meeting beside a compact SUV'
-              }
+              alt={alt}
             />
           </article>
         ))}
       </div>
+      <div className="bt-create-market-post">
+        <button className="bt-btn outline" onClick={() => setPostOpen(true)}>
+          <Plus size={16} />
+          Create a post
+        </button>
+      </div>
+      {postOpen && <PostChoice close={() => setPostOpen(false)} />}
     </section>
   )
 }

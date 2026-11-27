@@ -13,11 +13,14 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as SignupRouteImport } from './routes/signup'
+import { Route as TravelRouteImport } from './routes/travel'
 import { Route as AdminSplatRouteImport } from './routes/admin.$'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as AuthOnboardingRouteImport } from './routes/auth.onboarding'
 import { Route as AuthResetRouteImport } from './routes/auth.reset'
 import { Route as DashboardSplatRouteImport } from './routes/dashboard.$'
+import { Route as RoomsIndexRouteImport } from './routes/rooms.index'
+import { Route as RoomsSplatRouteImport } from './routes/rooms.$'
 import { Route as ApiPublicMediaBucketSplatRouteImport } from './routes/api/public/media.$bucket.$'
 
 const IndexRoute = IndexRouteImport.update({
@@ -38,6 +41,11 @@ const LoginRoute = LoginRouteImport.update({
 const SignupRoute = SignupRouteImport.update({
   id: '/signup',
   path: '/signup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TravelRoute = TravelRouteImport.update({
+  id: '/travel',
+  path: '/travel',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminSplatRoute = AdminSplatRouteImport.update({
@@ -65,6 +73,16 @@ const DashboardSplatRoute = DashboardSplatRouteImport.update({
   path: '/dashboard/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RoomsIndexRoute = RoomsIndexRouteImport.update({
+  id: '/rooms/',
+  path: '/rooms/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RoomsSplatRoute = RoomsSplatRouteImport.update({
+  id: '/rooms/$',
+  path: '/rooms/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicMediaBucketSplatRoute =
   ApiPublicMediaBucketSplatRouteImport.update({
     id: '/api/public/media/$bucket/$',
@@ -77,11 +95,14 @@ export interface FileRoutesByFullPath {
   '/contact': typeof ContactRoute
   '/login': typeof LoginRoute
   '/signup': typeof SignupRoute
+  '/travel': typeof TravelRoute
   '/admin/$': typeof AdminSplatRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/onboarding': typeof AuthOnboardingRoute
   '/auth/reset': typeof AuthResetRoute
   '/dashboard/$': typeof DashboardSplatRoute
+  '/rooms/$': typeof RoomsSplatRoute
+  '/rooms/': typeof RoomsIndexRoute
   '/api/public/media/$bucket/$': typeof ApiPublicMediaBucketSplatRoute
 }
 export interface FileRoutesByTo {
@@ -89,11 +110,14 @@ export interface FileRoutesByTo {
   '/contact': typeof ContactRoute
   '/login': typeof LoginRoute
   '/signup': typeof SignupRoute
+  '/travel': typeof TravelRoute
   '/admin/$': typeof AdminSplatRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/onboarding': typeof AuthOnboardingRoute
   '/auth/reset': typeof AuthResetRoute
   '/dashboard/$': typeof DashboardSplatRoute
+  '/rooms/$': typeof RoomsSplatRoute
+  '/rooms': typeof RoomsIndexRoute
   '/api/public/media/$bucket/$': typeof ApiPublicMediaBucketSplatRoute
 }
 export interface FileRoutesById {
@@ -102,11 +126,14 @@ export interface FileRoutesById {
   '/contact': typeof ContactRoute
   '/login': typeof LoginRoute
   '/signup': typeof SignupRoute
+  '/travel': typeof TravelRoute
   '/admin/$': typeof AdminSplatRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/onboarding': typeof AuthOnboardingRoute
   '/auth/reset': typeof AuthResetRoute
   '/dashboard/$': typeof DashboardSplatRoute
+  '/rooms/$': typeof RoomsSplatRoute
+  '/rooms/': typeof RoomsIndexRoute
   '/api/public/media/$bucket/$': typeof ApiPublicMediaBucketSplatRoute
 }
 export interface FileRouteTypes {
@@ -116,11 +143,14 @@ export interface FileRouteTypes {
     | '/contact'
     | '/login'
     | '/signup'
+    | '/travel'
     | '/admin/$'
     | '/auth/callback'
     | '/auth/onboarding'
     | '/auth/reset'
     | '/dashboard/$'
+    | '/rooms/$'
+    | '/rooms/'
     | '/api/public/media/$bucket/$'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -128,11 +158,14 @@ export interface FileRouteTypes {
     | '/contact'
     | '/login'
     | '/signup'
+    | '/travel'
     | '/admin/$'
     | '/auth/callback'
     | '/auth/onboarding'
     | '/auth/reset'
     | '/dashboard/$'
+    | '/rooms/$'
+    | '/rooms'
     | '/api/public/media/$bucket/$'
   id:
     | '__root__'
@@ -140,11 +173,14 @@ export interface FileRouteTypes {
     | '/contact'
     | '/login'
     | '/signup'
+    | '/travel'
     | '/admin/$'
     | '/auth/callback'
     | '/auth/onboarding'
     | '/auth/reset'
     | '/dashboard/$'
+    | '/rooms/$'
+    | '/rooms/'
     | '/api/public/media/$bucket/$'
   fileRoutesById: FileRoutesById
 }
@@ -153,11 +189,14 @@ export interface RootRouteChildren {
   ContactRoute: typeof ContactRoute
   LoginRoute: typeof LoginRoute
   SignupRoute: typeof SignupRoute
+  TravelRoute: typeof TravelRoute
   AdminSplatRoute: typeof AdminSplatRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
   AuthOnboardingRoute: typeof AuthOnboardingRoute
   AuthResetRoute: typeof AuthResetRoute
   DashboardSplatRoute: typeof DashboardSplatRoute
+  RoomsSplatRoute: typeof RoomsSplatRoute
+  RoomsIndexRoute: typeof RoomsIndexRoute
   ApiPublicMediaBucketSplatRoute: typeof ApiPublicMediaBucketSplatRoute
 }
 
@@ -189,6 +228,13 @@ declare module '@tanstack/react-router' {
       path: '/signup'
       fullPath: '/signup'
       preLoaderRoute: typeof SignupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/travel': {
+      id: '/travel'
+      path: '/travel'
+      fullPath: '/travel'
+      preLoaderRoute: typeof TravelRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/$': {
@@ -226,6 +272,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/rooms/': {
+      id: '/rooms/'
+      path: '/rooms'
+      fullPath: '/rooms/'
+      preLoaderRoute: typeof RoomsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/rooms/$': {
+      id: '/rooms/$'
+      path: '/rooms/$'
+      fullPath: '/rooms/$'
+      preLoaderRoute: typeof RoomsSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/media/$bucket/$': {
       id: '/api/public/media/$bucket/$'
       path: '/api/public/media/$bucket/$'
@@ -241,11 +301,14 @@ const rootRouteChildren: RootRouteChildren = {
   ContactRoute: ContactRoute,
   LoginRoute: LoginRoute,
   SignupRoute: SignupRoute,
+  TravelRoute: TravelRoute,
   AdminSplatRoute: AdminSplatRoute,
   AuthCallbackRoute: AuthCallbackRoute,
   AuthOnboardingRoute: AuthOnboardingRoute,
   AuthResetRoute: AuthResetRoute,
   DashboardSplatRoute: DashboardSplatRoute,
+  RoomsSplatRoute: RoomsSplatRoute,
+  RoomsIndexRoute: RoomsIndexRoute,
   ApiPublicMediaBucketSplatRoute: ApiPublicMediaBucketSplatRoute,
 }
 export const routeTree = rootRouteImport

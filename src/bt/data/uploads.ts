@@ -4,7 +4,7 @@ import { approveImageUpload } from './moderation.functions'
 export type Bucket = 'listing-images' | 'avatars' | 'attachments'
 const imageMime = new Set(['image/png', 'image/jpeg', 'image/webp'])
 
-async function validate(file: File) {
+export async function validateImageUpload(file: File) {
   if (!file.size || file.size > 5 * 1024 * 1024)
     throw new Error('Upload failed. Choose an image under 5 MB.')
   const b = new Uint8Array(await file.slice(0, 16).arrayBuffer())
@@ -44,7 +44,7 @@ async function db() {
 
 export async function upload(file: File, bucket: Bucket = 'listing-images') {
   if (!snapshot().user?.id) throw new Error('Sign in to upload.')
-  const type = await validate(file)
+  const type = await validateImageUpload(file)
   if (client) {
     const approved = await approveImageUpload({
       data: { bucket, contentType: type as 'image/jpeg' | 'image/png' | 'image/webp', base64: await toBase64(file) },
