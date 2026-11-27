@@ -68,7 +68,7 @@ describe('offer chat', () => {
     await demoSession(buyer.id)
 
     const shopper = openDashboard('/dashboard/offers/' + offer.id)
-    fireEvent.click(await screen.findByRole('link', { name: /interested/i }))
+    fireEvent.click(await screen.findByRole('link', { name: /message owner/i }))
     await waitFor(() =>
       expect(shopper.router.state.location.pathname).toBe(
         '/dashboard/messages',

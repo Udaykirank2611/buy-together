@@ -25,6 +25,7 @@ import {
 } from '../data'
 import type { Group, Offer } from '../data'
 import { OfferInterestLink } from '../components/OfferInterestLink'
+import { remainingOfferPieces } from '../data/offerPieces'
 import {
   catalog,
   image,
@@ -125,17 +126,18 @@ function OfferCard({ o }: { o: Offer }) {
           <Link to={to}>{o.title}</Link>
         </h3>
         <p className="bt-card-price">
-          {money(s.paymentPerParticipant)} <small>/ person</small>
+          {money(s.unitPrice)} <small>/ piece</small>
         </p>
         <p className="bt-price-note">
           Regular {money(o.originalPrice)} / unit ·{' '}
-          <b>Save {money(s.savingsPerParticipant)}</b>
+          <b>Save {money(o.originalPrice - s.unitPrice)} per piece</b>
         </p>
         <ListingMeta
           city={o.area || o.city}
           joined={o.joined}
           capacity={o.capacity}
         />
+        <p className="bt-price-note">{remainingOfferPieces(o)} pieces remaining</p>
         <p className="bt-expiry">
           <Clock size={12} />
           {km != null ? km.toFixed(1) + ' km from city centre · ' : ''}Ends{' '}

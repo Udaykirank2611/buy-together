@@ -17,6 +17,8 @@ import { api, calculateSavings, money, quoteExpiry, useMarket } from '../data'
 import type { Group, Kind, Quote } from '../data/types'
 import { OfferInterestLink } from '../components/OfferInterestLink'
 import { CarInterestDialog } from './CarInterestDialog'
+import { offerPiecePrice, remainingOfferPieces } from '../data/offerPieces'
+import { Button } from '@/components/ui/button'
 import { available, collection, ProductImage } from './Marketplace'
 import {
   askShare,
@@ -212,6 +214,7 @@ export function Details({ kind }: { kind: Kind }) {
   const [params, setParams] = useSearchParams(),
     tab = params.get('tab') || 'Overview'
   const [report, setReport] = useState(false),
+    [removeBuyer, setRemoveBuyer] = useState(''),
     [leave, setLeave] = useState(false)
   const item = (kind === 'offer' ? m.offers : m.groups).find((x) => x.id === id)
   if (!item)
@@ -256,11 +259,11 @@ export function Details({ kind }: { kind: Kind }) {
         ['Store', item.store],
         ['Offer type', item.offerType],
         ['Original unit price', money(item.originalPrice)],
-        ['Bundle price', money(item.totalPrice)],
+        ['Price per piece after split', money(offerPiecePrice(item))],
         ['Bundle quantity', String(item.quantity)],
         ['Cost per unit', money(saves!.unitPrice)],
-        ['Payment per buyer', money(saves!.paymentPerParticipant)],
-        ['Minimum buyers', String(item.minParticipants)],
+        ['Pieces remaining', String(remainingOfferPieces(item))],
+        ['Your requested pieces', String(m.offerMembers.find((x) => x.offerId === id && x.userId === m.user?.id)?.pieces ?? (joined ? item.quantity / item.capacity : 0))],
         ['Offer expiry', niceDate(item.expiresAt)],
         ['Meeting area', item.meetingArea || item.area || item.city],
       ]
@@ -347,29 +350,29 @@ export function Details({ kind }: { kind: Kind }) {
         <aside className="bt-panel bt-join-panel">
           <span className="bt-kicker">
             {isOffer
-              ? 'Estimated savings per buyer'
+              ? 'Price per piece after split'
               : 'Target discount per buyer'}
           </span>
           <strong className="bt-big-number">
             {money(
-              isOffer ? saves!.savingsPerParticipant : item.targetDiscount,
+              isOffer ? offerPiecePrice(item) : item.targetDiscount,
             )}
           </strong>
           <p>
             {isOffer
-              ? 'Based on an equal split at full capacity. Confirm the allocation with the other buyers.'
+              ? `Save ${money(item.originalPrice - offerPiecePrice(item))} on each piece.`
               : 'A negotiation target set by this group. Final terms depend on the dealer quotation.'}
           </p>
           <div className="bt-section-title">
             <strong>
-              <Users size={16} /> {item.joined} of {item.capacity} buyers
+              <Users size={16} /> {isOffer ? `${item.quantity - remainingOfferPieces(item)} of ${item.quantity} pieces reserved` : `${item.joined} of ${item.capacity} buyers`}
             </strong>
-            <span>{Math.round((item.joined / item.capacity) * 100)}%</span>
+            <span>{Math.round((isOffer ? (item.quantity - remainingOfferPieces(item)) / item.quantity : item.joined / item.capacity) * 100)}%</span>
           </div>
           <div className="bt-meter">
             <span
               style={{
-                width: Math.min(100, (item.joined / item.capacity) * 100) + '%',
+                width: Math.min(100, (isOffer ? (item.quantity - remainingOfferPieces(item)) / item.quantity : item.joined / item.capacity) * 100) + '%',
               }}
             />
           </div>
@@ -386,6 +389,7 @@ export function Details({ kind }: { kind: Kind }) {
               }
             />
           )}
+          {isOffer && !mine && <Link className="bt-btn" to={'/dashboard/offers/' + id + '/chat'}><MessageSquare size={16} /> Message owner</Link>}
           {joined ? (
             <>
               <button
@@ -397,7 +401,7 @@ export function Details({ kind }: { kind: Kind }) {
               </button>
               {!mine && (
                 <button className="bt-text" onClick={() => setLeave(true)}>
-                  Leave {kind}
+                  {isOffer ? 'Not interested' : 'Leave group'}
                 </button>
               )}
               {mine && (
@@ -406,7 +410,7 @@ export function Details({ kind }: { kind: Kind }) {
                 </span>
               )}
             </>
-          ) : (
+          ) : !isOffer ? (
             <button
               className={isOffer ? 'bt-btn' : 'bt-btn bt-primary'}
               disabled={busy || !available(item)}
@@ -421,7 +425,7 @@ export function Details({ kind }: { kind: Kind }) {
                 : 'No open spots'}{' '}
               <ArrowRight size={16} />
             </button>
-          )}
+          ) : null}
         </aside>
       </div>
       <nav className="bt-tabs" aria-label="Listing sections">
@@ -502,7 +506,9 @@ export function Details({ kind }: { kind: Kind }) {
                         .join(' · ')}
                     </small>
                   </div>
-                  {uid !== m.user?.id && !m.blockedUsers.includes(uid) && (
+                  {isOffer && <span className="bt-pill">{m.offerMembers.find((member) => member.offerId === id && member.userId === uid)?.pieces ?? item.quantity / item.capacity} pieces</span>}
+                  {isOffer && mine && uid !== item.ownerId && <Button variant="outline" className="bt-btn bt-small" disabled={busy} onClick={() => setRemoveBuyer(uid)}>Remove buyer</Button>}
+                  {!isOffer && uid !== m.user?.id && !m.blockedUsers.includes(uid) && (
                     <button
                       className="bt-btn bt-small"
                       disabled={busy}
@@ -565,6 +571,15 @@ export function Details({ kind }: { kind: Kind }) {
       {report && (
         <ReportDialog kind={kind} id={id} close={() => setReport(false)} />
       )}
+      {removeBuyer && <Dialog title="Remove this buyer?" close={() => setRemoveBuyer('')}>
+        <p>Their pieces will become available and they will leave the offer’s group chat.</p>
+        <div className="bt-row">
+          <Button variant="outline" className="bt-btn" onClick={() => setRemoveBuyer('')}>Cancel</Button>
+          <Button variant="destructive" className="bt-btn bt-danger" disabled={busy} onClick={async () => {
+            if (await run(() => api.removeOfferMember(id, removeBuyer), 'Buyer removed')) setRemoveBuyer('')
+          }}>Remove buyer</Button>
+        </div>
+      </Dialog>}
       {car && !joined && available(car) && params.get('interest') === '1' && (
         <CarInterestDialog key={car.id} car={car} close={() => setInterestOpen(false)} />
       )}

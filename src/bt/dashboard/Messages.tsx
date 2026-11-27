@@ -34,6 +34,7 @@ import { ReportDialog } from './Details'
 import { detailLink, ProductImage } from './Marketplace'
 import { Dialog, Heading, Initials, niceDate, useNotice, useTask } from './ui'
 import './Messages.css'
+import { offerPiecePrice } from '../data/offerPieces'
 
 export function unreadMessages(m: Market, id: string) {
   const member = m.conversationMembers.find(
@@ -132,7 +133,7 @@ function OfferCard({ offer }: { offer: Offer }) {
         <small>{offer.offerType || 'Split offer'}</small>
         <strong>{offer.title}</strong>
         <span>
-          {money(cost.paymentPerParticipant)} per person
+          {money(offerPiecePrice(offer))} per piece
           {offer.area && ' · ' + offer.area}
         </span>
       </span>
@@ -286,6 +287,7 @@ type InboxThread = {
   members: Market['conversationMembers']
   messages: Message[]
   unread: number
+  offer?: Offer
 }
 
 function ThreadView({
@@ -334,7 +336,7 @@ function ThreadView({
     (last, item) => item.offer || last,
     undefined,
   )
-  const offer = (requestedOffer && offers.get(requestedOffer)) || latestOffer
+  const offer = thread.offer || (requestedOffer && offers.get(requestedOffer)) || latestOffer
   useEffect(() => {
     if (!unread) return
     let pending = false
@@ -369,7 +371,7 @@ function ThreadView({
         >
           <ArrowLeft size={19} />
         </button>
-        <Avatar name={name} direct={direct} />
+        {offer ? <ProductImage listing={offer} className="bt-chat-product" /> : <Avatar name={name} direct={direct} />}
         <div className="bt-chat-peer-name">
           <h2>{name}</h2>
           <small>
@@ -522,7 +524,7 @@ function ThreadView({
       ) : (
         <Composer
           id={id}
-          offerId={offer?.id}
+          offerId={direct ? offer?.id : undefined}
           canSuggest={!!offer && offer.ownerId !== userId && !messages.length}
         />
       )}
@@ -580,7 +582,7 @@ function inboxThreads(m: Market): InboxThread[] {
       conversation.kind === 'direct' || conversation.kind === 'room'
         ? members.find((r) => r.userId !== m.user?.id)?.userId
         : undefined
-    const name = peerId
+    const peerName = peerId
       ? m.profiles.find((p) => p.id === peerId)?.name || 'Buyer'
       : conversation.title
     const messages = (byThread.get(conversation.id) || []).sort(
@@ -588,12 +590,15 @@ function inboxThreads(m: Market): InboxThread[] {
         Date.parse(a.createdAt) - Date.parse(b.createdAt) ||
         a.id.localeCompare(b.id),
     )
+    const linkedId = conversation.kind === 'offer' ? conversation.targetId : conversation.offerId || (conversation.kind === 'direct' ? messages.map((message) => parseOfferMessage(message.body).offerId).filter(Boolean).at(-1) : undefined)
+    const offer = m.offers.find((item) => item.id === linkedId)
+    const name = offer ? offer.title + (conversation.kind === 'direct' ? ' — ' + peerName : '') : peerName
     const readAt = Date.parse(membership.lastRead) || 0
     const unread = messages.filter(
       (msg) =>
         msg.senderId !== m.user?.id && Date.parse(msg.createdAt) > readAt,
     ).length
-    threads.push({ conversation, name, peerId, messages, members, unread })
+    threads.push({ conversation, name, peerId, messages, members, unread, offer })
   }
   const updated = (row: InboxThread) =>
     Date.parse(row.messages.at(-1)?.createdAt || row.conversation.createdAt)
@@ -629,7 +634,7 @@ export function Messages() {
             </label>
           </div>
           <div className="bt-chat-thread-list">
-            {visible.map(({ conversation, name, messages, unread }) => {
+            {visible.map(({ conversation, name, messages, unread, offer }) => {
               const latest = messages.at(-1)
               const text =
                 latest &&
@@ -656,7 +661,7 @@ export function Messages() {
                   }
                   onClick={() => setParams({ conversation: conversation.id })}
                 >
-                  <Avatar name={name} direct={conversation.kind === 'direct' || conversation.kind === 'room'} />
+                  {offer ? <ProductImage listing={offer} className="bt-chat-product" /> : <Avatar name={name} direct={conversation.kind === 'direct' || conversation.kind === 'room'} />}
                   <span className="bt-thread-text">
                     <strong>{name}</strong>
                     <small>{conversation.kind === 'room' && 'Room Sharing · '}{preview}</small>

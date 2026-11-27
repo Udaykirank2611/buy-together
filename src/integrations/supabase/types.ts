@@ -281,6 +281,7 @@ export type Database = {
           directKey: string | null
           id: string
           kind: string
+          offerId: string | null
           targetId: string
           title: string
         }
@@ -289,6 +290,7 @@ export type Database = {
           directKey?: string | null
           id?: string
           kind: string
+          offerId?: string | null
           targetId: string
           title: string
         }
@@ -297,10 +299,19 @@ export type Database = {
           directKey?: string | null
           id?: string
           kind?: string
+          offerId?: string | null
           targetId?: string
           title?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "conversations_offerId_fkey"
+            columns: ["offerId"]
+            isOneToOne: false
+            referencedRelation: "offers"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       dealer_quotes: {
         Row: {
@@ -612,16 +623,19 @@ export type Database = {
         Row: {
           createdAt: string
           offerId: string
+          pieces: number
           userId: string
         }
         Insert: {
           createdAt?: string
           offerId: string
+          pieces?: number
           userId: string
         }
         Update: {
           createdAt?: string
           offerId?: string
+          pieces?: number
           userId?: string
         }
         Relationships: [
@@ -648,6 +662,7 @@ export type Database = {
           capacity: number
           category: string
           city: string
+          claimedPieces: number
           createdAt: string
           description: string
           expiresAt: string
@@ -674,6 +689,7 @@ export type Database = {
           capacity: number
           category: string
           city: string
+          claimedPieces?: number
           createdAt?: string
           description?: string
           expiresAt: string
@@ -700,6 +716,7 @@ export type Database = {
           capacity?: number
           category?: string
           city?: string
+          claimedPieces?: number
           createdAt?: string
           description?: string
           expiresAt?: string
@@ -1352,6 +1369,10 @@ export type Database = {
       is_admin: { Args: never; Returns: boolean }
       is_member: { Args: { kind: string; target: string }; Returns: boolean }
       market_action: { Args: { action: string; payload: Json }; Returns: Json }
+      market_action_before_piece_sharing: {
+        Args: { action: string; payload: Json }
+        Returns: Json
+      }
       market_action_unmoderated: {
         Args: { action: string; payload: Json }
         Returns: Json

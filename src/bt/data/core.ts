@@ -21,6 +21,7 @@ import {
 } from './actions'
 import { quoteExpiry, validateListing } from './domain'
 import { normalizeCarPhone } from './carFields'
+import { validateOfferPieces } from './offerPieces'
 import { formatOfferMessage, messageCharacterLimit } from './chat'
 import { attachmentUrl, upload } from './uploads'
 // Text moderation paused (images still checked)
@@ -90,7 +91,20 @@ const openConversation = (kind: Kind | 'direct', targetId: string) =>
   )
 
 export const api = {
+  joinOffer: async (id: string, pieces: number) => {
+    validateOfferPieces(pieces, 100000)
+    return change('join', { kind: 'offer', id, pieces }, (s) =>
+      changeMembership(s, 'offer', id, true, undefined, pieces),
+    )
+  },
+  removeOfferMember: (id: string, userId: string) =>
+    change('remove_offer_member', { id, userId }, (s, user) => {
+      const offer = s.offers.find((o) => o.id === id)
+      if (!offer || offer.ownerId !== user) throw new Error('Only the offer owner can remove a buyer.')
+      changeMembership(s, 'offer', id, false, undefined, undefined, userId)
+    }),
   async join(kind: Kind, id: string, phone?: string) {
+    if (kind === 'offer') return api.joinOffer(id, 1)
     const contact = kind === 'group' && phone !== undefined
       ? { phone: normalizeCarPhone(phone) }
       : {}
@@ -160,7 +174,16 @@ export const api = {
     const offer = offers.find((listing) => listing.id === offerId)
     if (!offer?.ownerId) throw new Error('This offer has no seller to message.')
     if (offer.ownerId === user.id) throw new Error('You posted this offer.')
-    return openConversation('direct', offer.ownerId)
+    return change('open_offer_chat', { id: offerId }, (s, actor) => {
+      if (s.blocks.some((block) => (block.userId === actor && block.targetId === offer.ownerId) || (block.userId === offer.ownerId && block.targetId === actor)))
+        throw new Error('Conversation unavailable.')
+      const existing = s.conversations.find((c) => c.kind === 'direct' && c.offerId === offerId && s.conversationMembers.some((m) => m.conversationId === c.id && m.userId === actor))
+      if (existing) return existing.id
+      const id = uuid()
+      s.conversations.push({ id, kind: 'direct', targetId: offer.ownerId, offerId, title: offer.title, createdAt: now() })
+      s.conversationMembers.push(...[actor, offer.ownerId].map((userId) => ({ userId, conversationId: id, lastRead: now() })))
+      return id
+    })
   },
   async sendMessage(
     conversationId: string,

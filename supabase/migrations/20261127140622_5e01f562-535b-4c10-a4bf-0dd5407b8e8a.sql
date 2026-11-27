@@ -1,0 +1,1 @@
+create index conversations_offer_id_idx on public.conversations("offerId") where "offerId" is not null;

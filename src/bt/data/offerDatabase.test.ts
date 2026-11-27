@@ -1,0 +1,132 @@
+import { readFileSync } from 'node:fs'
+import { PGlite } from '@electric-sql/pglite'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+
+const owner = '10000000-0000-4000-8000-000000000001'
+const buyer = '10000000-0000-4000-8000-000000000002'
+const outsider = '10000000-0000-4000-8000-000000000003'
+const migration = readFileSync('supabase/migrations/20261127140254_9641c512-fe72-422f-af3e-fe5b935da070.sql', 'utf8')
+const approvalMigration = readFileSync('supabase/migrations/20261127141350_55f98dda-1b6d-4288-9812-3f80e0c3d69d.sql', 'utf8')
+let db: PGlite
+let id: string
+
+async function actor(user: string) {
+  await db.query("select set_config('test.actor',$1,false)", [user])
+}
+async function action(name: string, payload: Record<string, unknown>) {
+  const result = await db.query<{ value: unknown }>('select public.market_action($1,$2::jsonb) as value', [name, JSON.stringify(payload)])
+  return result.rows[0]?.value
+}
+async function offer() {
+  const result = await db.query<{ joined: number; claimedPieces: number; status: string }>('select joined,"claimedPieces",status from offers where id=$1', [id])
+  return result.rows[0]
+}
+async function members() {
+  const result = await db.query<{ userId: string }>('select cm."userId" from conversation_members cm join conversations c on c.id=cm."conversationId" where c.kind=\'offer\' and c."targetId"=$1 order by cm."userId"', [id])
+  return result.rows.map((row) => row.userId)
+}
+
+describe('live offer migration rules in isolated PostgreSQL', () => {
+  beforeEach(async () => {
+    db = new PGlite()
+    await db.exec(`
+      create role anon; create role authenticated; create role service_role;
+      create schema auth;
+      create function auth.uid() returns uuid language sql as $$ select nullif(current_setting('test.actor',true),'')::uuid $$;
+      create table profiles(id uuid primary key, status text default 'active');
+      insert into profiles(id) values ('${owner}'),('${buyer}'),('${outsider}');
+      create function public.is_active() returns boolean language sql as $$ select exists(select 1 from profiles where id=auth.uid()) $$;
+      create table offers(id uuid primary key default gen_random_uuid(), "ownerId" uuid references profiles(id) on delete cascade, title text, category text default 'Fashion', image text default '', "originalPrice" numeric, "totalPrice" numeric, quantity integer, capacity integer, "minParticipants" integer, joined integer not null default 0, status text not null default 'Open', "expiresAt" timestamptz);
+      create table offer_participants("offerId" uuid references offers(id) on delete cascade, "userId" uuid references profiles(id) on delete cascade, primary key("offerId","userId"));
+      create table conversations(id uuid primary key default gen_random_uuid(), kind text, "targetId" uuid, "directKey" text, title text);
+      create unique index group_thread on conversations(kind,"targetId") where kind<>'direct';
+      create unique index direct_thread on conversations("directKey") where kind='direct';
+      create table conversation_members("conversationId" uuid references conversations(id) on delete cascade, "userId" uuid references profiles(id) on delete cascade, primary key("conversationId","userId"));
+      create table user_blocks("userId" uuid,"targetId" uuid);
+      create table activity_logs("userId" uuid,body text);
+      create function deliver_notice(who uuid,heading text,detail text,route text) returns void language plpgsql as $$ begin return; end $$;
+      create function membership_counts() returns trigger language plpgsql as $$ begin if tg_op='DELETE' then return old; else return new; end if; end $$;
+      create trigger offer_counts before insert or delete on offer_participants for each row execute function membership_counts();
+      create function market_action_unmoderated(action text,payload jsonb) returns jsonb language sql as $$ select to_jsonb(action) $$;
+      create function moderate_unmoderated(action text,payload jsonb) returns void language plpgsql as $$ begin
+        update offers set status=case when action='closeOffer' then 'Closed' when joined=capacity then 'Full' else 'Open' end where id=(payload->>'id')::uuid;
+      end $$;
+      create function market_action(action text,payload jsonb) returns jsonb language plpgsql as $$ declare target uuid; begin
+        if action='create_offer' then
+          insert into offers("ownerId",title,"originalPrice","totalPrice",quantity,capacity,"minParticipants","expiresAt") values(auth.uid(),payload->>'title',(payload->>'originalPrice')::numeric,(payload->>'totalPrice')::numeric,(payload->>'quantity')::integer,(payload->>'capacity')::integer,(payload->>'minParticipants')::integer,(payload->>'expiresAt')::timestamptz) returning id into target;
+          insert into offer_participants("offerId","userId") values(target,auth.uid());
+          return to_jsonb(target);
+        end if;
+        return to_jsonb(action);
+      end $$;
+    `)
+    await db.exec(migration)
+    await db.exec(approvalMigration)
+    await actor(owner)
+    const created = await action('create_offer', { title: 'Dress', originalPrice: 1500, pricePerPiece: 500, quantity: 3, ownerPieces: 2, expiresAt: '2099-01-01' })
+    if (typeof created !== 'string') throw new Error('Offer not created')
+    id = created
+  }, 20000)
+  afterEach(async () => { await db.close() })
+
+  it('stores ₹500 per piece as a ₹1500 bundle and reserves the owner’s two pieces', async () => {
+    const rows = await db.query<{ totalPrice: string; pieces: number }>('select o."totalPrice",p.pieces from offers o join offer_participants p on p."offerId"=o.id where o.id=$1', [id])
+    expect(Number(rows.rows[0]?.totalPrice)).toBe(1500)
+    expect(rows.rows[0]?.pieces).toBe(2)
+    expect(await offer()).toEqual({ joined: 1, claimedPieces: 2, status: 'Open' })
+    expect(await members()).toEqual([owner])
+  })
+  it('rejects overselling and invalid quantities atomically', async () => {
+    await actor(buyer)
+    for (const pieces of [2, 0, -1, 1.5]) await expect(action('join', { kind: 'offer', id, pieces })).rejects.toThrow()
+    expect(await offer()).toEqual({ joined: 1, claimedPieces: 2, status: 'Open' })
+    expect(await members()).toEqual([owner])
+  })
+  it('keeps repeat joins idempotent and a single group thread', async () => {
+    await actor(buyer)
+    await action('join', { kind: 'offer', id, pieces: 1 })
+    await action('join', { kind: 'offer', id, pieces: 1 })
+    expect(await offer()).toEqual({ joined: 2, claimedPieces: 3, status: 'Full' })
+    expect(await members()).toEqual([owner, buyer])
+    const rows = await db.query<{ n: number }>("select count(*)::integer as n from conversations where kind='offer' and \"targetId\"=$1", [id])
+    expect(rows.rows[0]?.n).toBe(1)
+  })
+  it('permits only the owner to remove buyers and revokes discussion membership', async () => {
+    await actor(buyer)
+    await action('join', { kind: 'offer', id, pieces: 1 })
+    await actor(outsider)
+    await expect(action('remove_offer_member', { id, userId: buyer })).rejects.toThrow('Only the offer owner')
+    await actor(owner)
+    await expect(action('remove_offer_member', { id, userId: owner })).rejects.toThrow('organizer')
+    await action('remove_offer_member', { id, userId: buyer })
+    expect(await offer()).toEqual({ joined: 1, claimedPieces: 2, status: 'Open' })
+    expect(await members()).toEqual([owner])
+  })
+  it('removes discussion membership when a buyer leaves', async () => {
+    await actor(buyer)
+    await action('join', { kind: 'offer', id, pieces: 1 })
+    await action('leave', { kind: 'offer', id })
+    expect(await members()).toEqual([owner])
+    expect((await offer())?.claimedPieces).toBe(2)
+  })
+
+  it('keeps all three reserved pieces full on reapproval with only two buyers', async () => {
+    await actor(buyer)
+    await action('join', { kind: 'offer', id, pieces: 1 })
+    await db.query("select moderate_unmoderated('approveOffer',jsonb_build_object('id',$1::text))", [id])
+    expect(await offer()).toEqual({ joined: 2, claimedPieces: 3, status: 'Full' })
+  })
+  it('keys private chats by offer and buyer, while hiding alternate write functions', async () => {
+    await actor(buyer)
+    const first = await action('open_offer_chat', { id })
+    expect(await action('open_offer_chat', { id })).toBe(first)
+    await actor(outsider)
+    expect(await action('open_offer_chat', { id })).not.toBe(first)
+    await actor(owner)
+    const second = await action('create_offer', { title: 'Another dress', originalPrice: 1500, pricePerPiece: 500, quantity: 3, ownerPieces: 2, expiresAt: '2099-01-01' })
+    await actor(buyer)
+    expect(await action('open_offer_chat', { id: second })).not.toBe(first)
+    const permissions = await db.query<{ allowed: boolean }>("select has_function_privilege('authenticated','public.market_action_before_piece_sharing(text,jsonb)','execute') as allowed")
+    expect(permissions.rows[0]?.allowed).toBe(false)
+  })
+})

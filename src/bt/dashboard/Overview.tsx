@@ -29,6 +29,7 @@ import {
 import type { Group, MatchPreference, Offer } from '../data/types'
 import { detailLink, ListingCard } from './Marketplace'
 import { Empty, Field, Heading, niceDate } from './ui'
+import { offerPiecePrice, remainingOfferPieces } from '../data/offerPieces'
 const groupOf = (item: Offer | Group) => ('variant' in item ? 'group' : 'offer')
 function Section({
   title,
@@ -87,8 +88,7 @@ export function Overview() {
   const savings = offers.reduce(
     (total, o) =>
       total +
-      calculateSavings(o.originalPrice, o.quantity, o.totalPrice, o.capacity)
-        .savingsPerParticipant,
+      (o.originalPrice - offerPiecePrice(o)) * (m.offerMembers.find((member) => member.offerId === o.id && member.userId === user.id)?.pieces ?? o.quantity / o.capacity),
     0,
   )
   const pref = { city: user.city, interests: user.interests },
@@ -120,7 +120,7 @@ export function Overview() {
     (o) =>
       m.joinedOffers.includes(o.id) &&
       o.status !== 'Cancelled' &&
-      o.joined >= o.capacity &&
+      remainingOfferPieces(o) === 0 &&
       m.offerMembers.some(
         (member) => member.offerId === o.id && member.userId !== user.id,
       ),

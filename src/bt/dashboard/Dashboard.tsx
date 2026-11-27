@@ -217,6 +217,7 @@ function Workspace() {
           </form>
           <button className="bt-small-global-search" aria-label="Search BuyTogether" onClick={()=>setGlobalSearch('')}><Search size={18}/></button>
           <button className="bt-global-post" aria-label="Create a post" onClick={()=>setPostOpen(true)}><Plus size={17}/><span>Create post</span></button>
+          <Link className="bt-bell" to="/dashboard/saved" aria-label="View saved items" title="Saved items"><Bookmark size={19} /></Link>
           <button className="bt-city" onClick={navCity}>
             <MapPin size={15} />
             {u.city}
@@ -313,6 +314,7 @@ function Workspace() {
           ['/dashboard', 'Home', Grid2X2],
           ['/dashboard/offers', 'Offers', Compass],
           ['/dashboard/groups', 'Groups', Users],
+          ['/dashboard/saved', 'Saved', Bookmark],
           ['/dashboard/messages', 'Inbox', MessageSquare],
         ].map(([href, title, Icon]) => {
           const NavIcon = Icon as typeof Plus

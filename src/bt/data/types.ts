@@ -41,6 +41,7 @@ export interface Offer extends Listing {
   originalPrice: number
   totalPrice: number
   quantity: number
+  claimedPieces?: number
   minParticipants: number
   expiresAt: string
   status: 'Open' | 'Full' | 'Closed' | 'Cancelled'
@@ -107,6 +108,7 @@ export interface Conversation {
   id: string
   kind: 'group' | 'offer' | 'direct' | 'room'
   targetId: string
+  offerId?: string | null
   title: string
   createdAt: string
 }
@@ -147,7 +149,7 @@ export interface Market {
   quoteInterests: string[]
   blockedUsers: string[]
   groupMembers: { groupId: string; userId: string }[]
-  offerMembers: { offerId: string; userId: string }[]
+  offerMembers: { offerId: string; userId: string; pieces?: number }[]
   conversationMembers: {
     conversationId: string
     userId: string
@@ -161,7 +163,7 @@ export interface Market {
     createdAt: string
   }[]
 }
-export type OfferInput = Partial<Offer> &
+export type OfferInput = Partial<Offer> & { ownerPieces?: number; pricePerPiece?: number } &
   Pick<
     Offer,
     | 'title'

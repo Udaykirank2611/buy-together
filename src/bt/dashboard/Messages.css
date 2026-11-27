@@ -187,6 +187,16 @@
     border-radius: 7px;
   }
 
+  & .bt-chat-peer .bt-chat-product,
+  & .bt-thread .bt-chat-product {
+    flex: 0 0 38px;
+    width: 38px;
+    min-width: 38px;
+    max-width: 38px;
+    height: 38px;
+    aspect-ratio: 1;
+  }
+
   & .bt-chat-product .bt-image-fallback {
     min-height: 0;
   }

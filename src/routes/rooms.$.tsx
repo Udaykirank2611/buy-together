@@ -8,7 +8,14 @@ import { RoomDetails, RoomExplore, RoomSafety } from '@/bt/rooms/discovery'
 const RoomForm = lazy(() => import('@/bt/rooms/form'))
 export const Route = createFileRoute('/rooms/$')({
   ssr: false,
-  head: () => ({ meta: [{ title: 'Room Sharing | BuyTogether' }] }),
+  head: () => ({ meta: [
+    { title: 'Room Sharing | BuyTogether' },
+    { name: 'description', content: 'Explore room details, manage your room listing, and connect safely through BuyTogether.' },
+    { property: 'og:title', content: 'Room Sharing | BuyTogether' },
+    { property: 'og:description', content: 'Explore room details, manage your room listing, and connect safely through BuyTogether.' },
+    { property: 'og:type', content: 'website' },
+    { name: 'twitter:card', content: 'summary_large_image' },
+  ] }),
   component: RoomRoute,
 })
 

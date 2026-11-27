@@ -3,6 +3,7 @@ import { defaultImage } from './seed'
 import type { DemoStore } from './seed'
 import { assertJoin, quoteExpiry, validateListing } from './domain'
 import { normalizeCarPhone, validatedCarFields } from './carFields'
+import { remainingOfferPieces, validateOfferPieces } from './offerPieces'
 import type {
   Group,
   GroupInput,
@@ -19,8 +20,10 @@ export function changeMembership(
   id: string,
   joining: boolean,
   phone?: string,
+  pieces = 1,
+  removedUser?: string,
 ) {
-  const actor = demoActor(s),
+  const actor = removedUser ?? demoActor(s),
     group = kind === 'group',
     listing = (group ? s.groups : s.offers).find((l) => l.id === id)
   if (!listing) throw new Error('Listing no longer available.')
@@ -30,6 +33,10 @@ export function changeMembership(
       : s.offerMembers.filter((m) => m.offerId === id).map((m) => m.userId)
   if (joining) {
     const currentMembers = members()
+    if (!group) {
+      if (currentMembers.includes(actor)) return
+      validateOfferPieces(pieces, remainingOfferPieces(listing as Offer))
+    }
     const contact = group && listing.category === 'Cars'
       ? normalizeCarPhone(phone ?? '')
       : null
@@ -44,7 +51,10 @@ export function changeMembership(
       if (updatingContact) return
     }
     if (group) s.groupMembers.push({ userId: actor, groupId: id })
-    else s.offerMembers.push({ userId: actor, offerId: id })
+    else {
+      s.offerMembers.push({ userId: actor, offerId: id, pieces })
+      ;(listing as Offer).claimedPieces = (listing as Offer).quantity - remainingOfferPieces(listing as Offer) + pieces
+    }
     const thread = s.conversations.find(
       (c) => c.kind === kind && c.targetId === id,
     )
@@ -70,10 +80,14 @@ export function changeMembership(
       s.carInterestContacts = s.carInterestContacts.filter(
         (m) => m.groupId !== id || m.userId !== actor,
       )
-    } else
+    } else {
+      const offer = listing as Offer
+      const member = s.offerMembers.find((m) => m.offerId === id && m.userId === actor)
+      offer.claimedPieces = offer.quantity - remainingOfferPieces(offer) - (member?.pieces ?? offer.quantity / offer.capacity)
       s.offerMembers = s.offerMembers.filter(
         (m) => m.offerId !== id || m.userId !== actor,
       )
+    }
     const thread = s.conversations.find(
       (c) => c.kind === kind && c.targetId === id,
     )
@@ -87,7 +101,7 @@ export function changeMembership(
     listing.status =
       listing.joined >= listing.capacity ? 'Ready for Quotations' : 'Recruiting'
   if (!group && ['Open', 'Full'].includes(listing.status))
-    listing.status = listing.joined >= listing.capacity ? 'Full' : 'Open'
+    listing.status = remainingOfferPieces(listing as Offer) === 0 || listing.joined >= listing.capacity ? 'Full' : 'Open'
   activity(s, actor, (joining ? 'Joined ' : 'Left ') + listing.title)
   if (joining && actor !== listing.ownerId)
     notify(
@@ -127,9 +141,12 @@ export function publishListing(
       offerType: 'Bundle Offer',
       ...common,
       status: 'Open',
+      claimedPieces: (input as OfferInput).ownerPieces ?? (input as OfferInput).quantity / input.capacity,
     } as Offer
+    if (listing.claimedPieces === listing.quantity) listing.status = 'Full'
     s.offers.unshift(listing)
-    s.offerMembers.push({ userId: actor, offerId: listing.id })
+    s.offerMembers.push({ userId: actor, offerId: listing.id, pieces: listing.claimedPieces })
+    openThread(s, 'offer', listing.id)
   } else {
     const listing = {
       variant: '',
@@ -293,7 +310,7 @@ export function moderateDemo(
     o.status =
       action === 'closeOffer'
         ? 'Closed'
-        : o.joined === o.capacity
+        : o.joined === o.capacity || remainingOfferPieces(o) === 0
           ? 'Full'
           : 'Open'
   } else if (action === 'editCar') {

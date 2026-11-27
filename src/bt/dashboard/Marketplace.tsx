@@ -32,6 +32,7 @@ import {
 import type { Group, Kind, Listing, Offer } from '../data/types'
 import { OfferInterestLink } from '../components/OfferInterestLink'
 import { CarInterestDialog } from './CarInterestDialog'
+import { remainingOfferPieces } from '../data/offerPieces'
 import { Empty, Field, Heading, niceDate, useNotice, useTask } from './ui'
 
 export const collection = (kind: Kind) =>
@@ -142,8 +143,7 @@ export function ListingCard({
               <small>/ unit</small>
             </div>
             <div className="bt-savings">
-              Save {money(savings.savingsPerParticipant)} per person at full
-              capacity
+              Save {money(item.originalPrice - savings.unitPrice)} per piece
             </div>
           </>
         ) : (
@@ -170,20 +170,20 @@ export function ListingCard({
         <div
           className="bt-meter"
           role="meter"
-          aria-label="Interested buyers"
-          aria-valuenow={item.joined}
+          aria-label={isOffer ? 'Reserved pieces' : 'Interested buyers'}
+          aria-valuenow={isOffer ? item.quantity - remainingOfferPieces(item) : item.joined}
           aria-valuemin={0}
-          aria-valuemax={item.capacity}
+          aria-valuemax={isOffer ? item.quantity : item.capacity}
         >
           <span
             style={{
-              width: Math.min(100, (item.joined / item.capacity) * 100) + '%',
+              width: Math.min(100, isOffer ? ((item.quantity - remainingOfferPieces(item)) / item.quantity) * 100 : (item.joined / item.capacity) * 100) + '%',
             }}
           />
         </div>
         <div className="bt-card-numbers">
           <span>
-            <Users size={13} /> {item.joined}/{item.capacity} buyers
+            <Users size={13} /> {isOffer ? `${item.quantity - remainingOfferPieces(item)}/${item.quantity} pieces reserved` : `${item.joined}/${item.capacity} buyers`}
           </span>
           <span>
             <Clock3 size={13} />
@@ -200,7 +200,7 @@ export function ListingCard({
           ) : (
             details
           )}
-          <button
+          {isOffer ? details : <button
             disabled={busy || !canJoin}
             className="bt-btn bt-small"
             aria-haspopup={car ? 'dialog' : undefined}
@@ -230,7 +230,7 @@ export function ListingCard({
             ) : (
               'Unavailable'
             )}
-          </button>
+          </button>}
         </div>
       </div>
       {car && showInterest && (

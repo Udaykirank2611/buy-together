@@ -4,6 +4,7 @@ import { animate, motion, useReducedMotion } from 'framer-motion'
 import {
   ArrowRight,
   ArrowUpRight,
+  Bookmark,
   CarFront,
   BedDouble,
   ChevronDown,
@@ -77,6 +78,7 @@ export function Navigation() {
           {!user && <Link to="/dashboard">Dashboard</Link>}
         </nav>
         <div className="bt-nav-actions">
+          {user && <Link className="bt-market-trigger" to="/dashboard/saved" aria-label="View saved items" title="Saved items"><Bookmark size={19} /></Link>}
           <button
             className="bt-market-trigger"
             aria-label="Search BuyTogether"
@@ -107,6 +109,7 @@ export function Navigation() {
         <nav className="bt-home-mobile-nav" aria-label="Mobile navigation">
           {nav
             .concat([
+              ['Saved', '/dashboard/saved'],
               ['How It Works', '#how-it-works'],
               ['Categories', '#categories'],
               ['FAQ', '#faq'],

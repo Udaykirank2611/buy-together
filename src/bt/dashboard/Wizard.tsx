@@ -22,6 +22,7 @@ import type { GroupInput, Kind, OfferInput } from '../data/types'
 import { lookupPublicArea } from '../services/geocoding'
 import { collection, detailLink } from './Marketplace'
 import { Busy, Field, Heading, useNotice, useTask } from './ui'
+import { pieceOfferTerms } from '../data/offerPieces'
 
 const initial = {
   category: '',
@@ -36,6 +37,8 @@ const initial = {
   offerType: 'Buy 1 Get 1',
   originalPrice: '',
   totalPrice: '',
+  pricePerPiece: '',
+  ownerPieces: '1',
   quantity: '2',
   minParticipants: '2',
   capacity: '2',
@@ -260,20 +263,10 @@ export function Wizard({ kind }: { kind: Kind }) {
       return
     }
     if (offer && step === 2) {
-      if (num('minParticipants') > num('capacity')) {
-        setError('Minimum buyers must fit within the maximum.')
-        return
-      }
-      if (num('totalPrice') > num('originalPrice') * num('quantity')) {
-        setError(
-          'The bundle price exceeds the regular total. Check the figures.',
-        )
-        return
-      }
-      if (num('quantity') % num('capacity') !== 0) {
-        setError(
-          'For equal shares, choose a quantity divisible by the maximum number of buyers.',
-        )
+      try {
+        pieceOfferTerms(num('originalPrice'), num('pricePerPiece'), num('quantity'), num('ownerPieces'))
+      } catch (error) {
+        setError(error instanceof Error ? error.message : 'Check the offer terms.')
         return
       }
     }
@@ -307,9 +300,8 @@ export function Wizard({ kind }: { kind: Kind }) {
           meetingArea: d.meetingArea.trim(),
           offerType: d.offerType,
           originalPrice: num('originalPrice'),
-          totalPrice: num('totalPrice'),
+          ...pieceOfferTerms(num('originalPrice'), num('pricePerPiece'), num('quantity'), num('ownerPieces')),
           quantity: num('quantity'),
-          minParticipants: num('minParticipants'),
           expiresAt: expiry(d.expiresAt),
         }
         id = await api.createOffer(payload)
@@ -484,6 +476,7 @@ export function Wizard({ kind }: { kind: Kind }) {
               {input('store', 'Store name')}
               {options('offerType', 'Offer type', [
                 'Buy 1 Get 1',
+                'Buy 1 Get 2',
                 'Multi-buy discount',
                 'Family pack',
                 'Bulk discount',
@@ -496,30 +489,26 @@ export function Wizard({ kind }: { kind: Kind }) {
                 min: 0.01,
                 step: 0.01,
               })}
-              {input('totalPrice', 'Total offer price (₹)', {
+              {input('pricePerPiece', 'Price for one piece after split (₹)', {
                 type: 'number',
-                min: 0,
+                min: 0.01,
                 step: 0.01,
               })}
-              {input('quantity', 'Number of identical units', {
-                type: 'number',
-                min: 2,
-                max: 10000,
-              })}
-              {input('minParticipants', 'Minimum buyers', {
+              {input('quantity', 'Total pieces in the offer', {
                 type: 'number',
                 min: 2,
                 max: 1000,
               })}
-              {input('capacity', 'Maximum buyers', {
+              {input('ownerPieces', 'How many pieces do you need?', {
                 type: 'number',
-                min: 2,
-                max: 1000,
+                min: 1,
+                max: Number(draft.quantity),
               })}
               {input('expiresAt', 'Offer expiry', {
                 type: 'date',
                 min: today(),
               })}
+              <p className="bt-info">{Math.max(0, Number(draft.quantity) - Number(draft.ownerPieces))} pieces available for other buyers · Your share {money(Number(draft.pricePerPiece) * Number(draft.ownerPieces))}</p>
             </div>
           )}
           {((offer && step === 3) || (!offer && step === 2)) && (
@@ -570,20 +559,17 @@ export function Wizard({ kind }: { kind: Kind }) {
                 {[
                   ['Category', draft.category],
                   ['Location', [draft.area, draft.city].join(', ')],
-                  ['Target buyers', draft.capacity],
+                  ...(!offer ? [['Target buyers', draft.capacity]] : []),
                   ...(offer
                     ? [
                         ['Store', draft.store],
-                        ['Bundle price', money(Number(draft.totalPrice))],
+                        ['Price per piece', money(Number(draft.pricePerPiece))],
+                        ['Your pieces', draft.ownerPieces],
+                        ['Pieces for other buyers', String(Number(draft.quantity) - Number(draft.ownerPieces))],
                         [
-                          'Savings per buyer',
+                          'Savings per piece',
                           money(
-                            calculateSavings(
-                              Number(draft.originalPrice),
-                              Number(draft.quantity),
-                              Number(draft.totalPrice),
-                              Number(draft.capacity),
-                            ).savingsPerParticipant,
+                            Number(draft.originalPrice) - Number(draft.pricePerPiece),
                           ),
                         ],
                         ['Expiry', draft.expiresAt],
