@@ -136,7 +136,7 @@ export function MarketplaceSearch({
       onOpenChange={(open) => {
         if (!open) close();
       }}
-      title="Search BuyTogether"
+      title="Search Dealationship"
     >
       <form className="bt-market-search-form" onSubmit={submit}>
         <input

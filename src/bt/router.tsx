@@ -1,4 +1,4 @@
-// Small adapter exposing the navigation helpers the BuyTogether screens use,
+// Small adapter exposing the navigation helpers the Dealationship screens use,
 // implemented on top of TanStack Router (the app's only router).
 import {
   createContext,

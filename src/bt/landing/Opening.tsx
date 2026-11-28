@@ -58,7 +58,7 @@ export function Navigation() {
   return (
     <header className={'bt-header' + (scrolled ? ' scrolled' : '')}>
       <div className="bt-home-wrap bt-header-inner">
-        <a href="#top" aria-label="BuyTogether home">
+        <a href="#top" aria-label="Dealationship home">
           <Brand />
         </a>
         <nav className="bt-desktop-nav" aria-label="Main navigation">
@@ -79,7 +79,7 @@ export function Navigation() {
           {user && <Link className="bt-market-trigger" to="/dashboard/saved" aria-label="View saved items" title="Saved items"><Bookmark size={19} /></Link>}
           <button
             className="bt-market-trigger"
-            aria-label="Search BuyTogether"
+            aria-label="Search Dealationship"
             onClick={() => setSearchOpen(true)}
           >
             <Search size={19} />
@@ -103,7 +103,7 @@ export function Navigation() {
           </button>
         </div>
       </div>
-      <Dialog open={open} onOpenChange={setOpen} title="BuyTogether" drawer>
+      <Dialog open={open} onOpenChange={setOpen} title="Dealationship" drawer>
         <nav className="bt-home-mobile-nav" aria-label="Mobile navigation">
           {nav
             .concat([
@@ -170,6 +170,7 @@ export function Hero({ city, chooseCity }: { city: string; chooseCity: () => voi
             <br />
             <em>buy together?</em>
           </h1>
+          <p className="bt-hero-lead">Your wallet deserves a better relationship.</p>
           <p>
             Join nearby shoppers, split amazing offers, and unlock better deals on everything from
             everyday essentials to your dream car.

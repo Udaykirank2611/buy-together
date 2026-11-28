@@ -7,9 +7,9 @@ export const Route = createFileRoute("/auth/onboarding")({
   ssr: false,
   head: () => ({
     meta: [
-      { title: "Set up your profile — BuyTogether" },
+      { title: "Set up your profile — Dealationship" },
       { name: "description", content: "Tell us about you to get matched with nearby offers and groups." },
-      { property: "og:title", content: "Set up your profile — BuyTogether" },
+      { property: "og:title", content: "Set up your profile — Dealationship" },
       { property: "og:description", content: "Tell us about you to get matched with nearby offers and groups." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

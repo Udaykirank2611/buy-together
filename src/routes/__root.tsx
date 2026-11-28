@@ -85,11 +85,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "BuyTogether" },
-      { name: "description", content: "Buy Together. Save Together. Split offers and group buying in India." },
+      { title: "Dealationship" },
+      { name: "description", content: "Why pay more when we can buy together? Split offers and group buying in India." },
       
-      { property: "og:title", content: "BuyTogether" },
-      { property: "og:description", content: "Buy Together. Save Together. Split offers and group buying in India." },
+      { property: "og:title", content: "Dealationship" },
+      { property: "og:description", content: "Why pay more when we can buy together? Split offers and group buying in India." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],

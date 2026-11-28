@@ -21,7 +21,7 @@ const policies = {
   Terms: [
     'You choose whether to join an offer, express interest in a quote or purchase from a seller. Joining a group records interest.',
     'The seller sets stock availability, final prices, taxes, payment terms and warranties. Check the written quotation and validity date before buying.',
-    'Each buyer pays the seller directly. BuyTogether facilitates discovery and communication.',
+    'Each buyer pays the seller directly. Dealationship facilitates discovery and communication.',
   ],
   Contact: [
     'For a listing concern, open its detail page and choose Report. For a conversation concern, open the member’s profile or the conversation menu.',
@@ -64,7 +64,7 @@ export function Closing({ city }: { city: string }) {
         <div className="bt-home-wrap">
           <div className="bt-footer-grid">
             <div>
-              <a href="#top" aria-label="BuyTogether home">
+              <a href="#top" aria-label="Dealationship home">
                 <Brand />
               </a>
               <p>Buy together. Save together.</p>
@@ -101,12 +101,12 @@ export function Closing({ city }: { city: string }) {
               <a href="#faq">Frequently asked questions</a>
               <button onClick={() => setInfo('Contact')}>Contact</button>
               <button onClick={() => setShare(true)}>
-                Share BuyTogether <ArrowUpRight size={12} />
+                Share Dealationship <ArrowUpRight size={12} />
               </button>
             </div>
           </div>
           <div className="bt-footer-bottom">
-            <span>© {new Date().getFullYear()} BuyTogether</span>
+            <span>© {new Date().getFullYear()} Dealationship</span>
             <div>
               <button onClick={() => setInfo('Privacy')}>Privacy</button>
               <button onClick={() => setInfo('Terms')}>Terms</button>
@@ -129,7 +129,7 @@ export function Closing({ city }: { city: string }) {
       <Dialog
         open={share}
         onOpenChange={setShare}
-        title="Share BuyTogether"
+        title="Share Dealationship"
         description="Invite someone to explore offers and buying groups."
       >
         <div className="bt-share-links">
@@ -138,7 +138,7 @@ export function Closing({ city }: { city: string }) {
             rel="noreferrer"
             href={
               'https://wa.me/?text=' +
-              encodeURIComponent('Explore BuyTogether with me. ' + url)
+              encodeURIComponent('Explore Dealationship with me. ' + url)
             }
           >
             <MessageCircle size={17} />

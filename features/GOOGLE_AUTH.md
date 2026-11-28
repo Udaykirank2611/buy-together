@@ -1,4 +1,4 @@
-# BuyTogether Google authentication — implementation and verification
+# Dealationship Google authentication — implementation and verification
 
 ## Status
 

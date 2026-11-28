@@ -92,7 +92,7 @@ export function TravelPage() {
   return (
     <main className="tv-page">
       <header className="tv-head">
-        <Link to="/" aria-label="BuyTogether home">
+        <Link to="/" aria-label="Dealationship home">
           <Brand />
         </Link>
         <Link to="/">

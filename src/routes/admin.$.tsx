@@ -9,10 +9,10 @@ export const Route = createFileRoute("/admin/$")({
   pendingComponent: AdminPending,
   head: () => ({
     meta: [
-      { title: "Administration — BuyTogether" },
-      { name: "description", content: "Moderation and marketplace operations for BuyTogether." },
-      { property: "og:title", content: "Administration — BuyTogether" },
-      { property: "og:description", content: "Moderation and marketplace operations for BuyTogether." },
+      { title: "Administration — Dealationship" },
+      { name: "description", content: "Moderation and marketplace operations for Dealationship." },
+      { property: "og:title", content: "Administration — Dealationship" },
+      { property: "og:description", content: "Moderation and marketplace operations for Dealationship." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],

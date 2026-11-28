@@ -266,7 +266,7 @@ function Login({ next, useRoleHome }: { next: string; useRoleHome: boolean }) {
         {mode === 'login'
           ? loginHelp
           : mode === 'forgot'
-            ? 'Enter the email address you use with BuyTogether.'
+            ? 'Enter the email address you use with Dealationship.'
             : expires
               ? 'Enter the six-digit verification code to sign in.'
               : 'Enter your phone number with the country code.'}
@@ -396,7 +396,7 @@ function Login({ next, useRoleHome }: { next: string; useRoleHome: boolean }) {
         <>
           {!adminDestination && (
             <p className="ba-signlink">
-              New to BuyTogether?{' '}
+              New to Dealationship?{' '}
               <Link to={'/signup?next=' + encodeURIComponent(next)}>
                 Create an account
               </Link>
@@ -548,7 +548,7 @@ function Signup({
       <>
         <div className="ba-success-icon">{signedIn ? <Check /> : <Mail />}</div>
         <Header
-          title={signedIn ? 'Welcome to BuyTogether.' : 'Check your inbox.'}
+          title={signedIn ? 'Welcome to Dealationship.' : 'Check your inbox.'}
         >
           {signedIn
             ? 'Your buyer profile is ready. Explore offers and groups near ' +
@@ -598,7 +598,7 @@ function Signup({
           onboarding
             ? 'Make yourself at home.'
             : step === 1
-              ? 'Join BuyTogether.'
+              ? 'Join Dealationship.'
               : step === 2
                 ? 'Where do you shop?'
                 : 'Secure your account.'
@@ -764,7 +764,7 @@ function Callback({ next }: { next: string }) {
       const market = snapshot()
       if (market.error) throw new Error(market.error)
       if (!market.user || market.user.id !== user.id)
-        throw new Error('Your profile is unavailable. Please try again or contact BuyTogether.')
+        throw new Error('Your profile is unavailable. Please try again or contact Dealationship.')
       const target = authDestination(intended, market.isAdmin)
       if (active) await router.navigate({
         href: profileComplete(market.user, user) ? target : '/auth/onboarding?next=' + encodeURIComponent(target),

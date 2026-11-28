@@ -581,7 +581,7 @@ export function makeSeed(now = Date.now()): DemoStore {
     activities: profiles.map((p, i) => ({
       id: demoId(9, i),
       userId: p.id,
-      body: 'Joined the BuyTogether community',
+      body: 'Joined the Dealationship community',
       createdAt: p.createdAt,
     })),
     saved: [],

@@ -7,9 +7,9 @@ export const Route = createFileRoute("/login")({
   ssr: false,
   head: () => ({
     meta: [
-      { title: "Log in — BuyTogether" },
+      { title: "Log in — Dealationship" },
       { name: "description", content: "Log in to join split offers and buying groups near you." },
-      { property: "og:title", content: "Log in — BuyTogether" },
+      { property: "og:title", content: "Log in — Dealationship" },
       { property: "og:description", content: "Log in to join split offers and buying groups near you." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

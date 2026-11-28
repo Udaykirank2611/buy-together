@@ -232,6 +232,15 @@
   color: #52637a;
   letter-spacing: -0.13px;
 }
+.bt-hero-copy > .bt-hero-lead {
+  margin: -4px 0 14px;
+  max-width: 530px;
+  color: #14233e;
+  font-size: clamp(16px, 1.28vw, 21px);
+  font-weight: 600;
+  line-height: 1.45;
+  letter-spacing: -0.25px;
+}
 .bt-hero-actions {
   display: flex;
   flex-wrap: wrap;

@@ -29,8 +29,8 @@ use the editor.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
 
-- BuyTogether screens live in `src/bt/` (imported from github.com/Udaykirank2611/buytogether); thin TanStack route files in `src/routes/` render them with `ssr: false` because the store reads browser storage. Navigation goes through `src/bt/router.tsx`, an adapter over TanStack Router — never add react-router-dom.
+- Dealationship (product name; repository is still `buytogether`) screens live in `src/bt/` (imported from github.com/Udaykirank2611/buytogether); thin TanStack route files in `src/routes/` render them with `ssr: false` because the store reads browser storage. Navigation goes through `src/bt/router.tsx`, an adapter over TanStack Router — never add react-router-dom.
 - `supabase-original/` holds the source repo's database migrations and functions for reference; they are not applied.
-- BuyTogether runs live against the connected Supabase project: `src/bt/data/store.ts` reuses `@/integrations/supabase/client`, and all writes go through the `market_action`/`moderate` database functions — why: one auth session and server-side validation of every change.
+- Dealationship runs live against the connected Supabase project: `src/bt/data/store.ts` reuses `@/integrations/supabase/client`, and all writes go through the `market_action`/`moderate` database functions — why: one auth session and server-side validation of every change.
 - Offer quantity reservations and discussion membership are maintained together by the offer membership trigger; private offer chats are keyed by offer and buyer — why: prevent overselling and cross-offer conversation mixing.
 - OAuth uses the existing generated Supabase singleton and its automatic URL initialization, never a second code exchange; profile creation remains the auth.users trigger, contact/locality live in owner-only user_preferences, and customers have no admin role row — why: avoid duplicate sessions/profiles and privilege escalation.

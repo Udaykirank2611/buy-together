@@ -163,7 +163,7 @@ function Workspace() {
         Skip to dashboard content
       </a>
       <aside className="bt-sidebar">
-        <Link aria-label="BuyTogether home" className="bt-brand-link" to="/">
+        <Link aria-label="Dealationship home" className="bt-brand-link" to="/">
           <Brand />
         </Link>
         <nav aria-label="Dashboard navigation">{menu}</nav>
@@ -210,13 +210,13 @@ function Workspace() {
           >
             <Search size={15} />
             <input
-              aria-label="Search BuyTogether"
+              aria-label="Search Dealationship"
               placeholder="Search marketplace"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
           </form>
-          <button className="bt-small-global-search" aria-label="Search BuyTogether" onClick={()=>setGlobalSearch('')}><Search size={18}/></button>
+          <button className="bt-small-global-search" aria-label="Search Dealationship" onClick={()=>setGlobalSearch('')}><Search size={18}/></button>
           <button className="bt-global-post" aria-label="Create a post" onClick={()=>setPostOpen(true)}><Plus size={17}/><span>Create post</span></button>
           <Link className="bt-bell" to="/dashboard/saved" aria-label="View saved items" title="Saved items"><Bookmark size={19} /></Link>
           <button className="bt-city" onClick={navCity}>
@@ -304,7 +304,7 @@ function Workspace() {
           </Routes>
         </main>
         <footer className="bt-work-footer">
-          <span>BuyTogether</span>
+          <span>Dealationship</span>
           <Link to="/#faq">
             <CircleHelp size={14} /> Help &amp; FAQ
           </Link>

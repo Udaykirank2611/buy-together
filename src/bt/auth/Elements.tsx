@@ -23,7 +23,7 @@ export function AuthFrame({ children }: { children: ReactNode }) {
       <aside className="ba-art">
         <img className="ba-photo" src="/images/hero.webp" alt="" />
         <div className="ba-art-inner">
-          <Link to="/" aria-label="BuyTogether home" className="ba-brand">
+          <Link to="/" aria-label="Dealationship home" className="ba-brand">
             <Brand light />
           </Link>
           <div className="ba-editorial">
@@ -35,6 +35,7 @@ export function AuthFrame({ children }: { children: ReactNode }) {
               <br />
               happen <em>together.</em>
             </h2>
+            <p className="ba-lead">Your wallet deserves a better relationship.</p>
             <p>
               Find someone nearby who wants the same thing. Share an offer, form
               a group, and make your next purchase count.

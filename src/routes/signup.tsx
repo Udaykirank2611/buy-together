@@ -7,10 +7,10 @@ export const Route = createFileRoute("/signup")({
   ssr: false,
   head: () => ({
     meta: [
-      { title: "Sign up — BuyTogether" },
-      { name: "description", content: "Create a BuyTogether account to start saving with other shoppers." },
-      { property: "og:title", content: "Sign up — BuyTogether" },
-      { property: "og:description", content: "Create a BuyTogether account to start saving with other shoppers." },
+      { title: "Sign up — Dealationship" },
+      { name: "description", content: "Create a Dealationship account to start saving with other shoppers." },
+      { property: "og:title", content: "Sign up — Dealationship" },
+      { property: "og:description", content: "Create a Dealationship account to start saving with other shoppers." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],

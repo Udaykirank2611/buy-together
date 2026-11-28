@@ -7,10 +7,10 @@ export const Route = createFileRoute("/auth/callback")({
   ssr: false,
   head: () => ({
     meta: [
-      { title: "Signing in — BuyTogether" },
-      { name: "description", content: "Finishing your BuyTogether sign-in." },
-      { property: "og:title", content: "Signing in — BuyTogether" },
-      { property: "og:description", content: "Finishing your BuyTogether sign-in." },
+      { title: "Signing in — Dealationship" },
+      { name: "description", content: "Finishing your Dealationship sign-in." },
+      { property: "og:title", content: "Signing in — Dealationship" },
+      { property: "og:description", content: "Finishing your Dealationship sign-in." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],

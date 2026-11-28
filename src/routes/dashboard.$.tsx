@@ -14,10 +14,10 @@ export const Route = createFileRoute("/dashboard/$")({
   ssr: false,
   head: () => ({
     meta: [
-      { title: "Dashboard — BuyTogether" },
-      { name: "description", content: "Your offers, groups, matches and messages on BuyTogether." },
-      { property: "og:title", content: "Dashboard — BuyTogether" },
-      { property: "og:description", content: "Your offers, groups, matches and messages on BuyTogether." },
+      { title: "Dashboard — Dealationship" },
+      { name: "description", content: "Your offers, groups, matches and messages on Dealationship." },
+      { property: "og:title", content: "Dashboard — Dealationship" },
+      { property: "og:description", content: "Your offers, groups, matches and messages on Dealationship." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],

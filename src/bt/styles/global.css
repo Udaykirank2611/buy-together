@@ -71,7 +71,8 @@ summary:focus-visible {
   font:
     700 24px/1 'Poppins',
     sans-serif;
-  letter-spacing: -1.45px;
+  letter-spacing: -1.75px;
+  white-space: nowrap;
   color: #15243b;
   white-space: nowrap;
 }

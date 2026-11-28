@@ -92,7 +92,7 @@ export function RoomHeader() {
   return (
     <header className="rs-header">
       <div className="rs-wrap rs-header-inner">
-        <Link to="/" aria-label="BuyTogether home">
+        <Link to="/" aria-label="Dealationship home">
           <Brand />
         </Link>
         <nav aria-label="Marketplace navigation">{links}</nav>
@@ -104,7 +104,7 @@ export function RoomHeader() {
         </Link>
         <button type="button" className="rs-menu-button" onClick={() => setMenuOpen(true)} aria-label="Open marketplace navigation"><Menu size={22}/></button>
       </div>
-      <Dialog open={menuOpen} onOpenChange={setMenuOpen} title="BuyTogether" drawer>
+      <Dialog open={menuOpen} onOpenChange={setMenuOpen} title="Dealationship" drawer>
         <nav aria-label="Mobile marketplace navigation" className="rs-drawer-links">{links}<Link to="/dashboard" onClick={() => setMenuOpen(false)}>Dashboard</Link></nav>
       </Dialog>
     </header>

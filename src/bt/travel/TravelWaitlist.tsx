@@ -235,7 +235,7 @@ export function TravelWaitlist({
                     checked={consent}
                     onChange={(e) => setConsent(e.target.checked)}
                   />
-                  Email me when BuyTogether Travel &amp; Tourism launches.
+                  Email me when Dealationship Travel &amp; Tourism launches.
                 </label>
               </>
             )}

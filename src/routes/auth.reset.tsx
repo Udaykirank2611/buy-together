@@ -7,10 +7,10 @@ export const Route = createFileRoute("/auth/reset")({
   ssr: false,
   head: () => ({
     meta: [
-      { title: "Reset password — BuyTogether" },
-      { name: "description", content: "Choose a new password for your BuyTogether account." },
-      { property: "og:title", content: "Reset password — BuyTogether" },
-      { property: "og:description", content: "Choose a new password for your BuyTogether account." },
+      { title: "Reset password — Dealationship" },
+      { name: "description", content: "Choose a new password for your Dealationship account." },
+      { property: "og:title", content: "Reset password — Dealationship" },
+      { property: "og:description", content: "Choose a new password for your Dealationship account." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],

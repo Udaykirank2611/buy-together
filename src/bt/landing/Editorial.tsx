@@ -301,7 +301,7 @@ const answers = [
   ['How do I contact a room poster?', 'Open the listing, choose I’m Interested and enter your move-in plans. When the poster accepts, you can message privately in your dashboard.'],
   ['How do I check room expenses and report concerns?', 'Review the individual rent, estimated monthly expenses and deposit on the listing. Confirm the amounts during a visit. Choose Report on the listing if the details appear misleading.'],
   [
-    'What is BuyTogether?',
+    'What is Dealationship?',
     'A local marketplace where people share store offers and form buying groups for larger purchases.',
   ],
   [
@@ -321,8 +321,8 @@ const answers = [
     'A target discount is the group’s goal. A dealer quotation has its own validity, minimum buyer count, charges and conditions.',
   ],
   [
-    'Do I pay through BuyTogether?',
-    'Every buyer pays the seller directly. BuyTogether facilitates discovery, matching and coordination.',
+    'Do I pay through Dealationship?',
+    'Every buyer pays the seller directly. Dealationship facilitates discovery, matching and coordination.',
   ],
   [
     'How are dealerships contacted?',

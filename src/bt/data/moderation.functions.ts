@@ -128,7 +128,7 @@ export const approveImageUpload = createServerFn({ method: 'POST' })
       }
     }
     if (decision !== 'allow')
-      throw new Error('Upload failed. This content is not allowed on BuyTogether.')
+      throw new Error('Upload failed. This content is not allowed on Dealationship.')
 
     const extension = data.contentType.split('/')[1]
     const path = `${context.userId}/${crypto.randomUUID()}.${extension}`

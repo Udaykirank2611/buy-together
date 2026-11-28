@@ -46,13 +46,13 @@ export async function sendChallenge(
       from: sender,
       to: [data.email],
       subject: joining
-        ? "Confirm your BuyTogether travel waitlist registration"
-        : "Confirm your BuyTogether travel unsubscribe request",
+        ? "Confirm your Dealationship travel waitlist registration"
+        : "Confirm your Dealationship travel unsubscribe request",
       text:
         "You requested to " +
         (joining
-          ? "join the BuyTogether Travel & Tourism launch waitlist."
-          : "unsubscribe from BuyTogether travel launch notifications.") +
+          ? "join the Dealationship Travel & Tourism launch waitlist."
+          : "unsubscribe from Dealationship travel launch notifications.") +
         "\n\nOpen this link and confirm your choice within 30 minutes.\n" +
         link.href +
         "\n\nIf you did not request this, you can ignore this email.",

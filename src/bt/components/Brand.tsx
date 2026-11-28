@@ -27,7 +27,7 @@ export default function Brand({ light = false }: { light?: boolean }) {
         />
       </svg>
       <span>
-        Buy<span>Together</span>
+        Deal<span>ationship</span>
       </span>
     </span>
   )
