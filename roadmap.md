@@ -1,3 +1,10 @@
+# Media deployment
+
+- [x] Diagnose the media route and external-hosting adapter configuration.
+- [x] Add explicit Vercel deployment configuration and safe runtime diagnostics while preserving Lovable, private storage, and authentication.
+- [x] Test media responses and deployment configuration; document verified results and redeployment requirements.
+- [ ] Verify the redeployed Vercel media endpoint and exact runtime failure (requires Vercel secrets/logs and redeployment; domain is https://delationship.vercel.app).
+
 # Content safety
 
 - [x] Add reusable English, Telugu, and Hindi text screening with tests.

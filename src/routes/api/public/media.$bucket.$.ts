@@ -1,34 +1,30 @@
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute } from "@tanstack/react-router";
+import { isPublicImagePath, mediaFailure, servePublicImage } from "@/lib/media-response";
 
-const publicImageBuckets = new Set(['listing-images', 'avatars'])
-const approvedPath = /^[0-9a-f-]{36}\/[0-9a-f-]{36}\.(?:jpeg|png|webp)$/i
-
-export const Route = createFileRoute('/api/public/media/$bucket/$')({
+export const Route = createFileRoute("/api/public/media/$bucket/$")({
   server: {
     handlers: {
       GET: async ({ params }) => {
-        const path = params._splat || ''
-        if (!publicImageBuckets.has(params.bucket) || !approvedPath.test(path))
-          return new Response('Image not found.', { status: 404 })
+        const path = params._splat || "";
+        if (!isPublicImagePath(params.bucket, path)) return mediaFailure(404, "invalid-path");
+
+        // Runtime secrets are separate from browser settings and Lovable secrets.
+        // Read inside the handler; never echo values or put them in VITE_*.
+        const missing = ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"].filter(
+          (name) => !process.env[name],
+        );
+        if (missing.length) {
+          console.error(`[Media] Missing server environment variable(s): ${missing.join(", ")}.`);
+          return mediaFailure(503, "configuration");
+        }
 
         // These two buckets contain only public-intended, pre-moderated images.
         // Private message attachments are deliberately not available here.
-        const { supabaseAdmin } = await import(
-          '@/integrations/supabase/client.server'
-        )
-        const { data, error } = await supabaseAdmin.storage
-          .from(params.bucket)
-          .download(path)
-        if (error || !data || !data.type.startsWith('image/'))
-          return new Response('Image not found.', { status: 404 })
-        return new Response(data, {
-          headers: {
-            'Content-Type': data.type,
-            'Cache-Control': 'public, max-age=31536000, immutable',
-            'X-Content-Type-Options': 'nosniff',
-          },
-        })
+        return servePublicImage(params.bucket, path, async (bucket, imagePath) => {
+          const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+          return supabaseAdmin.storage.from(bucket).download(imagePath);
+        });
       },
     },
   },
-})
+});
