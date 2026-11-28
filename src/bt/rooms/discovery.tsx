@@ -83,11 +83,10 @@ export function RoomHeader() {
     ["/#deals", "Offers"],
     ["/#group-buying", "Buying groups"],
     ["/rooms", "Room Sharing"],
-    ["/travel", "Travel & Tourism"],
     ["/dashboard/messages", "Messages"],
   ].map(([to, title]) => (
     <Link key={to} to={to} className={to === "/rooms" ? "current" : undefined} onClick={() => setMenuOpen(false)}>
-      {title} {to === "/travel" && <small>Coming Soon</small>}
+      {title}
     </Link>
   ));
   return (

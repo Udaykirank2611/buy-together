@@ -31,7 +31,6 @@ const nav = [
   ['Explore Deals', '#deals'],
   ['Group Buying', '#group-buying'],
   ['Room Sharing', '/rooms'],
-  ['Travel & Tourism', '/travel'],
   ['Messages', '/dashboard/messages'],
 ]
 export function Navigation() {
@@ -67,7 +66,6 @@ export function Navigation() {
             url.startsWith('/') ? (
               <Link key={url} to={url}>
                 {label}
-                {url === '/travel' && <small className="bt-soon-pill">Coming Soon</small>}
               </Link>
             ) : (
               <a key={url} className={active === url ? 'active' : ''} href={url}>
@@ -118,7 +116,6 @@ export function Navigation() {
               url.startsWith('/') ? (
                 <Link key={url} to={url} onClick={() => setOpen(false)}>
                   {label}
-                  {url === '/travel' ? ' · Coming Soon' : ''}
                   <ChevronRight size={16} />
                 </Link>
               ) : (
