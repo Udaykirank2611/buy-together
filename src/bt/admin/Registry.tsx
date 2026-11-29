@@ -301,7 +301,7 @@ export function Registry({
           s.toLowerCase().includes(search.trim().toLowerCase()),
         ),
     )
-    .sort((a, b) => b.date.localeCompare(a.date))
+    .sort((a, b) => (section === 'offers' ? Number(b.status === 'Processing') - Number(a.status === 'Processing') : 0) || b.date.localeCompare(a.date))
   const pages = Math.max(1, Math.ceil(filtered.length / 12)),
     current = Math.min(page, pages - 1)
   return (
@@ -427,7 +427,7 @@ export function Registry({
           <p>
             {selected.sub} · {selected.status}
           </p>
-          {section === 'offers' && market.offers.filter((o) => o.id === selected.id).map((o) => <ProductImage key={o.id} listing={o} />)}
+          {section === 'offers' && market.offers.filter((o) => o.id === selected.id).map((o) => <ProductImage key={o.id} listing={o} className="aspect-[4/3] w-full overflow-hidden bg-muted [&_img]:h-full [&_img]:w-full [&_img]:object-contain" />)}
           <dl className="ad-fields">
             {selected.fields.map(([k, v]) => (
               <div key={k}>

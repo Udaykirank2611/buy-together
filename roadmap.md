@@ -1,8 +1,9 @@
 # Split-bill image review
 
-- [ ] Let split-bill uploads proceed privately with processing status.
-- [ ] Add admin approval/rejection with required reasons and owner notifications.
-- [ ] Verify private visibility, review permissions, and the complete owner/admin flow.
+- [x] Let split-bill uploads proceed privately with processing status.
+- [x] Add admin approval/rejection with required reasons and owner notifications.
+- [x] Check isolated database/privacy rules; leave full owner/admin and mobile flow testing to the user as requested.
+- [x] Stop further testing and remove the temporary test account at the user's request.
 
 # Media deployment
 

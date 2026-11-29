@@ -654,7 +654,7 @@ export function Wizard({ kind }: { kind: Kind }) {
                 disabled={busy || uploading}
               >
                 <Busy busy={busy || uploading}>
-                  {isLast ? 'Publish ' + kind : 'Continue'}
+                  {isLast ? offer && draft.image ? 'Submit for review' : 'Publish ' + kind : 'Continue'}
                 </Busy>
                 <ArrowRight size={15} />
               </button>
