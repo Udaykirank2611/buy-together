@@ -130,7 +130,7 @@ export const withinRadius = (
 export function availability(listing: Offer | Group, now = Date.now()) {
   if (
     listing.joined >= listing.capacity ||
-    ['Closed', 'Cancelled', 'Full'].includes(listing.status)
+    ['Closed', 'Cancelled', 'Full', 'Processing', 'Rejected'].includes(listing.status)
   )
     return false
   return !('expiresAt' in listing) || Date.parse(listing.expiresAt) > now

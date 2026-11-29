@@ -1,3 +1,9 @@
+# Split-bill image review
+
+- [ ] Let split-bill uploads proceed privately with processing status.
+- [ ] Add admin approval/rejection with required reasons and owner notifications.
+- [ ] Verify private visibility, review permissions, and the complete owner/admin flow.
+
 # Media deployment
 
 - [x] Diagnose the media route and external-hosting adapter configuration.

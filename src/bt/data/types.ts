@@ -44,7 +44,9 @@ export interface Offer extends Listing {
   claimedPieces?: number
   minParticipants: number
   expiresAt: string
-  status: 'Open' | 'Full' | 'Closed' | 'Cancelled'
+  status: 'Open' | 'Full' | 'Closed' | 'Cancelled' | 'Processing' | 'Rejected'
+  imageReview?: string
+  reviewReason?: string
   meetingArea: string
 }
 export interface Group extends Listing {

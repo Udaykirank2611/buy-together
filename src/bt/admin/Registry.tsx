@@ -4,6 +4,7 @@ import { Link } from '@/bt/router'
 import type { Market } from '../data/types'
 import { dateLabel } from './Analytics'
 import { Dialog, type Task } from './Dialogs'
+import { ProductImage } from '../dashboard/Marketplace'
 
 export type Section =
   | 'users'
@@ -90,8 +91,14 @@ function makeRows(page: Section, m: Market): Row[] {
         ['Buyer participation', o.joined + ' / ' + o.capacity],
         ['Expires', dateLabel(o.expiresAt)],
         ['Offer description', o.description],
+        ['Image review', o.imageReview || 'Previously published'],
+        ['Rejection reason', o.reviewReason || ''],
       ],
       actions: [
+        ...(o.status === 'Processing' ? [
+          task('approveOffer', o.id, 'Approve image', 'Approve the product image and publish ' + o.title + '.'),
+          { ...task('rejectOffer', o.id, 'Reject image', 'Reject the image and send the poster your reason.', true), fields: [{ name: 'reason', label: 'Rejection reason', type: 'long' as const, max: 2000 }] },
+        ] : []),
         ...(!['Closed', 'Cancelled'].includes(o.status)
           ? [
               task(
@@ -105,7 +112,7 @@ function makeRows(page: Section, m: Market): Row[] {
           : []),
         ...(m.reports.some(
           (r) => r.targetId === o.id && openReport(r.status),
-        ) && new Date(o.expiresAt) > new Date()
+        ) && !['Processing', 'Rejected'].includes(o.status) && new Date(o.expiresAt) > new Date()
           ? [
               task(
                 'approveOffer',
@@ -420,6 +427,7 @@ export function Registry({
           <p>
             {selected.sub} · {selected.status}
           </p>
+          {section === 'offers' && market.offers.filter((o) => o.id === selected.id).map((o) => <ProductImage key={o.id} listing={o} />)}
           <dl className="ad-fields">
             {selected.fields.map(([k, v]) => (
               <div key={k}>

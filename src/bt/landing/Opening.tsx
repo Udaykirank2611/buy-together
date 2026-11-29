@@ -149,8 +149,8 @@ export function Navigation() {
 export function Hero({ city, chooseCity }: { city: string; chooseCity: () => void }) {
   const { mode, offers, groups } = useMarket()
   const o =
-      offers.find((o) => o.title.includes('Nike') && o.city === city) ||
-      offers.find((o) => o.city === city),
+      offers.find((o) => ['Open', 'Full'].includes(o.status) && o.title.includes('Nike') && o.city === city) ||
+      offers.find((o) => ['Open', 'Full'].includes(o.status) && o.city === city),
     g = groups.find((g) => g.category === 'Cars' && g.city === city)
   return (
     <section className="bt-hero" aria-labelledby="hero-title">
@@ -328,7 +328,7 @@ export function Stats() {
       label: 'Buying groups',
       tone: 'teal',
     },
-    { Icon: Tag, num: offers.length, label: 'Offers shared', tone: 'orange' },
+    { Icon: Tag, num: offers.filter((o) => !['Processing', 'Rejected'].includes(o.status)).length, label: 'Offers shared', tone: 'orange' },
     {
       Icon: HandCoins,
       num: saved,

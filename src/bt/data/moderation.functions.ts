@@ -10,6 +10,7 @@ const uploadInput = z.object({
   bucket: z.enum(buckets),
   contentType: z.enum(imageTypes),
   base64: z.string().max(7_200_000),
+  purpose: z.enum(['standard', 'split-offer']).default('standard'),
 })
 
 type ImageType = (typeof imageTypes)[number]
@@ -93,6 +94,18 @@ export const approveImageUpload = createServerFn({ method: 'POST' })
     })
     if (limitError)
       throw new Error('Upload failed. Too many attempts; try again shortly.')
+
+    // Split-bill images are reviewed by admins, not published by an AI verdict.
+    // The private registry is created before issuing a one-use upload permit.
+    if (data.purpose === 'split-offer') {
+      if (data.bucket !== 'listing-images') throw new Error('Invalid image upload.')
+      const path = `${context.userId}/${crypto.randomUUID()}.${data.contentType.split('/')[1]}`
+      const { error: registerError } = await admin.from('offer_image_reviews').insert({ path, owner_id: context.userId })
+      if (registerError) throw new Error('Upload failed. Please try again.')
+      const { data: signed, error: signError } = await admin.storage.from('listing-images').createSignedUploadUrl(path)
+      if (signError || !signed) throw new Error('Upload failed. Please try again.')
+      return { path, token: signed.token }
+    }
 
     const digest = await crypto.subtle.digest('SHA-256', bytes)
     const hash = Array.from(new Uint8Array(digest), (byte) =>

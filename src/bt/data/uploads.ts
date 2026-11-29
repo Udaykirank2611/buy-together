@@ -42,12 +42,13 @@ async function db() {
   })
 }
 
-export async function upload(file: File, bucket: Bucket = 'listing-images') {
-  if (!snapshot().user?.id) throw new Error('Sign in to upload.')
+export async function upload(file: File, bucket: Bucket = 'listing-images', purpose: 'standard' | 'split-offer' = 'standard') {
+  const user = snapshot().user
+  if (!user?.id) throw new Error('Sign in to upload.')
   const type = await validateImageUpload(file)
   if (client) {
     const approved = await approveImageUpload({
-      data: { bucket, contentType: type as 'image/jpeg' | 'image/png' | 'image/webp', base64: await toBase64(file) },
+      data: { bucket, purpose, contentType: type as 'image/jpeg' | 'image/png' | 'image/webp', base64: await toBase64(file) },
     })
     const { error } = await client.storage
       .from(bucket)
@@ -58,7 +59,7 @@ export async function upload(file: File, bucket: Bucket = 'listing-images') {
       : `/api/public/media/${bucket}/${approved.path}`
   }
   if (!isDemo) throw new Error('Complete the backend configuration.')
-  const path = snapshot().user!.id + '/' + crypto.randomUUID() + '.' + type.split('/')[1]
+  const path = user.id + '/' + crypto.randomUUID() + '.' + type.split('/')[1]
   if (bucket === 'attachments') {
     const d = await db()
     await new Promise<void>((resolve, reject) => {
@@ -75,7 +76,9 @@ export async function upload(file: File, bucket: Bucket = 'listing-images') {
     canvas = document.createElement('canvas')
   canvas.width = Math.max(1, Math.round(bmp.width * scale))
   canvas.height = Math.max(1, Math.round(bmp.height * scale))
-  canvas.getContext('2d')!.drawImage(bmp, 0, 0, canvas.width, canvas.height)
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('Image preview unavailable.')
+  ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height)
   bmp.close()
   return canvas.toDataURL('image/webp', 0.72)
 }

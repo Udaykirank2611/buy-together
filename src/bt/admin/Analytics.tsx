@@ -144,7 +144,7 @@ export function Analytics({
     }
   })
   const estimate = m.offers
-    .filter((o) => o.status !== 'Cancelled')
+    .filter((o) => !['Cancelled', 'Processing', 'Rejected'].includes(o.status))
     .reduce(
       (acc, o) =>
         acc +

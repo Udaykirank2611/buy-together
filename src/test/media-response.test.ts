@@ -14,6 +14,20 @@ afterEach(() => {
 });
 
 describe("private-storage media delivery", () => {
+  it.each(['processing', 'rejected'])('never publishes %s images or downloads their bytes', async () => {
+    const download = vi.fn()
+    const response = await servePublicImage('listing-images', path, download, async () => false)
+    expect(response.status).toBe(404)
+    expect(response.headers.get('Cache-Control')).toBe('no-store')
+    expect(download).not.toHaveBeenCalled()
+  })
+  it('fails closed when image review lookup is unavailable', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const download = vi.fn()
+    const response = await servePublicImage('listing-images', path, download, async () => { throw new Error('lookup failed') })
+    expect(response.status).toBe(503)
+    expect(download).not.toHaveBeenCalled()
+  })
   it("serves approved public-intended images with the original byte content", async () => {
     const download = vi
       .fn()

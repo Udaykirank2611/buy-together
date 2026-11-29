@@ -587,6 +587,41 @@ export type Database = {
           },
         ]
       }
+      offer_image_reviews: {
+        Row: {
+          created_at: string
+          decision: string
+          owner_id: string
+          path: string
+          reason: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          decision?: string
+          owner_id: string
+          path: string
+          reason?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          decision?: string
+          owner_id?: string
+          path?: string
+          reason?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "offer_image_reviews_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       offer_items: {
         Row: {
           amount: number
@@ -668,6 +703,7 @@ export type Database = {
           expiresAt: string
           id: string
           image: string
+          imageReview: string
           joined: number
           lat: number | null
           lng: number | null
@@ -677,6 +713,7 @@ export type Database = {
           originalPrice: number
           ownerId: string
           quantity: number
+          reviewReason: string
           status: string
           store: string
           title: string
@@ -695,6 +732,7 @@ export type Database = {
           expiresAt: string
           id?: string
           image?: string
+          imageReview?: string
           joined?: number
           lat?: number | null
           lng?: number | null
@@ -704,6 +742,7 @@ export type Database = {
           originalPrice: number
           ownerId: string
           quantity: number
+          reviewReason?: string
           status?: string
           store: string
           title: string
@@ -722,6 +761,7 @@ export type Database = {
           expiresAt?: string
           id?: string
           image?: string
+          imageReview?: string
           joined?: number
           lat?: number | null
           lng?: number | null
@@ -731,6 +771,7 @@ export type Database = {
           originalPrice?: number
           ownerId?: string
           quantity?: number
+          reviewReason?: string
           status?: string
           store?: string
           title?: string
@@ -1369,6 +1410,10 @@ export type Database = {
       is_admin: { Args: never; Returns: boolean }
       is_member: { Args: { kind: string; target: string }; Returns: boolean }
       market_action: { Args: { action: string; payload: Json }; Returns: Json }
+      market_action_before_image_review: {
+        Args: { action: string; payload: Json }
+        Returns: Json
+      }
       market_action_before_piece_sharing: {
         Args: { action: string; payload: Json }
         Returns: Json
@@ -1378,6 +1423,10 @@ export type Database = {
         Returns: Json
       }
       moderate: { Args: { action: string; payload: Json }; Returns: undefined }
+      moderate_before_image_review: {
+        Args: { action: string; payload: Json }
+        Returns: undefined
+      }
       moderate_unmoderated: {
         Args: { action: string; payload: Json }
         Returns: undefined

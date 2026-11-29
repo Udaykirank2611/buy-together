@@ -18,6 +18,7 @@ import type { Group, Kind, Quote } from '../data/types'
 import { OfferInterestLink } from '../components/OfferInterestLink'
 import { CarInterestDialog } from './CarInterestDialog'
 import { offerPiecePrice, remainingOfferPieces } from '../data/offerPieces'
+import { offerReviewLabel } from '../data/offerReview'
 import { Button } from '@/components/ui/button'
 import { available, collection, ProductImage } from './Marketplace'
 import {
@@ -256,6 +257,8 @@ export function Details({ kind }: { kind: Kind }) {
     : null
   const facts: [string, string][] = isOffer
     ? [
+        ...(offerReviewLabel(item) ? [['Image review', offerReviewLabel(item)] as [string, string]] : []),
+        ...(item.reviewReason ? [['Rejection reason', item.reviewReason] as [string, string]] : []),
         ['Store', item.store],
         ['Offer type', item.offerType],
         ['Original unit price', money(item.originalPrice)],

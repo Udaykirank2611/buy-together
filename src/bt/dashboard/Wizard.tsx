@@ -23,6 +23,7 @@ import { lookupPublicArea } from '../services/geocoding'
 import { collection, detailLink } from './Marketplace'
 import { Busy, Field, Heading, useNotice, useTask } from './ui'
 import { pieceOfferTerms } from '../data/offerPieces'
+import { ReviewImage } from '../components/ReviewImage'
 
 const initial = {
   category: '',
@@ -208,8 +209,9 @@ export function Wizard({ kind }: { kind: Kind }) {
     }
     setUploading(true)
     try {
-      set('image', await api.upload(file, 'listing-images'))
-      notify('Image added')
+      setError('')
+      set('image', await api.upload(file, 'listing-images', offer ? 'split-offer' : 'standard'))
+      notify(offer ? 'Image added — processing for admin review' : 'Image added')
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Image upload failed.')
     } finally {
@@ -221,13 +223,16 @@ export function Wizard({ kind }: { kind: Kind }) {
       label="Product image (optional)"
       hint="JPEG, PNG or WebP. Maximum 5 MB."
     >
-      {draft.image && (
+      {uploading && <p role="status">Processing image…</p>}
+      {draft.image && (offer && draft.image.startsWith('/api/public/media/listing-images/') ? (
+        <ReviewImage image={draft.image} alt="Selected product" className="bt-upload-thumb" />
+      ) : (
         <img
           className="bt-upload-thumb"
           src={draft.image}
           alt="Selected product"
         />
-      )}
+      ))}
       <span className="bt-file">
         <ImagePlus size={18} />
         <input
@@ -342,10 +347,12 @@ export function Wizard({ kind }: { kind: Kind }) {
           <CheckCircle2 size={38} />
         </span>
         <h1>
-          {offer ? 'Your split offer is live' : 'Your buying group is live'}
+          {offer && m.offers.find((o) => o.id === created)?.status === 'Processing' ? 'Your split offer is processing' : offer ? 'Your split offer is live' : 'Your buying group is live'}
         </h1>
         <p>
-          {offer
+          {offer && m.offers.find((o) => o.id === created)?.status === 'Processing'
+            ? 'Awaiting admin image approval.'
+            : offer
             ? 'Nearby shoppers can now discover the offer and join your purchase.'
             : 'Other buyers can now find your group and express interest.'}
         </p>

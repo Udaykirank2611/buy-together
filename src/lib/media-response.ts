@@ -24,9 +24,10 @@ export function mediaFailure(status: number, reason: string) {
   });
 }
 
-export async function servePublicImage(bucket: string, path: string, download: Download) {
+export async function servePublicImage(bucket: string, path: string, download: Download, mayPublish?: (bucket: string, path: string) => Promise<boolean>) {
   if (!isPublicImagePath(bucket, path)) return mediaFailure(404, "invalid-path");
   try {
+    if (mayPublish && !(await mayPublish(bucket, path))) return mediaFailure(404, "pending-review");
     const { data, error } = await download(bucket, path);
     if (error || !data || !data.type.startsWith("image/")) return mediaFailure(404, "not-found");
     return new Response(data, {

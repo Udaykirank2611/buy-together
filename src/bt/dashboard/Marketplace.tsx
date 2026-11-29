@@ -33,6 +33,8 @@ import type { Group, Kind, Listing, Offer } from '../data/types'
 import { OfferInterestLink } from '../components/OfferInterestLink'
 import { CarInterestDialog } from './CarInterestDialog'
 import { remainingOfferPieces } from '../data/offerPieces'
+import { isOfferUnderReview, offerReviewLabel } from '../data/offerReview'
+import { ReviewImage } from '../components/ReviewImage'
 import { Empty, Field, Heading, niceDate, useNotice, useTask } from './ui'
 
 export const collection = (kind: Kind) =>
@@ -52,7 +54,9 @@ export function ProductImage({
   const [failed, setFailed] = useState(false)
   return (
     <div className={'bt-product-image ' + className}>
-      {listing.image && !failed ? (
+      {'imageReview' in listing && ['processing', 'rejected'].includes(String(listing.imageReview)) ? (
+        <ReviewImage image={listing.image} alt={listing.title} />
+      ) : listing.image && !failed ? (
         <img
           loading="lazy"
           src={listing.image}
@@ -135,6 +139,7 @@ export function ListingCard({
         <h3>
           <Link to={detailLink(kind, item.id)}>{item.title}</Link>
         </h3>
+        {isOffer && offerReviewLabel(item) && <p className="bt-info" role="status">{offerReviewLabel(item)}{item.status === 'Rejected' && item.reviewReason ? ` — ${item.reviewReason}` : ''}</p>}
         {isOffer && savings ? (
           <>
             <div className="bt-price">
@@ -362,6 +367,7 @@ export function Marketplace({
           : undefined,
     }))
     .filter(({ item, km }) => {
+      if (view !== 'mine' && 'expiresAt' in item && isOfferUnderReview(item)) return false
       if (
         view === 'mine' &&
         !(item.ownerId === m.user?.id || originIds.includes(item.id))

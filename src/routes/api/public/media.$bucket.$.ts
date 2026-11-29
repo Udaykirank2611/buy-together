@@ -18,11 +18,16 @@ export const Route = createFileRoute("/api/public/media/$bucket/$")({
           return mediaFailure(503, "configuration");
         }
 
-        // These two buckets contain only public-intended, pre-moderated images.
-        // Private message attachments are deliberately not available here.
+        // Pending split-bill photos must never escape through this public API.
         return servePublicImage(params.bucket, path, async (bucket, imagePath) => {
           const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
           return supabaseAdmin.storage.from(bucket).download(imagePath);
+        }, async (bucket, imagePath) => {
+          if (bucket !== 'listing-images') return true;
+          const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+          const { data, error } = await supabaseAdmin.from('offer_image_reviews').select('decision').eq('path', imagePath).maybeSingle();
+          if (error) throw new Error('Image review lookup unavailable.');
+          return !data || data.decision === 'approved';
         });
       },
     },

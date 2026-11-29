@@ -78,7 +78,7 @@ export function Overview() {
   const offers = m.offers.filter(
       (o) =>
         m.joinedOffers.includes(o.id) &&
-        !['Closed', 'Cancelled'].includes(o.status),
+        !['Closed', 'Cancelled', 'Processing', 'Rejected'].includes(o.status),
     ),
     groups = m.groups.filter(
       (g) =>
