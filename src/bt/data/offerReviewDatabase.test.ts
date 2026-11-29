@@ -8,6 +8,7 @@ const buyer = '10000000-0000-4000-8000-000000000002'
 const admin = '10000000-0000-4000-8000-000000000003'
 const path = `${owner}/10000000-0000-4000-8000-000000000004.jpeg`
 const migration = readFileSync('supabase/migrations/20261129040714_7ac06348-3609-4c58-93b7-32aa007efa7a.sql', 'utf8')
+const timestampFix = readFileSync('supabase/migrations/20261129132705_a423609c-59ce-43b5-bbef-9da141cbed05.sql', 'utf8')
 let db: PGlite
 let id: string
 const actor = (who: string) => db.query("select set_config('test.actor',$1,false)", [who])
@@ -29,7 +30,8 @@ describe('applied split-offer image review migration', () => {
       create function is_admin() returns boolean language sql as $$select auth.uid()='${admin}'::uuid$$;
       create function is_member(kind text,target uuid) returns boolean language sql as $$select false$$;
       create function rate_limit(who uuid,op text,max_hits integer,seconds integer) returns void language plpgsql as $$begin return; end$$;
-      create function updated_at() returns trigger language plpgsql as $$begin new.updated_at=now(); return new; end$$;
+      -- Match the live legacy helper; review rows use a different column name.
+      create function updated_at() returns trigger language plpgsql as $$begin new."updatedAt"=now(); return new; end$$;
       create table profiles(id uuid primary key,status text default 'active',city text default 'Hyderabad');
       insert into profiles(id) values('${owner}'),('${buyer}'),('${admin}');
       create table user_preferences("userId" uuid,interests text[]);
@@ -64,6 +66,7 @@ describe('applied split-offer image review migration', () => {
       create function moderate(action text,payload jsonb) returns void language plpgsql security definer set search_path=public,pg_temp as $$begin update offers set status='Open' where id=(payload->>'id')::uuid; end$$;
     `)
     await db.exec(migration)
+    await db.exec(timestampFix)
     await actor(owner)
     await db.query('insert into offer_image_reviews(path,owner_id) values($1,$2)', [path, owner])
     const created = await db.query<{ id: string }>("select market_action('create_offer',$1::jsonb)#>>'{}' as id", [JSON.stringify({ title: 'Dress', image: '/api/public/media/listing-images/' + path, city: 'Hyderabad', category: 'Fashion' })])
