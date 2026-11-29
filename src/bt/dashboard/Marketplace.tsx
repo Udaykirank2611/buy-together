@@ -51,17 +51,20 @@ export function ProductImage({
   listing: Listing
   className?: string
 }) {
-  const [failed, setFailed] = useState(false)
+  const [failedImage, setFailedImage] = useState('')
+  // Legacy split offers used category stock photos when an upload failed.
+  // Never present those placeholders as the poster's actual product photo.
+  const image = 'expiresAt' in listing && listing.image.startsWith('/images/') ? '' : listing.image
   return (
     <div className={'bt-product-image ' + className}>
       {'imageReview' in listing && ['processing', 'rejected'].includes(String(listing.imageReview)) ? (
         <ReviewImage image={listing.image} alt={listing.title} />
-      ) : listing.image && !failed ? (
+      ) : image && failedImage !== image ? (
         <img
           loading="lazy"
-          src={listing.image}
+          src={image}
           alt={listing.title}
-          onError={() => setFailed(true)}
+          onError={() => setFailedImage(image)}
         />
       ) : (
         <div className="bt-image-fallback">

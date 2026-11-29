@@ -1,5 +1,6 @@
 # Split-bill image review
 
+- [x] Remove misleading stock photos from split offers and admin review; keep failed uploads from silently publishing and show the selected photo on final review.
 - [x] Let split-bill uploads proceed privately with processing status.
 - [x] Add admin approval/rejection with required reasons and owner notifications.
 - [x] Check isolated database/privacy rules; leave full owner/admin and mobile flow testing to the user as requested.

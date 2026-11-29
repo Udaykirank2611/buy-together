@@ -95,12 +95,14 @@ export function Wizard({ kind }: { kind: Kind }) {
         city = params.get('city')
       if (category && categories.includes(category)) values.category = category
       if (city && cities.includes(city)) values.city = city
+      if (offer && values.image.startsWith('/images/')) values.image = ''
       return values
     }),
     [step, setStep] = useState(0),
     [created, setCreated] = useState(''),
     [error, setError] = useState(''),
-    [uploading, setUploading] = useState(false)
+    [uploading, setUploading] = useState(false),
+    [uploadError, setUploadError] = useState('')
   const stages = offer
     ? ['Category', 'Product', 'Offer terms', 'Location', 'Review']
     : [
@@ -204,16 +206,17 @@ export function Wizard({ kind }: { kind: Kind }) {
       !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) ||
       file.size > 5 * 1024 * 1024
     ) {
-      setError('Choose a JPEG, PNG or WebP image under 5 MB.')
+      setUploadError('Choose a JPEG, PNG or WebP image under 5 MB.')
       return
     }
     setUploading(true)
     try {
       setError('')
       set('image', await api.upload(file, 'listing-images', offer ? 'split-offer' : 'standard'))
+      setUploadError('')
       notify(offer ? 'Image added — processing for admin review' : 'Image added')
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Image upload failed.')
+      setUploadError(e instanceof Error ? e.message : 'Image upload failed.')
     } finally {
       setUploading(false)
     }
@@ -224,6 +227,7 @@ export function Wizard({ kind }: { kind: Kind }) {
       hint="JPEG, PNG or WebP. Maximum 5 MB."
     >
       {uploading && <p role="status">Processing image…</p>}
+      {uploadError && <p className="bt-error" role="alert">{uploadError} Choose the photo again before continuing.</p>}
       {draft.image && (offer && draft.image.startsWith('/api/public/media/listing-images/') ? (
         <ReviewImage image={draft.image} alt="Selected product" className="bt-upload-thumb" />
       ) : (
@@ -240,7 +244,11 @@ export function Wizard({ kind }: { kind: Kind }) {
           type="file"
           accept="image/jpeg,image/png,image/webp"
           disabled={uploading}
-          onChange={(e) => void upload(e.target.files?.[0])}
+          onChange={(e) => {
+            const file = e.currentTarget.files?.[0]
+            e.currentTarget.value = ''
+            void upload(file)
+          }}
         />
       </span>
     </Field>
@@ -261,6 +269,10 @@ export function Wizard({ kind }: { kind: Kind }) {
   async function submit(e: FormEvent) {
     e.preventDefault()
     setError('')
+    if (uploading || (uploadError && (step === 1 || isLast))) {
+      setError(uploading ? 'Please wait for your photo to finish uploading.' : 'Your photo was not uploaded. Choose it again before continuing.')
+      return
+    }
     const d = draft,
       num = (k: Name) => Number(d[k])
     if (step === 1 && !d.title.trim()) {
@@ -290,7 +302,7 @@ export function Wizard({ kind }: { kind: Kind }) {
         brand: d.brand.trim(),
         description: d.description.trim(),
         category: d.category,
-        image: d.image || defaultImage(d.category),
+        image: d.image || (offer ? '' : defaultImage(d.category)),
         city: d.city,
         area: d.area.trim(),
         capacity: num('capacity'),
@@ -560,6 +572,7 @@ export function Wizard({ kind }: { kind: Kind }) {
           {!offer && step === 4 && description}
           {isLast && (
             <>
+              {draft.image && image}
               <h3>{draft.title}</h3>
               <p>{draft.description}</p>
               <dl className="bt-facts">
@@ -651,7 +664,7 @@ export function Wizard({ kind }: { kind: Kind }) {
               </button>
               <button
                 className="bt-btn bt-primary"
-                disabled={busy || uploading}
+                disabled={busy || uploading || (Boolean(uploadError) && (step === 1 || isLast))}
               >
                 <Busy busy={busy || uploading}>
                   {isLast ? offer && draft.image ? 'Submit for review' : 'Publish ' + kind : 'Continue'}
