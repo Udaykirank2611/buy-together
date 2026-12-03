@@ -259,7 +259,7 @@ export function Vehicles({
   bikes?: boolean
 }) {
   const [filter, setFilter] = useState('All'),
-    { groups, mode } = useMarket(),
+    { groups, mode, isAdmin } = useMarket(),
     category = bikes ? 'Bikes and Scooters' : 'Cars'
   const groupsHere = groups.filter(
     (g) =>
@@ -330,9 +330,11 @@ export function Vehicles({
             Target discounts are buyer goals. Dealers set their written
             quotations.
           </span>
-          <TextLink to="/dashboard/groups/new?category=Cars">
-            Start your own car buying group
-          </TextLink>
+          {isAdmin && (
+            <TextLink to="/dashboard/groups/new?category=Cars">
+              Create a car buying group
+            </TextLink>
+          )}
         </div>
       )}
     </section>

@@ -30,6 +30,7 @@ import {
   useMarket,
 } from '../data'
 import type { Group, Kind, Listing, Offer } from '../data/types'
+import { groupQuestions, isVehicleCategory } from '../data/groupCategories'
 import { OfferInterestLink } from '../components/OfferInterestLink'
 import { CarInterestDialog } from './CarInterestDialog'
 import { remainingOfferPieces } from '../data/offerPieces'
@@ -507,10 +508,12 @@ export function Marketplace({
                 : 'Find people planning the same purchase and compare seller quotations together.'
         }
         action={
-          view !== 'saved' && (
+          view !== 'saved' && (isOffer || m.isAdmin || !isVehicleCategory(v('category'))) && (
             <Link
               className="bt-btn bt-primary"
-              to={'/dashboard/' + collection(kind) + '/new'}
+              to={'/dashboard/' + collection(kind) + '/new' + (
+                !isOffer && v('category') ? '?category=' + encodeURIComponent(v('category')) : ''
+              )}
             >
               <Plus size={17} />
               {isOffer ? 'Create split offer' : 'Start buying group'}
@@ -611,13 +614,13 @@ export function Marketplace({
               </>
             ) : (
               <>
-                <Field label="Model">
+                <Field label="Product or model">
                   <input
                     value={v('model')}
                     onChange={(e) => set('model', e.target.value)}
                   />
                 </Field>
-                <Field label="Variant">
+                <Field label={v('category') ? groupQuestions(v('category')).variantLabel : 'Type or variant'}>
                   <input
                     value={v('variant')}
                     onChange={(e) => set('variant', e.target.value)}

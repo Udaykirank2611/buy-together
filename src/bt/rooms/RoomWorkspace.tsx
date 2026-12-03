@@ -1,8 +1,11 @@
 import { useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Bookmark, Clock, Home, MessageSquare, Plus, Settings, Users } from 'lucide-react'
+import { Bookmark, ChevronDown, ChevronRight, Clock, Ellipsis, Home, MessageSquare, Plus, Settings, Users } from 'lucide-react'
 import { Link, useSearchParams } from '../router'
-import { Empty, Field, Heading, niceDate, useNotice } from '../dashboard/ui'
+import { Empty, Field, Heading, Initials, niceDate, useNotice } from '../dashboard/ui'
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { ReportDialog } from '../dashboard/Details'
 import { Dialog } from '../components/ui/Dialog'
 import { api, refresh, useMarket } from '../data'
@@ -87,15 +90,7 @@ function SharedPreferences({ values }: { values?: Record<string, unknown> }) {
     </details>
   ) : null
 }
-function RequestCard({
-  item,
-  received,
-  busy,
-  respond,
-  confirm,
-  block,
-  report,
-}: {
+interface RequestCardProps {
   item: RoomRequest
   received: boolean
   busy: boolean
@@ -103,7 +98,76 @@ function RequestCard({
   confirm: (c: Confirmation) => void
   block: (id: string) => Promise<boolean>
   report: (id: string) => void
-}) {
+}
+
+function ConnectionCard({
+  item, received, busy, respond, confirm, block, report, avatar,
+}: RequestCardProps & { avatar?: string }) {
+  const name = item.name || 'Marketplace member'
+  const counterpart = received ? item.requester_id : item.owner_id
+  return (
+    <article className="rw-connection" aria-labelledby={'connection-' + item.id}>
+      <header className="rw-connection-head">
+        <span className="rw-connection-avatar">
+          <Initials name={name} />
+          {avatar && <img key={avatar} src={avatar} alt="" loading="lazy" onError={(e) => { e.currentTarget.hidden = true }} />}
+        </span>
+        <div>
+          <h3 id={'connection-' + item.id}>{name}</h3>
+          <p>{received ? 'Interested in your listing' : 'Posted this listing'}</p>
+        </div>
+        <DropdownMenu modal={false}>
+          <DropdownMenuTrigger asChild>
+            <button type="button" className="rw-connection-more" aria-label={'Manage connection with ' + name}>
+              <Ellipsis size={20} aria-hidden="true" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={() => report(counterpart)}>Report user</DropdownMenuItem>
+            <DropdownMenuItem disabled={busy} onSelect={() => confirm({
+              title: 'Block this user?', body: 'This prevents further contact with this account.',
+              label: 'Block user', run: () => block(counterpart),
+            })}>Block user</DropdownMenuItem>
+            <DropdownMenuItem disabled={busy} onSelect={() => confirm({
+              title: 'Close connection?', body: 'You and ' + name + ' will no longer be able to send messages in this room chat.',
+              label: 'Close connection', run: () => respond(item.id, 'withdrawn'),
+            })}>Close connection</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </header>
+      <Link className="rw-connection-listing" to={'/rooms/' + item.listing_id}>
+        <Home size={17} aria-hidden="true" />
+        <span>{item.title || 'Room listing'}</span>
+        <ChevronRight size={16} aria-hidden="true" />
+      </Link>
+      <dl className="rw-connection-terms">
+        <div><dt>Requested move-in</dt><dd>{niceDate(item.move_in + 'T12:00:00')}</dd></div>
+        <div><dt>Length of stay</dt><dd>{item.duration} {item.duration === '1' ? 'month' : 'months'}</dd></div>
+      </dl>
+      <footer className="rw-connection-foot">
+        <details className="rw-connection-request">
+          <summary>Request details <ChevronDown size={15} aria-hidden="true" /></summary>
+          <div>
+            <p>Sent {niceDate(item.created_at)}</p>
+            {item.occupation && item.occupation !== 'Prefer not to say' && <p>Occupation · {item.occupation}</p>}
+            {item.introduction && <p>{item.introduction}</p>}
+            {item.message && <blockquote>{item.message}</blockquote>}
+            {received && <SharedPreferences values={item.shared_preferences} />}
+          </div>
+        </details>
+        {item.conversation_id && (
+          <Link className="bt-btn bt-primary rw-connection-chat"
+            aria-label={'Open private chat with ' + name}
+            to={'/dashboard/messages?conversation=' + encodeURIComponent(item.conversation_id)}>
+            <MessageSquare size={16} aria-hidden="true" /> Message
+          </Link>
+        )}
+      </footer>
+    </article>
+  )
+}
+
+function RequestCard({ item, received, busy, respond, confirm, block, report }: RequestCardProps) {
   const counterpart = received ? item.requester_id : item.owner_id
   return (
     <article className="rw-row">
@@ -146,28 +210,20 @@ function RequestCard({
             </button>
           </>
         )}
-        {item.status === 'accepted' && item.conversation_id && (
-          <Link
-            className="bt-btn bt-primary"
-            to={'/dashboard/messages?conversation=' + encodeURIComponent(item.conversation_id)}
-          >
-            Open private chat
-          </Link>
-        )}
-        {((!received && item.status === 'pending') || item.status === 'accepted') && (
+        {!received && item.status === 'pending' && (
           <button
             disabled={busy}
             className="bt-btn"
             onClick={() =>
               confirm({
-                title: item.status === 'accepted' ? 'Close connection?' : 'Withdraw interest?',
+                title: 'Withdraw interest?',
                 body: 'The other person will see the updated request status.',
-                label: item.status === 'accepted' ? 'Close connection' : 'Withdraw',
+                label: 'Withdraw',
                 run: () => respond(item.id, 'withdrawn'),
               })
             }
           >
-            {item.status === 'accepted' ? 'Close connection' : 'Withdraw'}
+            Withdraw
           </button>
         )}
         <button type="button" className="rw-link" onClick={() => report(counterpart)}>
@@ -193,7 +249,7 @@ function RequestCard({
   )
 }
 export default function RoomWorkspace() {
-  const { user } = useMarket(),
+  const { user, profiles } = useMarket(),
     cache = useQueryClient(),
     notify = useNotice(),
     [params, setParams] = useSearchParams()
@@ -253,17 +309,15 @@ export default function RoomWorkspace() {
     sent = a?.sent || [],
     connections = [...sent, ...received].filter((v) => v.status === 'accepted')
   function request(item: RoomRequest) {
+    const fromApplicant = item.owner_id === user?.id
+    const props = {
+      item, received: fromApplicant, busy, respond, confirm: setConfirm,
+      block: (id: string) => mutate(() => api.block(id), 'User blocked.'), report: setReport,
+    }
+    if (item.status !== 'accepted') return <RequestCard key={item.id} {...props} />
+    const peerId = fromApplicant ? item.requester_id : item.owner_id
     return (
-      <RequestCard
-        key={item.id}
-        item={item}
-        received={item.owner_id === user?.id}
-        busy={busy}
-        respond={respond}
-        confirm={setConfirm}
-        block={(id) => mutate(() => api.block(id), 'User blocked.')}
-        report={setReport}
-      />
+      <ConnectionCard key={item.id} {...props} avatar={profiles?.find((p) => p.id === peerId)?.avatar} />
     )
   }
   function own(r: RoomListing) {
@@ -496,6 +550,8 @@ export default function RoomWorkspace() {
               Try again
             </button>
           </div>
+        ) : tab === 'connections' && content?.length ? (
+          <div className="rw-connections-grid">{content}</div>
         ) : content?.length ? (
           content
         ) : (
@@ -516,7 +572,9 @@ export default function RoomWorkspace() {
                 </Link>
               )
             }
-          />
+          >
+            {tab === 'connections' && 'When a room request is accepted, you can open a private chat here.'}
+          </Empty>
         )}
       </section>
       <Dialog

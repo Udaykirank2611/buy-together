@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { ArrowUpRight, ChevronLeft, ChevronRight, Search } from 'lucide-react'
 import { Link } from '@/bt/router'
 import type { Market } from '../data/types'
+import { groupQuestions } from '../data/groupCategories'
 import { dateLabel } from './Analytics'
 import { Dialog, type Task } from './Dialogs'
 import { ProductImage } from '../dashboard/Marketplace'
@@ -133,7 +134,7 @@ function makeRows(page: Section, m: Market): Row[] {
       date: g.createdAt,
       href: '/dashboard/groups/' + g.id,
       fields: [
-        ['Variant', g.variant || 'Any'],
+        [groupQuestions(g.category).variantLabel, g.variant || 'Any'],
         ['City', g.city],
         [
           'Organizer',

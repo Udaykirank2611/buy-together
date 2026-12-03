@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Link, useNavigate, useSearchParams } from '@/bt/router'
+import { Link, Navigate, useNavigate, useSearchParams } from '@/bt/router'
 import {
   ArrowLeft,
   ArrowRight,
@@ -24,6 +24,7 @@ import { collection, detailLink } from './Marketplace'
 import { Busy, Field, Heading, useNotice, useTask } from './ui'
 import { pieceOfferTerms } from '../data/offerPieces'
 import { ReviewImage } from '../components/ReviewImage'
+import { groupQuestions, isVehicleCategory } from '../data/groupCategories'
 
 const initial = {
   category: '',
@@ -58,6 +59,13 @@ const initial = {
 }
 type Draft = typeof initial
 type Name = keyof Draft
+function setGroupCategory(draft: Draft, category: string): Draft {
+  if (draft.category === category) return draft
+  return {
+    ...draft, category, variant: '', spec: '', color: '',
+    fuel: initial.fuel, transmission: initial.transmission, condition: initial.condition,
+  }
+}
 const today = () => {
   const d = new Date()
   return [
@@ -88,12 +96,16 @@ export function Wizard({ kind }: { kind: Kind }) {
     { busy, run } = useTask(),
     offer = kind === 'offer'
   const key = 'buytogether:draft:' + m.mode + ':' + m.user?.id + ':' + kind
+  const allowedCategories = categories.filter((c) => offer || m.isAdmin || !isVehicleCategory(c))
   const [params] = useSearchParams()
   const [draft, setDraft] = useState<Draft>(() => {
-      const values = readDraft(key, m.user?.city || 'Hyderabad'),
-        category = params.get('category'),
-        city = params.get('city')
-      if (category && categories.includes(category)) values.category = category
+      const stored = readDraft(key, m.user?.city || 'Hyderabad')
+      let values = stored.category && !allowedCategories.includes(stored.category)
+        ? { ...initial, city: stored.city }
+        : stored
+      const category = params.get('category'), city = params.get('city')
+      if (category && allowedCategories.includes(category))
+        values = offer ? { ...values, category } : setGroupCategory(values, category)
       if (city && cities.includes(city)) values.city = city
       if (offer && values.image.startsWith('/images/')) values.image = ''
       return values
@@ -116,9 +128,12 @@ export function Wizard({ kind }: { kind: Kind }) {
   const last = stages.length - 1,
     isLast = step === last,
     isCar = draft.category === 'Cars',
-    isBike = draft.category === 'Bikes and Scooters'
+    isBike = draft.category === 'Bikes and Scooters',
+    questions = groupQuestions(draft.category)
   function set(name: Name, value: string) {
-    setDraft((p) => ({ ...p, [name]: value }))
+    setDraft((p) => name === 'category' && !offer
+      ? setGroupCategory(p, value)
+      : { ...p, [name]: value })
     setError('')
   }
   const options = (
@@ -214,7 +229,7 @@ export function Wizard({ kind }: { kind: Kind }) {
       setError('')
       set('image', await api.upload(file, 'listing-images', offer ? 'split-offer' : 'standard'))
       setUploadError('')
-      notify(offer ? 'Image added — processing for admin review' : 'Image added')
+      notify('Image added')
     } catch (e) {
       setUploadError(e instanceof Error ? e.message : 'Image upload failed.')
     } finally {
@@ -275,6 +290,11 @@ export function Wizard({ kind }: { kind: Kind }) {
     }
     const d = draft,
       num = (k: Name) => Number(d[k])
+    if (!allowedCategories.includes(d.category)) {
+      setStep(0)
+      setError('Choose an available category to continue.')
+      return
+    }
     if (step === 1 && !d.title.trim()) {
       setError('Enter a product name.')
       return
@@ -337,8 +357,8 @@ export function Wizard({ kind }: { kind: Kind }) {
           fuel: isCar || isBike ? d.fuel : '',
           transmission: isCar ? d.transmission : '',
           spec: d.spec.trim(),
-          color: d.color.trim(),
-          condition: d.condition,
+          color: questions.colour ? d.color.trim() : '',
+          condition: isCar || isBike ? d.condition : initial.condition,
           flexible: d.flexible === 'Flexible',
           radius: num('radius'),
         }
@@ -347,32 +367,41 @@ export function Wizard({ kind }: { kind: Kind }) {
       try {
         localStorage.removeItem(key)
       } catch {
-        /* Listing already published. */
+        /* The submission was saved even if local storage is unavailable. */
       }
       setCreated(id)
     })
   }
-  if (created)
+  const requestedCategory = params.get('category') || ''
+  if (!offer && !m.isAdmin && isVehicleCategory(requestedCategory))
+    return <Navigate replace to={'/dashboard/groups?category=' + encodeURIComponent(requestedCategory)} />
+
+  if (created) {
+    const status = offer ? m.offers.find((o) => o.id === created)?.status : undefined
+    const live = !offer || status === 'Open' || status === 'Full'
+    const processing = status === 'Processing'
+    const title = !offer ? 'Your buying group is live'
+      : live ? 'Your split offer is live'
+      : processing ? 'Your split offer is processing'
+      : 'Your split offer was submitted'
     return (
       <section className="bt-success">
         <span>
           <CheckCircle2 size={38} />
         </span>
-        <h1>
-          {offer && m.offers.find((o) => o.id === created)?.status === 'Processing' ? 'Your split offer is processing' : offer ? 'Your split offer is live' : 'Your buying group is live'}
-        </h1>
+        <h1>{title}</h1>
         <p>
-          {offer && m.offers.find((o) => o.id === created)?.status === 'Processing'
-            ? 'Awaiting admin image approval.'
-            : offer
-            ? 'Nearby shoppers can now discover the offer and join your purchase.'
-            : 'Other buyers can now find your group and express interest.'}
+          {!offer ? 'Other buyers can now find your group and express interest.'
+            : live ? 'Nearby shoppers can now discover your offer.'
+            : processing ? 'An administrator will review your photo before the offer appears in the marketplace.'
+            : 'You can check its current status in My offers.'}
         </p>
-        <Link className="bt-btn bt-primary" to={detailLink(kind, created)}>
-          View {kind} <ArrowRight size={16} />
+        <Link className="bt-btn bt-primary" to={live || processing ? detailLink(kind, created) : '/dashboard/my-offers'}>
+          {live || processing ? 'View ' + kind : 'My offers'} <ArrowRight size={16} />
         </Link>
       </section>
     )
+  }
   return (
     <>
       <Link className="bt-back" to={'/dashboard/' + collection(kind)}>
@@ -413,7 +442,7 @@ export function Wizard({ kind }: { kind: Kind }) {
           {step === 0 && (
             <fieldset className="bt-category-select">
               <legend>What are you buying?</legend>
-              {categories.map((c) => (
+              {allowedCategories.map((c) => (
                 <label key={c} className={draft.category === c ? 'active' : ''}>
                   <input
                     type="radio"
@@ -437,52 +466,30 @@ export function Wizard({ kind }: { kind: Kind }) {
                   {
                     placeholder: offer
                       ? 'e.g. Everyday running shoes'
-                      : 'e.g. Hyundai Creta SX',
+                      : 'e.g. ' + questions.productExample,
                   },
                 )}
                 {input('brand', 'Brand', { required: false })}
                 {!offer && (
                   <>
-                    {input('variant', 'Variant', { required: false })}
+                    {input('variant', questions.variantLabel, {
+                      required: false, placeholder: questions.variantExample,
+                    })}
                     {input('budget', 'Budget per buyer (₹)', {
                       type: 'number',
                       min: 1,
                       step: 0.01,
                     })}
                     {(isCar || isBike) &&
-                      options('fuel', 'Fuel / power', [
-                        'Petrol',
-                        'Diesel',
-                        'Electric',
-                        'Hybrid',
-                        'CNG',
-                      ])}
-                    {isCar && (
-                      <>
-                        {options('transmission', 'Transmission', [
-                          'Automatic',
-                          'Manual',
-                          'Either',
-                        ])}
-                        {input('color', 'Preferred colour', {
-                          required: false,
-                        })}
-                        {options('condition', 'Condition', [
-                          'New',
-                          'Used',
-                          'Either',
-                        ])}
-                      </>
-                    )}
-                    {input(
-                      'spec',
-                      isBike
-                        ? 'Engine or electric specification'
-                        : isCar
-                          ? 'Other specification'
-                          : 'Storage, specifications and quantity',
-                      { required: false },
-                    )}
+                      options('fuel', 'Fuel / power', isBike
+                        ? ['Petrol', 'Electric']
+                        : ['Petrol', 'Diesel', 'Electric', 'Hybrid', 'CNG'])}
+                    {isCar && options('transmission', 'Transmission', ['Automatic', 'Manual', 'Either'])}
+                    {questions.colour && input('color', 'Preferred colour', { required: false })}
+                    {(isCar || isBike) && options('condition', 'Condition', ['New', 'Used', 'Either'])}
+                    {input('spec', questions.specLabel, {
+                      required: false, placeholder: questions.specExample,
+                    })}
                   </>
                 )}
               </div>
@@ -595,6 +602,9 @@ export function Wizard({ kind }: { kind: Kind }) {
                         ['Expiry', draft.expiresAt],
                       ]
                     : [
+                        [questions.variantLabel, draft.variant],
+                        [questions.specLabel, draft.spec],
+                        ...(questions.colour ? [['Preferred colour', draft.color]] : []),
                         ['Budget', money(Number(draft.budget))],
                         [
                           'Target discount',
@@ -602,7 +612,7 @@ export function Wizard({ kind }: { kind: Kind }) {
                         ],
                         ['Expected purchase', draft.purchaseDate],
                       ]),
-                ].map(([key, val]) => (
+                ].filter(([, val]) => val).map(([key, val]) => (
                   <div key={key}>
                     <dt>{key}</dt>
                     <dd>{val}</dd>
@@ -667,7 +677,7 @@ export function Wizard({ kind }: { kind: Kind }) {
                 disabled={busy || uploading || (Boolean(uploadError) && (step === 1 || isLast))}
               >
                 <Busy busy={busy || uploading}>
-                  {isLast ? offer && draft.image ? 'Submit for review' : 'Publish ' + kind : 'Continue'}
+                  {isLast ? offer && draft.image ? 'Submit offer' : 'Publish ' + kind : 'Continue'}
                 </Busy>
                 <ArrowRight size={15} />
               </button>

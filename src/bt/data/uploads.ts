@@ -47,16 +47,12 @@ export async function upload(file: File, bucket: Bucket = 'listing-images', purp
   if (!user?.id) throw new Error('Sign in to upload.')
   const type = await validateImageUpload(file)
   if (client) {
-    const approved = await approveImageUpload({
+    const { path } = await approveImageUpload({
       data: { bucket, purpose, contentType: type as 'image/jpeg' | 'image/png' | 'image/webp', base64: await toBase64(file) },
     })
-    const { error } = await client.storage
-      .from(bucket)
-      .uploadToSignedUrl(approved.path, approved.token, file, { contentType: type })
-    if (error) throw new Error('Upload failed. Please try again.')
     return bucket === 'attachments'
-      ? approved.path
-      : `/api/public/media/${bucket}/${approved.path}`
+      ? path
+      : `/api/public/media/${bucket}/${path}`
   }
   if (!isDemo) throw new Error('Complete the backend configuration.')
   const path = user.id + '/' + crypto.randomUUID() + '.' + type.split('/')[1]

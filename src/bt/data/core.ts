@@ -21,6 +21,7 @@ import {
 } from './actions'
 import { quoteExpiry, validateListing } from './domain'
 import { normalizeCarPhone } from './carFields'
+import { isVehicleCategory } from './groupCategories'
 import { validateOfferPieces } from './offerPieces'
 import { formatOfferMessage, messageCharacterLimit } from './chat'
 import { attachmentUrl, upload } from './uploads'
@@ -131,6 +132,8 @@ export const api = {
     )
   },
   createGroup: (input: GroupInput) => {
+    if (isVehicleCategory(input.category) && !snapshot().isAdmin)
+      throw new Error('Only administrators can create car and bike buying groups.')
     validateListing(input)
     return change('create_group', input, (s) =>
       publishListing(s, 'group', input),

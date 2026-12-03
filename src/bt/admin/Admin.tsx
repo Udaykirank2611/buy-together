@@ -236,6 +236,11 @@ function Console() {
               <h1>{current.title}</h1>
               <p>{current.detail}</p>
             </div>
+            {slug === 'groups' && (
+              <Link className="ad-btn ad-primary" to="/dashboard/groups/new">
+                <Plus size={16} /> Create buying group
+              </Link>
+            )}
             {slug === 'dealers' && (
               <button
                 className="ad-btn ad-primary"

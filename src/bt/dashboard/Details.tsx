@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { Link, useNavigate, useParams, useSearchParams } from '@/bt/router'
 import { api, calculateSavings, money, quoteExpiry, useMarket } from '../data'
+import { groupQuestions, isVehicleCategory } from '../data/groupCategories'
 import type { Group, Kind, Quote } from '../data/types'
 import { OfferInterestLink } from '../components/OfferInterestLink'
 import { CarInterestDialog } from './CarInterestDialog'
@@ -272,11 +273,11 @@ export function Details({ kind }: { kind: Kind }) {
       ]
     : [
         ['Brand', item.brand],
-        ['Variant', item.variant],
-        ['Fuel / power', item.fuel],
-        ['Transmission', item.transmission],
-        ['Specification', item.spec],
-        ['Condition', item.condition],
+        [groupQuestions(item.category).variantLabel, item.variant],
+        ['Fuel / power', isVehicleCategory(item.category) ? item.fuel : ''],
+        ['Transmission', item.category === 'Cars' ? item.transmission : ''],
+        [groupQuestions(item.category).specLabel, item.spec],
+        ['Condition', isVehicleCategory(item.category) || item.condition !== 'New' ? item.condition : ''],
         ['Preferred colour', item.color],
         ['Budget per buyer', money(item.budget)],
         ['Target discount', money(item.targetDiscount)],
