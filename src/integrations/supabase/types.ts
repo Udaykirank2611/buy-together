@@ -21,6 +21,7 @@ export type Database = {
           bucket: number
           hits: number
         }
+        ComputedFields: never
         Insert: {
           action: string
           actor: string
@@ -50,6 +51,7 @@ export type Database = {
           id: string
           userId: string | null
         }
+        ComputedFields: never
         Insert: {
           body: string
           createdAt?: string
@@ -80,6 +82,7 @@ export type Database = {
           id: string
           targetId: string | null
         }
+        ComputedFields: never
         Insert: {
           action: string
           actorId?: string | null
@@ -110,6 +113,7 @@ export type Database = {
           groupId: string
           userId: string
         }
+        ComputedFields: never
         Insert: {
           createdAt?: string
           groupId: string
@@ -167,6 +171,7 @@ export type Database = {
           variant: string
           windowDays: number
         }
+        ComputedFields: never
         Insert: {
           area?: string
           brand?: string
@@ -248,6 +253,7 @@ export type Database = {
           lastRead: string
           userId: string
         }
+        ComputedFields: never
         Insert: {
           conversationId: string
           lastRead?: string
@@ -285,6 +291,7 @@ export type Database = {
           targetId: string
           title: string
         }
+        ComputedFields: never
         Insert: {
           createdAt?: string
           directKey?: string | null
@@ -332,6 +339,7 @@ export type Database = {
           terms: string
           validUntil: string
         }
+        ComputedFields: never
         Insert: {
           basePrice: number
           charges?: number
@@ -339,7 +347,7 @@ export type Database = {
           dealerId: string
           dealerName: string
           discount: number
-          finalAmount?: number | null
+          finalAmount?: never
           groupId: string
           id?: string
           insurance?: number
@@ -357,7 +365,7 @@ export type Database = {
           dealerId?: string
           dealerName?: string
           discount?: number
-          finalAmount?: number | null
+          finalAmount?: never
           groupId?: string
           id?: string
           insurance?: number
@@ -393,6 +401,7 @@ export type Database = {
           name: string
           status: string
         }
+        ComputedFields: never
         Insert: {
           createdAt?: string
           id?: string
@@ -415,6 +424,7 @@ export type Database = {
           key: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           enabled: boolean
           key: string
@@ -434,6 +444,7 @@ export type Database = {
           updatedAt: string
           userId: string
         }
+        ComputedFields: never
         Insert: {
           groupId: string
           phone: string
@@ -465,6 +476,7 @@ export type Database = {
           id: string
           senderId: string
         }
+        ComputedFields: never
         Insert: {
           attachment?: string
           body?: string
@@ -504,6 +516,7 @@ export type Database = {
           decision: string
           sha256: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           decision: string
@@ -522,6 +535,7 @@ export type Database = {
           offerId: string
           userId: string
         }
+        ComputedFields: never
         Insert: {
           kind: string
           offerId: string
@@ -559,6 +573,7 @@ export type Database = {
           title: string
           userId: string
         }
+        ComputedFields: never
         Insert: {
           body: string
           createdAt?: string
@@ -596,6 +611,7 @@ export type Database = {
           reason: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           decision?: string
@@ -630,6 +646,7 @@ export type Database = {
           originalPrice: number
           title: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           id?: string
@@ -661,6 +678,7 @@ export type Database = {
           pieces: number
           userId: string
         }
+        ComputedFields: never
         Insert: {
           createdAt?: string
           offerId: string
@@ -720,6 +738,7 @@ export type Database = {
           totalPrice: number
           updatedAt: string
         }
+        ComputedFields: never
         Insert: {
           area?: string
           brand?: string
@@ -799,6 +818,7 @@ export type Database = {
         Row: {
           name: string
         }
+        ComputedFields: never
         Insert: {
           name: string
         }
@@ -819,6 +839,7 @@ export type Database = {
           updatedAt: string
           verified: boolean
         }
+        ComputedFields: never
         Insert: {
           avatar?: string
           city?: string
@@ -848,6 +869,7 @@ export type Database = {
           quoteId: string
           userId: string
         }
+        ComputedFields: never
         Insert: {
           quoteId: string
           userId: string
@@ -883,6 +905,7 @@ export type Database = {
           targetId: string
           userId: string
         }
+        ComputedFields: never
         Insert: {
           createdAt?: string
           id?: string
@@ -926,6 +949,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           conversation_id?: string | null
           created_at?: string
@@ -985,6 +1009,7 @@ export type Database = {
           user_id: string
           viewed_on: string
         }
+        ComputedFields: never
         Insert: {
           last_seen?: string
           listing_id: string
@@ -1017,7 +1042,7 @@ export type Database = {
       room_listings: {
         Row: {
           created_at: string
-          data: Json
+          data: NonNullable<Json>
           deposit_paise: number
           expires_at: string | null
           id: string
@@ -1034,9 +1059,10 @@ export type Database = {
           updated_at: string
           vacancies: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
-          data: Json
+          data: NonNullable<Json>
           deposit_paise?: number
           expires_at?: string | null
           id?: string
@@ -1055,7 +1081,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
-          data?: Json
+          data?: NonNullable<Json>
           deposit_paise?: number
           expires_at?: string | null
           id?: string
@@ -1084,15 +1110,16 @@ export type Database = {
       }
       room_preferences: {
         Row: {
-          preferences: Json
+          preferences: NonNullable<Json>
           user_id: string
         }
+        ComputedFields: never
         Insert: {
-          preferences?: Json
+          preferences?: NonNullable<Json>
           user_id: string
         }
         Update: {
-          preferences?: Json
+          preferences?: NonNullable<Json>
           user_id?: string
         }
         Relationships: [
@@ -1110,6 +1137,7 @@ export type Database = {
           listing_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           listing_id: string
           user_id: string
@@ -1142,6 +1170,7 @@ export type Database = {
           expiry_days: number
           singleton: boolean
         }
+        ComputedFields: never
         Insert: {
           amenities: string[]
           categories: string[]
@@ -1161,6 +1190,7 @@ export type Database = {
           groupId: string
           userId: string
         }
+        ComputedFields: never
         Insert: {
           groupId: string
           userId: string
@@ -1191,6 +1221,7 @@ export type Database = {
           offerId: string
           userId: string
         }
+        ComputedFields: never
         Insert: {
           offerId: string
           userId: string
@@ -1229,6 +1260,7 @@ export type Database = {
           user_id: string | null
           withdrawn_at: string | null
         }
+        ComputedFields: never
         Insert: {
           consent: boolean
           consent_at?: string
@@ -1260,6 +1292,7 @@ export type Database = {
           targetId: string
           userId: string
         }
+        ComputedFields: never
         Insert: {
           targetId: string
           userId: string
@@ -1288,19 +1321,20 @@ export type Database = {
       user_preferences: {
         Row: {
           interests: string[]
-          preferences: Json
+          preferences: NonNullable<Json>
           state: string
           userId: string
         }
+        ComputedFields: never
         Insert: {
           interests?: string[]
-          preferences?: Json
+          preferences?: NonNullable<Json>
           state?: string
           userId: string
         }
         Update: {
           interests?: string[]
-          preferences?: Json
+          preferences?: NonNullable<Json>
           state?: string
           userId?: string
         }
@@ -1319,6 +1353,7 @@ export type Database = {
           role: string
           userId: string
         }
+        ComputedFields: never
         Insert: {
           role: string
           userId: string
@@ -1346,6 +1381,7 @@ export type Database = {
           reviewerId: string | null
           userId: string | null
         }
+        ComputedFields: never
         Insert: {
           createdAt?: string
           dealerId?: string | null
@@ -1400,14 +1436,14 @@ export type Database = {
           userId: string
         }[]
       }
-      admin_match_metrics: { Args: never; Returns: Json }
+      admin_match_metrics: { Args: Record<PropertyKey, never>; Returns: Json }
       assert_safe_market_payload: { Args: { value: Json }; Returns: undefined }
       deliver_notice: {
         Args: { detail: string; heading: string; route: string; who: string }
         Returns: undefined
       }
-      is_active: { Args: never; Returns: boolean }
-      is_admin: { Args: never; Returns: boolean }
+      is_active: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_member: { Args: { kind: string; target: string }; Returns: boolean }
       market_action: { Args: { action: string; payload: Json }; Returns: Json }
       market_action_before_image_review: {
@@ -1444,18 +1480,21 @@ export type Database = {
           km: number
         }[]
       }
-      notify_expiring_offers: { Args: never; Returns: number }
+      notify_expiring_offers: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       rate_limit: {
         Args: { max_hits: number; op: string; seconds: number; who: string }
         Returns: undefined
       }
       room_action: { Args: { action: string; payload: Json }; Returns: Json }
       room_admin_dashboard: { Args: { page_number?: number }; Returns: Json }
-      room_catalog: { Args: never; Returns: Json }
+      room_catalog: { Args: Record<PropertyKey, never>; Returns: Json }
       room_chat_context: { Args: { thread_id: string }; Returns: Json }
-      room_dashboard: { Args: never; Returns: Json }
+      room_dashboard: { Args: Record<PropertyKey, never>; Returns: Json }
       room_get: { Args: { listing_id: string }; Returns: Json }
-      room_maintenance: { Args: never; Returns: undefined }
+      room_maintenance: { Args: Record<PropertyKey, never>; Returns: undefined }
       room_moderate: {
         Args: { action: string; payload: Json }
         Returns: undefined
@@ -1465,7 +1504,7 @@ export type Database = {
         Returns: Json[]
       }
       safe_market_text: { Args: { value: string }; Returns: boolean }
-      travel_admin_stats: { Args: never; Returns: Json }
+      travel_admin_stats: { Args: Record<PropertyKey, never>; Returns: Json }
       travel_member_signup: {
         Args: {
           p_consent: boolean
@@ -1474,7 +1513,10 @@ export type Database = {
         }
         Returns: undefined
       }
-      travel_member_unsubscribe: { Args: never; Returns: undefined }
+      travel_member_unsubscribe: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       travel_prepare_email: {
         Args: {
           p_action: string
