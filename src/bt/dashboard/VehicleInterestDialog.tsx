@@ -1,17 +1,18 @@
 import { useId, useRef, useState, type FormEvent } from 'react'
 import { api } from '../data'
-import { normalizeCarPhone } from '../data/carManagement'
 import type { Group } from '../data/types'
 import { Busy, Dialog, Field, useNotice } from './ui'
 
-export function CarInterestDialog({
-  car,
+export function VehicleInterestDialog({
+  group,
+  savedPhone,
   close,
 }: {
-  car: Group
+  group: Group
+  savedPhone: unknown
   close: () => void
 }) {
-  const [phone, setPhone] = useState('')
+  const [phone, setPhone] = useState(typeof savedPhone === 'string' ? savedPhone : '')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const submitting = useRef(false)
@@ -26,9 +27,9 @@ export function CarInterestDialog({
     setBusy(true)
     setError('')
     try {
-      await api.join('group', car.id, normalizeCarPhone(phone))
+      await api.join('group', group.id, phone)
       close()
-      notify('Your interest in ' + car.title + ' is confirmed.')
+      notify('Your interest in ' + group.title + ' is confirmed.')
     } catch (cause) {
       setError(
         cause instanceof Error
@@ -51,7 +52,7 @@ export function CarInterestDialog({
       <form onSubmit={submit}>
         <p id={descriptionId}>
           Marketplace administrators can use this number to contact you about{' '}
-          <strong>{car.title}</strong>.
+          <strong>{group.title}</strong>.
         </p>
         <Field label="Phone number">
           <input

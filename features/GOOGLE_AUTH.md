@@ -1,6 +1,12 @@
 # Dealationship Google authentication — implementation and verification
 
-## Status
+## Current sign-in flow
+
+Login and signup both offer **Continue with Google**. A phone number is optional during onboarding unless the buyer selects Cars or Bikes and Scooters. Buyers also confirm a contact number when expressing interest in a vehicle group. Marketplace administrators can view the number submitted for that group.
+
+## Original Google OAuth rollout
+
+The implementation notes, configuration steps and test results below describe the initial rollout, when the app still offered email and password.
 
 Implemented in the existing application, using its existing connected Supabase project and shared client. **Actual new-user and existing-user Google consent/sign-in have NOT been completed in testing; this is not a claim that Google authentication is fully working.** The changes are saved to the connected workspace branch, not published. No live users, memberships, listings, or other database rows were changed or deleted during this request; no migration was necessary.
 

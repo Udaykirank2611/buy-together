@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react'
 import { api, categories, cities, useMarket } from '../data'
+import { interestsRequirePhone, profileContactSchema } from '../auth/validation'
 import {
   Busy,
   Dialog,
@@ -127,8 +128,10 @@ export function Profile() {
     [city, setCity] = useState(p.city),
     [state, setState] = useState(p.state),
     [interests, setInterests] = useState(p.interests),
+    [phone, setPhone] = useState(typeof p.preferences.contact_phone === 'string' ? p.preferences.contact_phone : ''),
     [avatar, setAvatar] = useState(p.avatar),
     [error, setError] = useState('')
+  const requiresPhone = interestsRequirePhone(interests)
   return (
     <>
       <Heading
@@ -174,6 +177,11 @@ export function Profile() {
               setError('Enter at least two characters for your display name.')
               return
             }
+            const contact = profileContactSchema.safeParse({ interests, phone })
+            if (!contact.success) {
+              setError(contact.error.issues[0].message)
+              return
+            }
             setError('')
             await run(
               () =>
@@ -183,6 +191,7 @@ export function Profile() {
                   city,
                   interests,
                   avatar,
+                  preferences: { contact_phone: contact.data.phone },
                 }),
               'Profile updated',
             )
@@ -265,6 +274,19 @@ export function Profile() {
               </button>
             ))}
           </fieldset>
+          <Field
+            label={requiresPhone ? 'Mobile number (required)' : 'Mobile number (optional)'}
+            hint="Your number stays private. It’s required for car, bike and scooter interests."
+          >
+            <input
+              type="tel"
+              autoComplete="tel"
+              placeholder="e.g. 98765 43210"
+              required={requiresPhone}
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+            />
+          </Field>
           {error && (
             <p role="alert" className="bt-error">
               {error}

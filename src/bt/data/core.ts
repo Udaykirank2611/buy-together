@@ -106,8 +106,9 @@ export const api = {
     }),
   async join(kind: Kind, id: string, phone?: string) {
     if (kind === 'offer') return api.joinOffer(id, 1)
-    const contact = kind === 'group' && phone !== undefined
-      ? { phone: normalizeCarPhone(phone) }
+    const group = snapshot().groups.find((item) => item.id === id)
+    const contact = (group && isVehicleCategory(group.category)) || phone !== undefined
+      ? { phone: normalizeCarPhone(phone ?? '') }
       : {}
     await change('join', { kind, id, ...contact }, (s) =>
       changeMembership(s, kind, id, true, contact.phone),
@@ -156,10 +157,10 @@ export const api = {
   updateProfile: (p: Partial<Profile>) =>
     change('profile', profileFields(p), (s, user) => {
       if (p.name != null && !p.name.trim()) throw new Error('Name is required.')
-      Object.assign(
-        s.profiles.find((p) => p.id === user)!,
-        profileFields(p),
-      )
+      const current = s.profiles.find((profile) => profile.id === user)!
+      const fields = profileFields(p)
+      if (p.preferences) fields.preferences = { ...current.preferences, ...p.preferences }
+      Object.assign(current, fields)
     }),
   updatePreferences: (p: Record<string, unknown>) =>
     change('preferences', p, (s, user) => {

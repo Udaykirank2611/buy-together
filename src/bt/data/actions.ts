@@ -3,6 +3,7 @@ import { defaultImage } from './seed'
 import type { DemoStore } from './seed'
 import { assertJoin, quoteExpiry, validateListing } from './domain'
 import { normalizeCarPhone, validatedCarFields } from './carFields'
+import { isVehicleCategory } from './groupCategories'
 import { remainingOfferPieces, validateOfferPieces } from './offerPieces'
 import type {
   Group,
@@ -37,7 +38,7 @@ export function changeMembership(
       if (currentMembers.includes(actor)) return
       validateOfferPieces(pieces, remainingOfferPieces(listing as Offer))
     }
-    const contact = group && listing.category === 'Cars'
+    const contact = group && isVehicleCategory(listing.category)
       ? normalizeCarPhone(phone ?? '')
       : null
     const updatingContact = contact !== null && currentMembers.includes(actor)

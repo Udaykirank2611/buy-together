@@ -17,7 +17,7 @@ import { api, calculateSavings, money, quoteExpiry, useMarket } from '../data'
 import { groupQuestions, isVehicleCategory } from '../data/groupCategories'
 import type { Group, Kind, Quote } from '../data/types'
 import { OfferInterestLink } from '../components/OfferInterestLink'
-import { CarInterestDialog } from './CarInterestDialog'
+import { VehicleInterestDialog } from './VehicleInterestDialog'
 import { offerPiecePrice, remainingOfferPieces } from '../data/offerPieces'
 import { offerReviewLabel } from '../data/offerReview'
 import { Button } from '@/components/ui/button'
@@ -235,7 +235,7 @@ export function Details({ kind }: { kind: Kind }) {
   const isOffer = 'totalPrice' in item,
     joined = (isOffer ? m.joinedOffers : m.joinedGroups).includes(id),
     saved = (isOffer ? m.savedOffers : m.savedGroups).includes(id)
-  const car = !isOffer && item.category === 'Cars' ? item : null
+  const vehicle = !isOffer && isVehicleCategory(item.category) ? item : null
   function setInterestOpen(open: boolean) {
     setParams((current) => {
       if (open) current.set('interest', '1')
@@ -418,14 +418,14 @@ export function Details({ kind }: { kind: Kind }) {
             <button
               className={isOffer ? 'bt-btn' : 'bt-btn bt-primary'}
               disabled={busy || !available(item)}
-              aria-haspopup={car ? 'dialog' : undefined}
+              aria-haspopup={vehicle ? 'dialog' : undefined}
               onClick={() => {
-                if (car) setInterestOpen(true)
+                if (vehicle) setInterestOpen(true)
                 else void run(() => api.join(kind, id), 'You joined this ' + kind)
               }}
             >
               {available(item)
-                ? car ? 'Interested' : 'Join ' + (isOffer ? 'offer' : 'group')
+                ? vehicle ? 'Interested' : 'Join ' + (isOffer ? 'offer' : 'group')
                 : 'No open spots'}{' '}
               <ArrowRight size={16} />
             </button>
@@ -584,8 +584,13 @@ export function Details({ kind }: { kind: Kind }) {
           }}>Remove buyer</Button>
         </div>
       </Dialog>}
-      {car && !joined && available(car) && params.get('interest') === '1' && (
-        <CarInterestDialog key={car.id} car={car} close={() => setInterestOpen(false)} />
+      {vehicle && !joined && available(vehicle) && params.get('interest') === '1' && (
+        <VehicleInterestDialog
+          key={vehicle.id}
+          group={vehicle}
+          savedPhone={m.user?.preferences?.contact_phone}
+          close={() => setInterestOpen(false)}
+        />
       )}
       {leave && (
         <Dialog

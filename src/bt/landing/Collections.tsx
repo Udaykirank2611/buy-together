@@ -24,6 +24,7 @@ import {
   useMarket,
 } from '../data'
 import type { Group, Offer } from '../data'
+import { isVehicleCategory } from '../data/groupCategories'
 import { OfferInterestLink } from '../components/OfferInterestLink'
 import { remainingOfferPieces } from '../data/offerPieces'
 import {
@@ -202,7 +203,7 @@ function GroupCard({ g }: { g: Group }) {
   const to = '/dashboard/groups/' + g.id
   const { joinedGroups } = useMarket()
   const canJoin = availability(g) && !joinedGroups.includes(g.id)
-  const carInterest = canJoin && g.category === 'Cars'
+  const vehicleInterest = canJoin && isVehicleCategory(g.category)
   return (
     <article className="bt-listing bt-group-listing">
       <div className="bt-listing-image">
@@ -243,8 +244,8 @@ function GroupCard({ g }: { g: Group }) {
             {g.windowDays} days
           </span>
         </div>
-        <Link className="bt-card-action" to={carInterest ? to + '?interest=1' : to}>
-          {carInterest ? 'Interested' : canJoin ? 'Join group' : 'View group'}
+        <Link className="bt-card-action" to={vehicleInterest ? to + '?interest=1' : to}>
+          {vehicleInterest ? 'Interested' : canJoin ? 'Join group' : 'View group'}
           <ArrowRight size={15} />
         </Link>
       </div>

@@ -5,7 +5,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../data/core', () => ({
   api: { updateProfile: mocks.updateProfile },
   client: { auth: { signInWithOAuth: mocks.signInWithOAuth } },
-  refresh: mocks.refresh, demoLogin: vi.fn(), demoSignup: vi.fn(),
+  refresh: mocks.refresh,
 }))
 import { finishOnboarding, googleLogin } from './service'
 import { oauthReturnKey } from './oauth'

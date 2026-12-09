@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react'
 import { ArrowUpRight, ChevronLeft, ChevronRight, Search } from 'lucide-react'
 import { Link } from '@/bt/router'
 import type { Market } from '../data/types'
-import { groupQuestions } from '../data/groupCategories'
+import { groupQuestions, isVehicleCategory } from '../data/groupCategories'
+import { VehicleInterests } from './CarManagementDialogs'
 import { dateLabel } from './Analytics'
 import { Dialog, type Task } from './Dialogs'
 import { ProductImage } from '../dashboard/Marketplace'
@@ -291,9 +292,13 @@ export function Registry({
   const [search, setSearch] = useState(''),
     [status, setStatus] = useState(''),
     [page, setPage] = useState(0),
-    [view, setView] = useState<string | null>(null)
+    [view, setView] = useState<string | null>(null),
+    [buyerView, setBuyerView] = useState<string | null>(null)
   const rows = useMemo(() => makeRows(section, market), [section, market]),
     selected = rows.find((r) => r.id === view)
+  const vehicle = section === 'groups' && selected
+    ? market.groups.find((group) => group.id === selected.id && isVehicleCategory(group.category))
+    : undefined
   const filtered = rows
     .filter(
       (r) =>
@@ -423,11 +428,18 @@ export function Registry({
           </div>
         </div>
       </section>
-      {selected && (
+      {vehicle && buyerView === vehicle.id ? (
+        <VehicleInterests group={vehicle} onBack={() => setBuyerView(null)} />
+      ) : selected && (
         <Dialog title={selected.title} close={() => setView(null)}>
           <p>
             {selected.sub} · {selected.status}
           </p>
+          {vehicle && (
+            <button type="button" className="ad-btn" onClick={() => setBuyerView(vehicle.id)}>
+              Interested buyers
+            </button>
+          )}
           {section === 'offers' && market.offers.filter((o) => o.id === selected.id).map((o) => <ProductImage key={o.id} listing={o} className="aspect-[4/3] w-full overflow-hidden bg-muted [&_img]:h-full [&_img]:w-full [&_img]:object-contain" />)}
           <dl className="ad-fields">
             {selected.fields.map(([k, v]) => (

@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
-  identitySchema,
-  preferenceSchema,
+  onboardingSchema,
+  profileContactSchema,
   safeNext,
-  signupPasswordSchema,
 } from './validation'
 
 describe('account validation and return paths', () => {
@@ -29,41 +28,22 @@ describe('account validation and return paths', () => {
   ])('uses the dashboard for an unsafe return path', (value) => {
     expect(safeNext(value)).toBe('/dashboard')
   })
-  it('validates international phone, email, name and interests', () => {
-    expect(
-      identitySchema.parse({
-        name: ' Priya K ',
-        email: 'priya@example.com',
-        phone: '+91 98765 43210',
-      }).phone,
-    ).toBe('+919876543210')
-    expect(
-      identitySchema.safeParse({ name: 'P', email: 'bad', phone: '9876543210' })
-        .success,
-    ).toBe(false)
-    expect(
-      preferenceSchema.safeParse({
-        name: 'Priya',
-        city: 'Pune',
-        state: 'Maharashtra',
-        interests: [],
-      }).success,
-    ).toBe(false)
+  const buyer = { name: ' Priya K ', city: 'Pune', state: 'Maharashtra', locality: 'Baner', interests: [] }
+  it('accepts an omitted or blank phone without vehicle interests', () => {
+    expect(onboardingSchema.parse(buyer)).toMatchObject({ name: 'Priya K', phone: '' })
+    expect(profileContactSchema.parse({ interests: ['Fashion'], phone: ' ' }).phone).toBe('')
   })
-  it('requires matching passwords and consent', () => {
-    expect(
-      signupPasswordSchema.safeParse({
-        password: 'test-password!',
-        confirmation: 'different',
-        terms: true,
-      }).success,
-    ).toBe(false)
-    expect(
-      signupPasswordSchema.safeParse({
-        password: 'test-password!',
-        confirmation: 'test-password!',
-        terms: false,
-      }).success,
-    ).toBe(false)
+  it.each(['Cars', 'Bikes and Scooters'])('requires a valid phone for %s on onboarding and profile edits', (interest) => {
+    const interests = ['Fashion', interest]
+    expect(onboardingSchema.safeParse({ ...buyer, interests }).success).toBe(false)
+    expect(profileContactSchema.safeParse({ interests, phone: '' }).success).toBe(false)
+    expect(onboardingSchema.parse({ ...buyer, interests, phone: '98765 43210' }).phone).toBe('+919876543210')
+    expect(profileContactSchema.parse({ interests, phone: '+1 (202) 555-0148' }).phone).toBe('+12025550148')
+  })
+  it.each(['abc', '+91', '----'])('rejects a supplied invalid phone, even for nonvehicle interests', (phone) => {
+    expect(onboardingSchema.safeParse({ ...buyer, phone }).success).toBe(false)
+  })
+  it.each(['name', 'city', 'state', 'locality'])('requires a complete %s during onboarding', (field) => {
+    expect(onboardingSchema.safeParse({ ...buyer, [field]: ' ' }).success).toBe(false)
   })
 })

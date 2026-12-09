@@ -5,7 +5,7 @@ import { api } from "../data/core";
 import { money } from "../data/domain";
 import type { Group, GroupStatus, Market } from "../data/types";
 import { Dialog, quoteTask, type Task } from "./Dialogs";
-import { CarEditor, CarInterests } from "./CarManagementDialogs";
+import { CarEditor, VehicleInterests } from "./CarManagementDialogs";
 import "./cars.css";
 
 const statuses: GroupStatus[] = [
@@ -82,7 +82,7 @@ function CarDetails({
     );
   }
   if (view === "buyers") {
-    return <CarInterests group={group} onBack={() => setView("details")} />;
+    return <VehicleInterests group={group} onBack={() => setView("details")} />;
   }
 
   return (

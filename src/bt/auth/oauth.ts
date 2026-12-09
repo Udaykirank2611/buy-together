@@ -1,5 +1,5 @@
 import type { SupabaseClient, User } from '@supabase/supabase-js'
-import { safeNext } from './validation'
+import { interestsRequirePhone, profileContactSchema, safeNext } from './validation'
 import type { Profile } from '../data/types'
 
 export const oauthReturnKey = 'buytogether.oauth.return'
@@ -26,6 +26,9 @@ export function callbackProblem(search: string, hash: string) {
 }
 
 export function profileComplete(profile: Profile, user: User) {
+  if (interestsRequirePhone(profile.interests) && !profileContactSchema.safeParse({
+    interests: profile.interests, phone: profile.preferences.contact_phone,
+  }).success) return false
   return Boolean(
     profile.name.trim() && profile.city.trim() && profile.state.trim() &&
     (profile.preferences['onboarding_complete'] === true || user.user_metadata['onboarding_complete'] === true),

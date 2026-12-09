@@ -32,7 +32,7 @@ import {
 import type { Group, Kind, Listing, Offer } from '../data/types'
 import { groupQuestions, isVehicleCategory } from '../data/groupCategories'
 import { OfferInterestLink } from '../components/OfferInterestLink'
-import { CarInterestDialog } from './CarInterestDialog'
+import { VehicleInterestDialog } from './VehicleInterestDialog'
 import { remainingOfferPieces } from '../data/offerPieces'
 import { isOfferUnderReview, offerReviewLabel } from '../data/offerReview'
 import { ReviewImage } from '../components/ReviewImage'
@@ -106,7 +106,7 @@ export function ListingCard({
         )
       : null
   const canJoin = available(item) && !joined
-  const car = !isOffer && item.category === 'Cars' ? item : null
+  const vehicle = !isOffer && isVehicleCategory(item.category) ? item : null
   const details = (
     <Link to={detailLink(kind, item.id)}>
       View details <ArrowRight size={14} />
@@ -212,9 +212,9 @@ export function ListingCard({
           {isOffer ? details : <button
             disabled={busy || !canJoin}
             className="bt-btn bt-small"
-            aria-haspopup={car ? 'dialog' : undefined}
+            aria-haspopup={vehicle ? 'dialog' : undefined}
             onClick={() => {
-              if (car) {
+              if (vehicle) {
                 setShowInterest(true)
                 return
               }
@@ -231,7 +231,7 @@ export function ListingCard({
             ) : canJoin ? (
               isOffer ? (
                 'Join offer'
-              ) : car ? (
+              ) : vehicle ? (
                 'Interested'
               ) : (
                 'Join group'
@@ -242,8 +242,12 @@ export function ListingCard({
           </button>}
         </div>
       </div>
-      {car && showInterest && (
-        <CarInterestDialog car={car} close={() => setShowInterest(false)} />
+      {vehicle && showInterest && (
+        <VehicleInterestDialog
+          group={vehicle}
+          savedPhone={m.user?.preferences?.contact_phone}
+          close={() => setShowInterest(false)}
+        />
       )}
     </article>
   )

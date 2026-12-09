@@ -168,7 +168,7 @@ export function CarEditor({
   );
 }
 
-export function CarInterests({ group, onBack }: { group: Group; onBack: () => void }) {
+export function VehicleInterests({ group, onBack }: { group: Group; onBack: () => void }) {
   const [buyers, setBuyers] = useState<CarInterest[] | null>(null);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
@@ -239,7 +239,7 @@ export function CarInterests({ group, onBack }: { group: Group; onBack: () => vo
       )}
       <div className="ad-dialog-actions">
         <button type="button" className="ad-btn" onClick={onBack}>
-          Back to car details
+          Back to {group.category === "Cars" ? "car" : "group"} details
         </button>
       </div>
     </Dialog>

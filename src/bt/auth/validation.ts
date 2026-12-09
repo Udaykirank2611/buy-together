@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { isVehicleCategory } from '../data/groupCategories'
 
 export const cityStates: Record<string, string> = {
   Hyderabad: 'Telangana',
@@ -39,11 +40,6 @@ export function safeNext(value: string | null) {
   return value
 }
 
-export const emailSchema = z
-  .string()
-  .trim()
-  .email('Enter a valid email address.')
-  .max(254)
 export const phoneSchema = z
   .string()
   .transform((v) => v.replace(/[\s()-]/g, ''))
@@ -55,40 +51,33 @@ export const phoneSchema = z
         'Include your country code, for example +91 98765 43210.',
       ),
   )
-export const identitySchema = z.object({
+export function interestsRequirePhone(interests: readonly string[]) {
+  return interests.some(isVehicleCategory)
+}
+
+const contactFields = {
+  interests: z.array(z.string()).max(12),
+  phone: z.string().trim().default('').transform((value) => {
+    const digits = value.replace(/[\s()-]/g, '')
+    return /^\d{10}$/.test(digits) ? '+91' + digits : digits || value
+  }).refine((value) => value === '' || phoneSchema.safeParse(value).success, {
+    message: 'Enter a 10-digit Indian phone number or include your country code.',
+  }),
+}
+
+function hasRequiredPhone({ interests, phone }: { interests: string[]; phone: string }) {
+  return !interestsRequirePhone(interests) || Boolean(phone)
+}
+const requiredPhoneError = {
+  message: 'Add a mobile number to select cars, bikes or scooters as an interest.',
+  path: ['phone'],
+}
+
+export const profileContactSchema = z.object(contactFields).refine(hasRequiredPhone, requiredPhoneError)
+export const onboardingSchema = z.object({
+  ...contactFields,
   name: z.string().trim().min(2, 'Enter your full name.').max(80),
-  email: emailSchema,
-  phone: phoneSchema,
-})
-export const preferenceSchema = z.object({
-  name: identitySchema.shape.name,
   city: z.string().trim().min(2, 'Choose your city.').max(80),
   state: z.string().trim().min(2, 'Enter your state.').max(80),
-  interests: z
-    .array(z.string())
-    .min(1, 'Pick at least one shopping interest.')
-    .max(12),
-})
-export const passwordSchema = z
-  .string()
-  .min(10, 'Use at least 10 characters.')
-  .max(128, 'Use 128 characters or fewer.')
-export const onboardingSchema = preferenceSchema.extend({
-  phone: phoneSchema,
   locality: z.string().trim().min(2, 'Enter your locality.').max(120),
-  interests: z.array(z.string()).max(12),
-})
-export const signupPasswordSchema = z
-  .object({
-    password: passwordSchema,
-    confirmation: z.string(),
-    terms: z.boolean(),
-  })
-  .refine((v) => v.password === v.confirmation, {
-    message: 'The passwords must match.',
-    path: ['confirmation'],
-  })
-  .refine((v) => v.terms, {
-    message: 'Review and accept the community terms to continue.',
-    path: ['terms'],
-  })
+}).refine(hasRequiredPhone, requiredPhoneError)

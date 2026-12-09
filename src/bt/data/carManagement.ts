@@ -2,6 +2,7 @@ import { adminMutation } from "./core";
 import { client, isDemo } from "./store";
 import { demoActor, demoAdmin, storedDemo } from "./demo";
 import { validatedCarFields, type CarEditFields } from "./carFields";
+import { isVehicleCategory } from "./groupCategories";
 
 export { normalizeCarPhone, type CarEditFields } from "./carFields";
 
@@ -37,8 +38,8 @@ export async function loadCarInterests(groupId: string): Promise<CarInterest[]> 
   if (!isDemo) throw new Error("Complete the backend configuration.");
   const db = storedDemo();
   if (!demoAdmin(demoActor(db))) throw new Error("Administrator access required.");
-  if (!db.groups.some((g) => g.id === groupId && g.category === "Cars"))
-    throw new Error("Car group unavailable.");
+  if (!db.groups.some((g) => g.id === groupId && isVehicleCategory(g.category)))
+    throw new Error("Vehicle group unavailable.");
   const profiles = new Map(db.profiles.map((profile) => [profile.id, profile]));
   const phones = new Map(
     db.carInterestContacts.filter((c) => c.groupId === groupId).map((c) => [c.userId, c.phone]),

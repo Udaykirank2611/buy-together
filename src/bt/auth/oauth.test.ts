@@ -37,11 +37,16 @@ describe('Google OAuth rules', () => {
   it('preserves completion for existing signup profiles', () => {
     expect(profileComplete({ ...profile, state: 'Telangana' }, { ...user, user_metadata: { onboarding_complete: true } })).toBe(true)
   })
-  it('requires a mobile number and locality but allows no optional interests', () => {
+  it('requires locality and allows a blank mobile number for general onboarding', () => {
     const input = { name: 'Google Buyer', city: 'Hyderabad', state: 'Telangana', phone: '+91 98765 43210', locality: 'Kondapur', interests: [] }
     expect(onboardingSchema.parse(input).phone).toBe('+919876543210')
-    expect(onboardingSchema.safeParse({ ...input, phone: '' }).success).toBe(false)
+    expect(onboardingSchema.safeParse({ ...input, phone: '' }).success).toBe(true)
     expect(onboardingSchema.safeParse({ ...input, locality: '' }).success).toBe(false)
+  })
+  it.each(['Cars', 'Bikes and Scooters'])('asks returning buyers interested in %s for a missing phone number', (category) => {
+    const buyer = { ...profile, state: 'Telangana', interests: [category], preferences: { onboarding_complete: true } }
+    expect(profileComplete(buyer, user)).toBe(false)
+    expect(profileComplete({ ...buyer, preferences: { ...buyer.preferences, contact_phone: '+919876543210' } }, user)).toBe(true)
   })
   it('handles cancellation and does not expose provider error descriptions', () => {
     expect(callbackProblem('?error=access_denied', '')).toContain('cancelled')
