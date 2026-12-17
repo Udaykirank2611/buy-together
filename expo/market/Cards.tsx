@@ -1,0 +1,176 @@
+import { useRef, useState, type ComponentRef } from "react";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
+import { type Listing, listingKey, available } from "./listings";
+import { useMarket } from "./Market";
+import { useSession } from "./session";
+import { login, openListing } from "./navigation";
+import { Text, Icon, colors, Photo, money } from "./ui";
+
+function Bookmark({ item, overlay = false, report }: { item: Listing; overlay?: boolean; report: (value: string) => void }) {
+  const { saved, toggleSave } = useMarket();
+  const { user } = useSession();
+  const [busy, setBusy] = useState(false);
+  const selected = saved.has(listingKey(item));
+  async function toggle() {
+    if (!user) return login();
+    setBusy(true);
+    report("");
+    try {
+      await toggleSave(item);
+    } catch (cause) {
+      report(cause instanceof Error ? cause.message : "Couldn’t save this listing.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={(selected ? "Unsave " : "Save ") + item.title}
+      accessibilityState={{ selected, busy }} disabled={busy} onPress={toggle}
+      hitSlop={5} style={[s.bookmark, overlay && s.overlayBookmark]}>
+      {busy ? <ActivityIndicator color={colors.blue} /> :
+        <Icon name="bookmark" size={22} filled={selected} color={selected ? colors.blue : colors.ink} />}
+    </Pressable>
+  );
+}
+
+function label(item: Listing) {
+  if (item.type === "room") return item.kind === "have_room" ? "Room available" : "Room wanted";
+  return item.type === "offer" ? "Split offer" : "Group buy";
+}
+
+function price(item: Listing) {
+  if (item.type === "room") return (item.kind === "need_room" ? "Up to " : "") + money(item.monthly) + " / month";
+  if (item.type === "offer") return money(item.piecePrice) + " each";
+  if (item.targetDiscount > 0) return money(item.targetDiscount) + " target discount";
+  return item.budget > 0 ? money(item.budget) + " budget" : "Price on request";
+}
+
+function activity(item: Listing) {
+  if (!available(item)) return "Unavailable";
+  if (item.type === "room") return [item.locality, item.city].filter(Boolean).join(", ");
+  if (item.type === "group") return item.joined + " of " + item.capacity + " buyers";
+  return item.pieces - item.piecesClaimed + " of " + item.pieces + " left";
+}
+
+export function Spotlight({ items, report }: { items: Listing[]; report: (message: string) => void }) {
+  const { width: screen } = useWindowDimensions();
+  const width = Math.min(screen, 680) - 36;
+  const [index, setIndex] = useState(0);
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  return <View style={s.spotlight}>
+    <ScrollView ref={scroll} horizontal pagingEnabled showsHorizontalScrollIndicator={false}
+      style={{ width }} decelerationRate="fast" scrollEventThrottle={40}
+      onScroll={({ nativeEvent }) => setIndex(Math.round(nativeEvent.contentOffset.x / width))}>
+      {items.map(item => (
+        <View key={listingKey(item)} style={[s.hero, { width, height: Math.min(300, Math.round(width * 0.65)) }]}>
+          <Pressable onPress={() => openListing(item)} accessibilityRole="button" accessibilityLabel={item.title + ", " + price(item)}
+            style={StyleSheet.absoluteFill}>
+            <Photo style={StyleSheet.absoluteFill} type={item.type} uri={item.type === "room" ? item.photos[0] : item.image} />
+            <LinearGradient colors={["#06152E00", "#06152E28", "#06152EE6"]} locations={[0, 0.38, 1]} style={StyleSheet.absoluteFill} />
+            <View style={s.heroTag}>
+              <Icon name={item.type === "offer" ? "sell" : "group"} color="white" size={16} filled />
+              <Text weight="bold" style={s.tagText}>{label(item)}</Text>
+            </View>
+            <View style={s.heroText}>
+              <View style={s.flex}>
+                <Text weight="heading" style={s.heroTitle} numberOfLines={1}>{item.title}</Text>
+                <Text weight="medium" numberOfLines={1} style={s.heroSubtitle}>{price(item)}</Text>
+              </View>
+              <View style={s.roundArrow}><Icon name="arrow_forward" color="white" size={21} /></View>
+            </View>
+          </Pressable>
+          <Bookmark overlay item={item} report={report} />
+        </View>
+      ))}
+    </ScrollView>
+    {items.length > 1 && <View style={s.dots}>
+      {items.map((item, i) => <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={"Show " + item.title}
+        hitSlop={6} onPress={() => scroll.current?.scrollTo({ x: i * width, animated: true })} style={[s.dot, i === index && s.active]} />)}
+    </View>}
+  </View>;
+}
+
+export function ListingRow({ item, report }: { item: Listing; report: (message: string) => void }) {
+  const joined = useMarket().joined.has(listingKey(item));
+  if (item.type === "room") {
+    const wanted = item.kind === "need_room";
+    const facts = [item.propertyType, item.bhk, item.roomType].filter(Boolean).join("  ·  ");
+    return (
+      <View style={s.roomCard}>
+        <Pressable accessibilityRole="button" onPress={() => openListing(item)}>
+          {!wanted && item.photos.length > 0 && <Photo type="room" uri={item.photos[0]} style={s.roomPhoto} />}
+          <View style={s.roomContent}>
+            <View style={s.roomLabel}>
+              <Icon name={wanted ? "person_search" : "home"} size={20} color={colors.blue} />
+              <Text weight="bold" style={s.type}>{label(item)}</Text>
+            </View>
+            <Text weight="heading" numberOfLines={2} style={s.roomTitle}>{item.title}</Text>
+            <View style={s.meta}>
+              <Icon name="location_on" size={17} color={colors.muted} />
+              <Text style={s.caption}>{activity(item)}</Text>
+            </View>
+            {!!facts && <Text numberOfLines={2} style={s.roomFacts}>{facts}</Text>}
+            <View style={s.roomFooter}>
+              <Text weight="bold" style={s.roomPrice}>{price(item)}</Text>
+              <Icon name="arrow_forward" color={colors.blue} size={21} />
+            </View>
+          </View>
+        </Pressable>
+        <Bookmark item={item} report={report} overlay />
+      </View>
+    );
+  }
+  return <View style={s.row}>
+    <Pressable accessibilityRole="button" style={({ pressed }) => [s.open, pressed && { opacity: 0.7 }]}
+      onPress={() => openListing(item)}>
+      <Photo style={s.thumb} type={item.type} uri={item.image} />
+      <View style={s.info}>
+        <Text weight="bold" numberOfLines={1} style={[s.type, item.type === "offer" && { color: colors.green }]}>
+          {joined ? "Joined" : label(item)}{item.city ? "  ·  " + item.city : ""}
+        </Text>
+        <Text weight="bold" numberOfLines={1} style={s.name}>{item.title}</Text>
+        <Text weight="medium" numberOfLines={1} style={s.price}>{price(item)}</Text>
+        <View style={s.meta}>
+          <Icon name={item.type === "offer" ? "inventory_2" : "group"} size={16} color={colors.muted} />
+          <Text numberOfLines={1} style={s.caption}>{activity(item)}</Text>
+        </View>
+      </View>
+    </Pressable>
+    <Bookmark item={item} report={report} />
+  </View>;
+}
+
+const s = StyleSheet.create({
+  flex: { flex: 1 },
+  spotlight: { marginHorizontal: 18, marginTop: 18 },
+  hero: { borderRadius: 22, overflow: "hidden", backgroundColor: colors.soft },
+  heroTag: { position: "absolute", left: 14, top: 14, flexDirection: "row", gap: 5, alignItems: "center", backgroundColor: colors.blue, paddingHorizontal: 11, paddingVertical: 6, borderRadius: 18 },
+  tagText: { fontSize: 12, color: "white" },
+  heroText: { position: "absolute", bottom: 17, left: 18, right: 17, flexDirection: "row", alignItems: "center", gap: 8 },
+  heroTitle: { fontSize: 24, color: "white", letterSpacing: -0.65 },
+  heroSubtitle: { color: "#F0F5FF", fontSize: 14 },
+  roundArrow: { borderRadius: 24, width: 40, height: 40, borderColor: "#FFFFFF90", borderWidth: 1.2, alignItems: "center", justifyContent: "center", backgroundColor: "#FFFFFF22" },
+  bookmark: { position: "absolute", right: -6, top: 7, width: 38, height: 38, alignItems: "center", justifyContent: "center" },
+  overlayBookmark: { top: 13, right: 13, borderRadius: 20, backgroundColor: "#FFFFFFF5" },
+  dots: { marginTop: 13, flexDirection: "row", gap: 7, alignSelf: "center" },
+  dot: { backgroundColor: "#D6DEEC", height: 6, width: 6, borderRadius: 8 },
+  active: { backgroundColor: colors.blue, width: 20 },
+  row: { position: "relative", marginHorizontal: 18, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
+  roomCard: { marginHorizontal: 18, marginTop: 16, borderWidth: 1, borderRadius: 21, borderColor: colors.line, overflow: "hidden" },
+  roomPhoto: { width: "100%", aspectRatio: 1.8 },
+  roomContent: { padding: 18, gap: 7 },
+  roomLabel: { flexDirection: "row", alignItems: "center", gap: 6 },
+  roomTitle: { fontSize: 19, letterSpacing: -0.6, lineHeight: 26, paddingRight: 18 },
+  roomFacts: { color: colors.muted, fontSize: 14, marginTop: 5 },
+  roomFooter: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", borderTopWidth: 1, borderColor: colors.line, paddingTop: 15, marginTop: 9 },
+  roomPrice: { color: colors.blue, fontSize: 16, flexShrink: 1 },
+  open: { flexDirection: "row", alignItems: "center", gap: 13, paddingVertical: 15 },
+  thumb: { width: "30%", maxWidth: 144, aspectRatio: 1.04, borderRadius: 15 },
+  info: { flex: 1, gap: 3 },
+  type: { color: colors.blue, fontSize: 12, marginRight: 30 },
+  name: { color: colors.ink, letterSpacing: -0.45, fontSize: 17, marginRight: 22 },
+  price: { color: colors.ink, fontSize: 13 },
+  meta: { marginTop: 2, flexDirection: "row", alignItems: "center", gap: 4 },
+  caption: { fontSize: 12, flexShrink: 1, color: colors.muted },
+});

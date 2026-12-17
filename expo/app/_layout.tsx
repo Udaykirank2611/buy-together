@@ -2,6 +2,10 @@
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import "../global.css";
 import Constants from "expo-constants";
+import { useFonts } from "expo-font";
+import { fonts } from "@/market/ui";
+import { SessionProvider } from "@/market/session";
+import { MarketProvider } from "@/market/Market";
 import { Stack, ThemeProvider } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { colorScheme } from "nativewind";
@@ -55,6 +59,7 @@ export const unstable_settings = {
 };
 
 export default function RootLayout() {
+  const [fontsReady, fontError] = useFonts(fonts);
   const scheme = useAppColorScheme();
   const entranceReady = useEntranceReady();
 
@@ -71,7 +76,7 @@ export default function RootLayout() {
   }, [scheme]);
 
   // A few milliseconds on Android and web, while storage answers which screens have had their entrance.
-  if (!entranceReady) return null;
+  if (!entranceReady || (!fontsReady && !fontError)) return null;
 
   return (
     // Native gesture components need this root, and Expo Router does not provide it.
@@ -84,15 +89,14 @@ export default function RootLayout() {
                 <LovablePreviewTextSelection />
                 <ReduceMotionSync />
                 <OSBridge />
-                <StatusBar style="auto" />
-                <ExpandHost>
-                  <Stack
-                    screenOptions={{
-                      headerShown: false,
-                      ...platformStackOptions,
-                    }}
-                  />
-                </ExpandHost>
+                <StatusBar style="dark" />
+                <SessionProvider>
+                  <MarketProvider>
+                    <ExpandHost>
+                      <Stack screenOptions={{ headerShown: false, ...platformStackOptions }} />
+                    </ExpandHost>
+                  </MarketProvider>
+                </SessionProvider>
                 <ToastHost />
               </ThemeProvider>
             </LovableSimulatorGuard>

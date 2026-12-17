@@ -1,6 +1,20 @@
 const { getDefaultConfig } = require("expo/metro-config");
 const { withNativeWind } = require("nativewind/metro");
 
+// Device builds can supply their own Expo settings. A plain Git checkout
+// uses the same two public client values as the marketplace.
+const fs = require("node:fs");
+const path = require("node:path");
+const { parseEnv } = require("node:util");
+const sharedEnv = path.resolve(__dirname, "../.env");
+if (!process.env.EXPO_PUBLIC_SUPABASE_URL && !process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY && fs.existsSync(sharedEnv)) {
+  const shared = parseEnv(fs.readFileSync(sharedEnv, "utf8"));
+  if (shared.VITE_SUPABASE_URL && shared.VITE_SUPABASE_PUBLISHABLE_KEY) {
+    process.env.EXPO_PUBLIC_SUPABASE_URL = shared.VITE_SUPABASE_URL;
+    process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY = shared.VITE_SUPABASE_PUBLISHABLE_KEY;
+  }
+}
+
 const config = getDefaultConfig(__dirname);
 
 // 3D: self-contained binary glTF models and HDR environment maps ship as assets.
@@ -16,8 +30,6 @@ config.resolver.resolveRequest = (context, moduleName, platform) =>
 // unset (e.g. an exported project), Metro keeps its default tmpdir cache.
 if (process.env.METRO_CACHE_ROOT) {
   const crypto = require("crypto");
-  const fs = require("fs");
-  const path = require("path");
   const { FileStore } = require("metro-cache");
   const root = process.env.METRO_CACHE_ROOT;
   // The platform invalidates Metro by deleting node_modules/.cache/metro; the
