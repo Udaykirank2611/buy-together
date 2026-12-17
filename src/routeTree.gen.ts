@@ -21,6 +21,13 @@ import { Route as AuthResetRouteImport } from './routes/auth.reset'
 import { Route as DashboardSplatRouteImport } from './routes/dashboard.$'
 import { Route as RoomsIndexRouteImport } from './routes/rooms.index'
 import { Route as RoomsSplatRouteImport } from './routes/rooms.$'
+import { Route as ApiPublicGroupsRouteImport } from './routes/api/public/groups'
+import { Route as ApiPublicOffersRouteImport } from './routes/api/public/offers'
+import { Route as ApiPublicRoomsRouteImport } from './routes/api/public/rooms'
+import { Route as ApiPublicVersionRouteImport } from './routes/api/public/version'
+import { Route as ApiPublicGroupsIdRouteImport } from './routes/api/public/groups.$id'
+import { Route as ApiPublicOffersIdRouteImport } from './routes/api/public/offers.$id'
+import { Route as ApiPublicRoomsIdRouteImport } from './routes/api/public/rooms.$id'
 import { Route as ApiPublicMediaBucketSplatRouteImport } from './routes/api/public/media.$bucket.$'
 
 const IndexRoute = IndexRouteImport.update({
@@ -83,6 +90,41 @@ const RoomsSplatRoute = RoomsSplatRouteImport.update({
   path: '/rooms/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicGroupsRoute = ApiPublicGroupsRouteImport.update({
+  id: '/api/public/groups',
+  path: '/api/public/groups',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicOffersRoute = ApiPublicOffersRouteImport.update({
+  id: '/api/public/offers',
+  path: '/api/public/offers',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicRoomsRoute = ApiPublicRoomsRouteImport.update({
+  id: '/api/public/rooms',
+  path: '/api/public/rooms',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicVersionRoute = ApiPublicVersionRouteImport.update({
+  id: '/api/public/version',
+  path: '/api/public/version',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicGroupsIdRoute = ApiPublicGroupsIdRouteImport.update({
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => ApiPublicGroupsRoute,
+} as any)
+const ApiPublicOffersIdRoute = ApiPublicOffersIdRouteImport.update({
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => ApiPublicOffersRoute,
+} as any)
+const ApiPublicRoomsIdRoute = ApiPublicRoomsIdRouteImport.update({
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => ApiPublicRoomsRoute,
+} as any)
 const ApiPublicMediaBucketSplatRoute =
   ApiPublicMediaBucketSplatRouteImport.update({
     id: '/api/public/media/$bucket/$',
@@ -103,6 +145,13 @@ export interface FileRoutesByFullPath {
   '/dashboard/$': typeof DashboardSplatRoute
   '/rooms/$': typeof RoomsSplatRoute
   '/rooms/': typeof RoomsIndexRoute
+  '/api/public/groups': typeof ApiPublicGroupsRouteWithChildren
+  '/api/public/offers': typeof ApiPublicOffersRouteWithChildren
+  '/api/public/rooms': typeof ApiPublicRoomsRouteWithChildren
+  '/api/public/version': typeof ApiPublicVersionRoute
+  '/api/public/groups/$id': typeof ApiPublicGroupsIdRoute
+  '/api/public/offers/$id': typeof ApiPublicOffersIdRoute
+  '/api/public/rooms/$id': typeof ApiPublicRoomsIdRoute
   '/api/public/media/$bucket/$': typeof ApiPublicMediaBucketSplatRoute
 }
 export interface FileRoutesByTo {
@@ -118,6 +167,13 @@ export interface FileRoutesByTo {
   '/dashboard/$': typeof DashboardSplatRoute
   '/rooms/$': typeof RoomsSplatRoute
   '/rooms': typeof RoomsIndexRoute
+  '/api/public/groups': typeof ApiPublicGroupsRouteWithChildren
+  '/api/public/offers': typeof ApiPublicOffersRouteWithChildren
+  '/api/public/rooms': typeof ApiPublicRoomsRouteWithChildren
+  '/api/public/version': typeof ApiPublicVersionRoute
+  '/api/public/groups/$id': typeof ApiPublicGroupsIdRoute
+  '/api/public/offers/$id': typeof ApiPublicOffersIdRoute
+  '/api/public/rooms/$id': typeof ApiPublicRoomsIdRoute
   '/api/public/media/$bucket/$': typeof ApiPublicMediaBucketSplatRoute
 }
 export interface FileRoutesById {
@@ -134,6 +190,13 @@ export interface FileRoutesById {
   '/dashboard/$': typeof DashboardSplatRoute
   '/rooms/$': typeof RoomsSplatRoute
   '/rooms/': typeof RoomsIndexRoute
+  '/api/public/groups': typeof ApiPublicGroupsRouteWithChildren
+  '/api/public/offers': typeof ApiPublicOffersRouteWithChildren
+  '/api/public/rooms': typeof ApiPublicRoomsRouteWithChildren
+  '/api/public/version': typeof ApiPublicVersionRoute
+  '/api/public/groups/$id': typeof ApiPublicGroupsIdRoute
+  '/api/public/offers/$id': typeof ApiPublicOffersIdRoute
+  '/api/public/rooms/$id': typeof ApiPublicRoomsIdRoute
   '/api/public/media/$bucket/$': typeof ApiPublicMediaBucketSplatRoute
 }
 export interface FileRouteTypes {
@@ -151,6 +214,13 @@ export interface FileRouteTypes {
     | '/dashboard/$'
     | '/rooms/$'
     | '/rooms/'
+    | '/api/public/groups'
+    | '/api/public/offers'
+    | '/api/public/rooms'
+    | '/api/public/version'
+    | '/api/public/groups/$id'
+    | '/api/public/offers/$id'
+    | '/api/public/rooms/$id'
     | '/api/public/media/$bucket/$'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -166,6 +236,13 @@ export interface FileRouteTypes {
     | '/dashboard/$'
     | '/rooms/$'
     | '/rooms'
+    | '/api/public/groups'
+    | '/api/public/offers'
+    | '/api/public/rooms'
+    | '/api/public/version'
+    | '/api/public/groups/$id'
+    | '/api/public/offers/$id'
+    | '/api/public/rooms/$id'
     | '/api/public/media/$bucket/$'
   id:
     | '__root__'
@@ -181,6 +258,13 @@ export interface FileRouteTypes {
     | '/dashboard/$'
     | '/rooms/$'
     | '/rooms/'
+    | '/api/public/groups'
+    | '/api/public/offers'
+    | '/api/public/rooms'
+    | '/api/public/version'
+    | '/api/public/groups/$id'
+    | '/api/public/offers/$id'
+    | '/api/public/rooms/$id'
     | '/api/public/media/$bucket/$'
   fileRoutesById: FileRoutesById
 }
@@ -197,6 +281,10 @@ export interface RootRouteChildren {
   DashboardSplatRoute: typeof DashboardSplatRoute
   RoomsSplatRoute: typeof RoomsSplatRoute
   RoomsIndexRoute: typeof RoomsIndexRoute
+  ApiPublicGroupsRoute: typeof ApiPublicGroupsRouteWithChildren
+  ApiPublicOffersRoute: typeof ApiPublicOffersRouteWithChildren
+  ApiPublicRoomsRoute: typeof ApiPublicRoomsRouteWithChildren
+  ApiPublicVersionRoute: typeof ApiPublicVersionRoute
   ApiPublicMediaBucketSplatRoute: typeof ApiPublicMediaBucketSplatRoute
 }
 
@@ -286,6 +374,55 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RoomsSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/groups': {
+      id: '/api/public/groups'
+      path: '/api/public/groups'
+      fullPath: '/api/public/groups'
+      preLoaderRoute: typeof ApiPublicGroupsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/offers': {
+      id: '/api/public/offers'
+      path: '/api/public/offers'
+      fullPath: '/api/public/offers'
+      preLoaderRoute: typeof ApiPublicOffersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/rooms': {
+      id: '/api/public/rooms'
+      path: '/api/public/rooms'
+      fullPath: '/api/public/rooms'
+      preLoaderRoute: typeof ApiPublicRoomsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/version': {
+      id: '/api/public/version'
+      path: '/api/public/version'
+      fullPath: '/api/public/version'
+      preLoaderRoute: typeof ApiPublicVersionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/groups/$id': {
+      id: '/api/public/groups/$id'
+      path: '/$id'
+      fullPath: '/api/public/groups/$id'
+      preLoaderRoute: typeof ApiPublicGroupsIdRouteImport
+      parentRoute: typeof ApiPublicGroupsRoute
+    }
+    '/api/public/offers/$id': {
+      id: '/api/public/offers/$id'
+      path: '/$id'
+      fullPath: '/api/public/offers/$id'
+      preLoaderRoute: typeof ApiPublicOffersIdRouteImport
+      parentRoute: typeof ApiPublicOffersRoute
+    }
+    '/api/public/rooms/$id': {
+      id: '/api/public/rooms/$id'
+      path: '/$id'
+      fullPath: '/api/public/rooms/$id'
+      preLoaderRoute: typeof ApiPublicRoomsIdRouteImport
+      parentRoute: typeof ApiPublicRoomsRoute
+    }
     '/api/public/media/$bucket/$': {
       id: '/api/public/media/$bucket/$'
       path: '/api/public/media/$bucket/$'
@@ -295,6 +432,42 @@ declare module '@tanstack/react-router' {
     }
   }
 }
+
+interface ApiPublicGroupsRouteChildren {
+  ApiPublicGroupsIdRoute: typeof ApiPublicGroupsIdRoute
+}
+
+const ApiPublicGroupsRouteChildren: ApiPublicGroupsRouteChildren = {
+  ApiPublicGroupsIdRoute: ApiPublicGroupsIdRoute,
+}
+
+const ApiPublicGroupsRouteWithChildren = ApiPublicGroupsRoute._addFileChildren(
+  ApiPublicGroupsRouteChildren,
+)
+
+interface ApiPublicOffersRouteChildren {
+  ApiPublicOffersIdRoute: typeof ApiPublicOffersIdRoute
+}
+
+const ApiPublicOffersRouteChildren: ApiPublicOffersRouteChildren = {
+  ApiPublicOffersIdRoute: ApiPublicOffersIdRoute,
+}
+
+const ApiPublicOffersRouteWithChildren = ApiPublicOffersRoute._addFileChildren(
+  ApiPublicOffersRouteChildren,
+)
+
+interface ApiPublicRoomsRouteChildren {
+  ApiPublicRoomsIdRoute: typeof ApiPublicRoomsIdRoute
+}
+
+const ApiPublicRoomsRouteChildren: ApiPublicRoomsRouteChildren = {
+  ApiPublicRoomsIdRoute: ApiPublicRoomsIdRoute,
+}
+
+const ApiPublicRoomsRouteWithChildren = ApiPublicRoomsRoute._addFileChildren(
+  ApiPublicRoomsRouteChildren,
+)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
@@ -309,6 +482,10 @@ const rootRouteChildren: RootRouteChildren = {
   DashboardSplatRoute: DashboardSplatRoute,
   RoomsSplatRoute: RoomsSplatRoute,
   RoomsIndexRoute: RoomsIndexRoute,
+  ApiPublicGroupsRoute: ApiPublicGroupsRouteWithChildren,
+  ApiPublicOffersRoute: ApiPublicOffersRouteWithChildren,
+  ApiPublicRoomsRoute: ApiPublicRoomsRouteWithChildren,
+  ApiPublicVersionRoute: ApiPublicVersionRoute,
   ApiPublicMediaBucketSplatRoute: ApiPublicMediaBucketSplatRoute,
 }
 export const routeTree = rootRouteImport

@@ -1,0 +1,647 @@
+{
+  "apiVersion": 1,
+  "unknownEnumValue": "__unknown__",
+  "operations": [
+    {
+      "name": "getGroup",
+      "method": "GET",
+      "path": "/api/public/groups/$id",
+      "file": "src/routes/api/public/groups.$id.ts",
+      "public": true,
+      "input": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "title": {
+            "type": "string"
+          },
+          "brand": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "image": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "area": {
+            "type": "string"
+          },
+          "variant": {
+            "type": "string"
+          },
+          "fuel": {
+            "type": "string"
+          },
+          "transmission": {
+            "type": "string"
+          },
+          "budget": {
+            "type": "number"
+          },
+          "targetDiscount": {
+            "type": "number"
+          },
+          "capacity": {
+            "type": "number"
+          },
+          "joined": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "brand",
+          "category",
+          "image",
+          "description",
+          "city",
+          "area",
+          "variant",
+          "fuel",
+          "transmission",
+          "budget",
+          "targetDiscount",
+          "capacity",
+          "joined",
+          "status",
+          "createdAt"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "getOffer",
+      "method": "GET",
+      "path": "/api/public/offers/$id",
+      "file": "src/routes/api/public/offers.$id.ts",
+      "public": true,
+      "input": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "title": {
+            "type": "string"
+          },
+          "brand": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "image": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "area": {
+            "type": "string"
+          },
+          "meetingArea": {
+            "type": "string"
+          },
+          "store": {
+            "type": "string"
+          },
+          "offerType": {
+            "type": "string"
+          },
+          "originalPrice": {
+            "type": "number"
+          },
+          "piecePrice": {
+            "type": "number"
+          },
+          "pieces": {
+            "type": "number"
+          },
+          "piecesClaimed": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "brand",
+          "category",
+          "image",
+          "description",
+          "city",
+          "area",
+          "meetingArea",
+          "store",
+          "offerType",
+          "originalPrice",
+          "piecePrice",
+          "pieces",
+          "piecesClaimed",
+          "status",
+          "expiresAt",
+          "createdAt"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "getRoom",
+      "method": "GET",
+      "path": "/api/public/rooms/$id",
+      "file": "src/routes/api/public/rooms.$id.ts",
+      "public": true,
+      "input": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "houseRules": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "locality": {
+            "type": "string"
+          },
+          "propertyType": {
+            "type": "string"
+          },
+          "bhk": {
+            "type": "string"
+          },
+          "roomType": {
+            "type": "string"
+          },
+          "availableFrom": {
+            "type": "string"
+          },
+          "monthly": {
+            "type": "number"
+          },
+          "deposit": {
+            "type": "number"
+          },
+          "photos": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "amenities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "ownerName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "description",
+          "houseRules",
+          "city",
+          "locality",
+          "propertyType",
+          "bhk",
+          "roomType",
+          "availableFrom",
+          "monthly",
+          "deposit",
+          "photos",
+          "amenities",
+          "ownerName"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "listGroups",
+      "method": "GET",
+      "path": "/api/public/groups",
+      "file": "src/routes/api/public/groups.ts",
+      "summary": "Group buys anyone can browse, newest first.",
+      "public": true,
+      "input": null,
+      "output": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "brand": {
+                  "type": "string"
+                },
+                "category": {
+                  "type": "string"
+                },
+                "image": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "city": {
+                  "type": "string"
+                },
+                "area": {
+                  "type": "string"
+                },
+                "variant": {
+                  "type": "string"
+                },
+                "fuel": {
+                  "type": "string"
+                },
+                "transmission": {
+                  "type": "string"
+                },
+                "budget": {
+                  "type": "number"
+                },
+                "targetDiscount": {
+                  "type": "number"
+                },
+                "capacity": {
+                  "type": "number"
+                },
+                "joined": {
+                  "type": "number"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "createdAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "brand",
+                "category",
+                "image",
+                "description",
+                "city",
+                "area",
+                "variant",
+                "fuel",
+                "transmission",
+                "budget",
+                "targetDiscount",
+                "capacity",
+                "joined",
+                "status",
+                "createdAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "groups"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "listOffers",
+      "method": "GET",
+      "path": "/api/public/offers",
+      "file": "src/routes/api/public/offers.ts",
+      "summary": "Approved split offers, open ones first.",
+      "public": true,
+      "input": null,
+      "output": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "offers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "brand": {
+                  "type": "string"
+                },
+                "category": {
+                  "type": "string"
+                },
+                "image": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "city": {
+                  "type": "string"
+                },
+                "area": {
+                  "type": "string"
+                },
+                "meetingArea": {
+                  "type": "string"
+                },
+                "store": {
+                  "type": "string"
+                },
+                "offerType": {
+                  "type": "string"
+                },
+                "originalPrice": {
+                  "type": "number"
+                },
+                "piecePrice": {
+                  "type": "number"
+                },
+                "pieces": {
+                  "type": "number"
+                },
+                "piecesClaimed": {
+                  "type": "number"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "expiresAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                },
+                "createdAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "brand",
+                "category",
+                "image",
+                "description",
+                "city",
+                "area",
+                "meetingArea",
+                "store",
+                "offerType",
+                "originalPrice",
+                "piecePrice",
+                "pieces",
+                "piecesClaimed",
+                "status",
+                "expiresAt",
+                "createdAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "offers"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "listRooms",
+      "method": "GET",
+      "path": "/api/public/rooms",
+      "file": "src/routes/api/public/rooms.ts",
+      "summary": "Published room-sharing listings.",
+      "public": true,
+      "input": null,
+      "output": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "rooms": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "houseRules": {
+                  "type": "string"
+                },
+                "city": {
+                  "type": "string"
+                },
+                "locality": {
+                  "type": "string"
+                },
+                "propertyType": {
+                  "type": "string"
+                },
+                "bhk": {
+                  "type": "string"
+                },
+                "roomType": {
+                  "type": "string"
+                },
+                "availableFrom": {
+                  "type": "string"
+                },
+                "monthly": {
+                  "type": "number"
+                },
+                "deposit": {
+                  "type": "number"
+                },
+                "photos": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "amenities": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "ownerName": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "title",
+                "description",
+                "houseRules",
+                "city",
+                "locality",
+                "propertyType",
+                "bhk",
+                "roomType",
+                "availableFrom",
+                "monthly",
+                "deposit",
+                "photos",
+                "amenities",
+                "ownerName"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "rooms"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "sources": {
+    "expo/lib/lovable-api-version.ts": "sha256:bbc28bb4d07a1e7199dd69f190bbfaac8cdd318c897aebaf1647153f5536ce16",
+    "src/integrations/supabase/client.server.ts": "sha256:56ec7f9ac40ccdf96d8aba4f7fe33a586590ac63420b81e6cd5dc1e4777ee28e",
+    "src/lib/api-auth.server.ts": "sha256:d021271dc0a50f3a082f494753c2dd8256bb6a0cfd2b501dc6c5830a55d4ea14",
+    "src/lib/api-route.ts": "sha256:329612f84a59df70d8ffd91640bb35d99fb8adaab52d1a785ce5b2f804d4ad9c",
+    "src/lib/api-schemas/market.ts": "sha256:0443ad564e5e3c6416dc898c000e4256196e2cfa144969d57aaee18fc571fa92",
+    "src/lib/media-response.ts": "sha256:ca3adda067dc2f179f18f79dfd2cf206792499dd9297fa947c6ccf3027fd0087",
+    "src/lib/supabase-auth-api.server.ts": "sha256:c86f204e028cd834405e3e73045f139f12f423650c89774eb2a4857ccac9904e",
+    "src/routes/api/public/groups.$id.ts": "sha256:2f3718172d0b1369094f5f9cc0a9aefcf1eeae6b657af449092583e1a48f79c8",
+    "src/routes/api/public/groups.ts": "sha256:3eeebbc7387413777cf409c8f428f47f2643884b19508d48c50379333aad60d1",
+    "src/routes/api/public/media.$bucket.$.ts": "sha256:151745f5ccbf5657bb014389eb9e1c054ea5a24bd4cef6abbc2f5ae429247193",
+    "src/routes/api/public/offers.$id.ts": "sha256:c764f782642948cc0c4496ec6510060d926c6a600766f45bdb8237ebb8612a94",
+    "src/routes/api/public/offers.ts": "sha256:3de53e871d88a01dc39110c199e91f8d74351c77e95df3d089feefa081df3b9e",
+    "src/routes/api/public/rooms.$id.ts": "sha256:8e722fc50a8a715aeb4d0a13460a3cecf8136474e592630b05e29f4a651c7c45",
+    "src/routes/api/public/rooms.ts": "sha256:0d53267dd57d6a68abd0f78077195ee2f77ac1a1cf7f57bc23747ce661a1ddc1",
+    "src/routes/api/public/version.ts": "sha256:a0e9680baf0700f6716d068920d21c470034b70aa4461ab38f1d02f25bf5c49b"
+  }
+}

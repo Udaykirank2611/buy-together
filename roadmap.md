@@ -38,3 +38,9 @@
 - [ ] Complete real new/existing-user Google OAuth checks (requires provider configuration and user-driven Google consent).
 - [x] Check direct callback deployment on the user's confirmed current origin, https://buytogetherr.lovable.app (HTTP 200; currently deployed code, not this unpublished update).
 - [ ] Work on a separate feature branch (blocked: this workspace prohibits branch changes).
+
+# Phone app (iPhone and Android)
+
+- [ ] Add a phone app beside the website that shares its accounts, listings, rooms and chats.
+- [ ] Match the website's look (Dealationship wordmark, colours, type).
+- [ ] Sign-in, browse deals/groups/rooms, saved items and chats on the phone.

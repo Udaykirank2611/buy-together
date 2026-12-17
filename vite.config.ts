@@ -9,7 +9,10 @@
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 
+import { apiContractPlugin } from "./scripts/api-contract";
+
 export default defineConfig({
+  vite: { plugins: [apiContractPlugin()] },
   // Require the existing single adapter. Vercel CI selects its own preset;
   // Lovable retains its managed preset and output layout.
   nitro: true,
