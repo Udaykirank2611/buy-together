@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, V
 import { openDiscussion, openOfferChat } from "./chatApi";
 import { available, type Listing } from "./listings";
 import { ListingAction } from "./ListingAction";
+import { useListingDistance } from "./Location";
 import { RequestCard, useRequests } from "./RoomRequests";
 import { needsPhone, useSession } from "./session";
 import { colors, Empty, Icon, money, Photo, Text } from "./ui";
@@ -152,6 +153,7 @@ export function Details({ item, saved, joined, back, toggleSave, refresh, openCh
   const received = room.requests?.received.filter((r) => r.listing_id === item.id) ?? [];
   const sent = room.requests?.sent.find((r) => r.listing_id === item.id && ["pending", "accepted"].includes(r.status));
   const location = [isRoom ? item.locality : item.area, item.city].filter(Boolean).join(", ");
+  const distance = useListingDistance(item);
   const heading = isRoom ? "Room sharing" : item.type === "offer" ? "Split offer" : "Buying group";
   const checking = isRoom && !!user && !room.requests && room.loading;
   const canJoin = available(item) && !checking;
@@ -239,6 +241,17 @@ export function Details({ item, saved, joined, back, toggleSave, refresh, openCh
               <Text style={[s.muted, s.flex]}>{location}</Text>
             </View>
           )}
+          {!!distance && (
+            <View style={s.distance}>
+              <Icon name="near_me" size={18} color={colors.blue} filled />
+              <View style={s.flex}>
+                <Text weight="bold" style={s.distanceValue}>{distance}</Text>
+                <Text style={s.distanceNote}>
+                  {distance.startsWith("≈") ? "Estimated straight-line distance" : "Straight-line distance"}
+                </Text>
+              </View>
+            </View>
+          )}
         </View>
         <Price item={item} />
         {isRoom && !!user && (
@@ -295,6 +308,9 @@ const s = StyleSheet.create({
   count: { position: "absolute", bottom: 14, right: 14, flexDirection: "row", gap: 6, alignItems: "center", paddingHorizontal: 11, paddingVertical: 6, backgroundColor: "rgba(10,24,48,0.77)", borderRadius: 18 },
   countText: { fontSize: 12, color: colors.white },
   summary: { gap: 8 },
+  distance: { flexDirection: "row", gap: 4, alignItems: "flex-start" },
+  distanceValue: { fontSize: 14, color: colors.blue },
+  distanceNote: { color: colors.muted, fontSize: 12, lineHeight: 18 },
   row: { flexDirection: "row", alignItems: "center", gap: 4 },
   wrap: { flexDirection: "row", gap: 9, alignItems: "center", flexWrap: "wrap" },
   category: { color: colors.blue, fontSize: 13 },

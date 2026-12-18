@@ -27,6 +27,16 @@
       "expo-asset",
       "expo-status-bar",
       "expo-web-browser",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow Dealationship to show how far away split offers and group buys are.",
+          "locationAlwaysAndWhenInUsePermission": false,
+          "locationAlwaysPermission": false,
+          "locationFullAccuracyPermission": false,
+          "motionUsagePermission": false
+        }
+      ],
       "expo-image",
       "expo-font",
       "expo-secure-store"

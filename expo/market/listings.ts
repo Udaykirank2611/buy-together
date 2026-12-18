@@ -2,8 +2,9 @@ import { supabase } from "@/integrations/supabase/client";
 import type { GetGroupOutput, GetOfferOutput, GetRoomOutput } from "@/lib/api.gen";
 import { roomsEnabled } from "./features";
 
-type Group = GetGroupOutput & { type: "group"; ownerId: string | null };
-type Offer = GetOfferOutput & { type: "offer"; ownerId: string | null };
+type ListingCoordinates = { lat: number | null; lng: number | null };
+type Group = GetGroupOutput & ListingCoordinates & { type: "group"; ownerId: string | null };
+type Offer = GetOfferOutput & ListingCoordinates & { type: "offer"; ownerId: string | null };
 type Room = GetRoomOutput & { type: "room"; ownerId: string | null; status: string; expiresAt: string | null };
 export type Listing = Group | Offer | Room;
 export const listingKey = (item: Listing) => item.type + ":" + item.id;
@@ -60,7 +61,7 @@ function roomFromRow(row: RoomRow): Room {
 // alone omits owner IDs needed for chat, membership and room request controls.
 async function groups() {
   const { data, error } = await supabase.from("buying_groups")
-    .select("id,ownerId,title,brand,category,image,description,city,area,variant,fuel,transmission,budget,targetDiscount,capacity,joined,status,createdAt")
+    .select("id,ownerId,title,brand,category,image,description,city,area,lat,lng,variant,fuel,transmission,budget,targetDiscount,capacity,joined,status,createdAt")
     .order("createdAt", { ascending: false }).order("id").limit(200);
   if (error) throw error;
   return data.map((row): Group => ({ ...row, type: "group" }));
@@ -68,7 +69,7 @@ async function groups() {
 
 async function offers() {
   const { data, error } = await supabase.from("offers")
-    .select("id,ownerId,title,brand,category,image,description,city,area,meetingArea,store,offerType,originalPrice,totalPrice,quantity,claimedPieces,status,expiresAt,createdAt")
+    .select("id,ownerId,title,brand,category,image,description,city,area,lat,lng,meetingArea,store,offerType,originalPrice,totalPrice,quantity,claimedPieces,status,expiresAt,createdAt")
     .in("status", ["Open", "Full"]).order("createdAt", { ascending: false }).order("id").limit(200);
   if (error) throw error;
   return data.map(offerFromRow);

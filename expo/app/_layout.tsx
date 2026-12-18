@@ -6,6 +6,7 @@ import { useFonts } from "expo-font";
 import { fonts } from "@/market/ui";
 import { SessionProvider } from "@/market/session";
 import { MarketProvider } from "@/market/Market";
+import { LocationProvider } from "@/market/Location";
 import { Stack, ThemeProvider } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { colorScheme } from "nativewind";
@@ -92,9 +93,11 @@ export default function RootLayout() {
                 <StatusBar style="dark" />
                 <SessionProvider>
                   <MarketProvider>
-                    <ExpandHost>
-                      <Stack screenOptions={{ headerShown: false, ...platformStackOptions }} />
-                    </ExpandHost>
+                    <LocationProvider>
+                      <ExpandHost>
+                        <Stack screenOptions={{ headerShown: false, ...platformStackOptions }} />
+                      </ExpandHost>
+                    </LocationProvider>
                   </MarketProvider>
                 </SessionProvider>
                 <ToastHost />

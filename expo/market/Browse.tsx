@@ -1,7 +1,9 @@
 import { useState } from "react";
-import { FlatList, Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { FlatList, Pressable, StyleSheet, TextInput, View } from "react-native";
 import { ListingRow, Spotlight } from "./Cards";
+import { useDiscoveryLocation } from "./Location";
+import { LocationPicker } from "./LocationPicker";
+import { cityName, supportedCities } from "./geo";
 import { useMarket } from "./Market";
 import { available, listingKey, type Listing } from "./listings";
 import { vehicleType } from "./features";
@@ -22,43 +24,6 @@ function matches(item: Listing, section: Section, filter: number) {
   return !vehicle && item.type === (filter === 0 ? "offer" : "group");
 }
 
-function LocationPicker({ city, cities, choose }: { city: string; cities: string[]; choose: (city: string) => void }) {
-  const [open, setOpen] = useState(false);
-  const { bottom } = useSafeAreaInsets();
-  return (
-    <>
-      <Pressable accessibilityRole="button" accessibilityLabel={"Choose city, " + (city || "All cities")}
-        onPress={() => setOpen(true)} style={s.location}>
-        <Icon name="location_on" size={18} color={colors.blue} filled />
-        <Text weight="bold" numberOfLines={1} style={s.city}>{city || "All cities"}</Text>
-        <Icon name="expand_more" size={17} color={colors.muted} />
-      </Pressable>
-      <Modal animationType="fade" transparent visible={open} onRequestClose={() => setOpen(false)}>
-        <View style={s.shade}>
-          <Pressable accessibilityLabel="Close" onPress={() => setOpen(false)} style={StyleSheet.absoluteFill} />
-          <View style={[s.sheet, { paddingBottom: bottom + 14 }]}>
-            <View style={s.row}>
-              <Text weight="heading" style={s.sectionTitle}>Choose your city</Text>
-              <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={() => setOpen(false)} hitSlop={10}>
-                <Icon name="close" />
-              </Pressable>
-            </View>
-            <ScrollView>
-              {["", ...cities].map(option => (
-                <Pressable key={option} accessibilityRole="button" accessibilityState={{ selected: option === city }}
-                  style={s.option} onPress={() => { choose(option); setOpen(false); }}>
-                  <Text weight="medium" style={{ fontSize: 16 }}>{option || "All cities"}</Text>
-                  {option === city && <Icon name="check" color={colors.blue} />}
-                </Pressable>
-              ))}
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
-    </>
-  );
-}
-
 function contains(item: Listing, query: string) {
   const fields = item.type === "room"
     ? [item.locality, item.bhk, item.propertyType, item.roomType, ...item.amenities]
@@ -68,7 +33,7 @@ function contains(item: Listing, query: string) {
 
 export function Browse({ section, explore }: { section: Section; explore: () => void }) {
   const { items, saved, joined, loading, refreshing, refresh, error } = useMarket();
-  const [city, setCity] = useState("");
+  const { city, choose } = useDiscoveryLocation();
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState(0);
   const [notice, setNotice] = useState("");
@@ -82,8 +47,8 @@ export function Browse({ section, explore }: { section: Section; explore: () => 
     if (collection) return (filter ? joined : saved).has(listingKey(item));
     return matches(item, section, filter) && available(item);
   });
-  const cities = [...new Set(items.map(item => item.city).filter(Boolean))].sort();
-  const results = eligible.filter(item => (!city || city === item.city) && (!query || contains(item, query)));
+  const cities = [...new Set([...supportedCities, city, ...items.map(item => cityName(item.city))].filter(Boolean))].sort();
+  const results = eligible.filter(item => (!city || city === cityName(item.city)) && (!query || contains(item, query)));
   const feature = vehicles && !query && results.length > 2
     ? results.filter(item => item.type !== "room" && item.image).slice(0, Math.min(3, results.length - 1))
     : [];
@@ -98,7 +63,7 @@ export function Browse({ section, explore }: { section: Section; explore: () => 
   return <View style={s.page}>
     <View style={[s.row, s.header]}>
       {home ? <Wordmark /> : <Text weight="heading" style={s.heading}>{vehicles ? "Vehicles" : "My collection"}</Text>}
-      <LocationPicker city={city} cities={cities} choose={setCity} />
+      <LocationPicker cities={cities} />
     </View>
     <View style={s.search}>
       <Icon name="search" size={23} color={colors.muted} />
@@ -144,7 +109,7 @@ export function Browse({ section, explore }: { section: Section; explore: () => 
         : <Empty icon={filtered ? "search_off" : category.icon}
           title={noResults} message={message}
           action={filtered ? "Clear filters" : collection ? "Explore deals" : "Refresh"}
-          onPress={filtered ? () => { setSearch(""); setCity(""); } : collection ? explore : refresh} />}
+          onPress={filtered ? () => { setSearch(""); if (city) choose(""); } : collection ? explore : refresh} />}
     />}
   </View>;
 }
@@ -154,11 +119,6 @@ const s = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
   header: { paddingHorizontal: 18, paddingTop: 12, paddingBottom: 13, minHeight: 68 },
   heading: { fontSize: 25, letterSpacing: -1, flexShrink: 1 },
-  location: { flexDirection: "row", alignItems: "center", gap: 3, minHeight: 42, flexShrink: 1 },
-  city: { fontSize: 13, flexShrink: 1 },
-  shade: { flex: 1, backgroundColor: "#10234277", justifyContent: "flex-end" },
-  sheet: { backgroundColor: colors.white, paddingTop: 23, paddingHorizontal: 22, gap: 14, maxHeight: "80%", borderTopLeftRadius: 24, borderTopRightRadius: 24 },
-  option: { minHeight: 54, flexDirection: "row", justifyContent: "space-between", alignItems: "center", borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
   search: { marginHorizontal: 18, paddingHorizontal: 14, minHeight: 48, flexDirection: "row", alignItems: "center", gap: 9, backgroundColor: "#F2F5FA", borderRadius: 15 },
   input: { fontSize: 15, flex: 1, fontFamily: "medium", color: colors.ink, paddingVertical: 12, minWidth: 0 },
   filters: { flexDirection: "row", gap: 8, paddingHorizontal: 18, marginTop: 15, paddingBottom: 2 },

@@ -2,6 +2,7 @@ import { useRef, useState, type ComponentRef } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { type Listing, listingKey, available } from "./listings";
+import { useListingDistance } from "./Location";
 import { useMarket } from "./Market";
 import { useSession } from "./session";
 import { login, openListing } from "./navigation";
@@ -53,6 +54,17 @@ function activity(item: Listing) {
   return item.pieces - item.piecesClaimed + " of " + item.pieces + " left";
 }
 
+function Distance({ item, overlay = false }: { item: Listing; overlay?: boolean }) {
+  const distance = useListingDistance(item);
+  if (!distance) return null;
+  return (
+    <View style={[s.meta, overlay && s.heroDistance]}>
+      <Icon name="near_me" size={15} color={colors.blue} filled />
+      <Text weight="bold" style={s.distance}>{distance}</Text>
+    </View>
+  );
+}
+
 export function Spotlight({ items, report }: { items: Listing[]; report: (message: string) => void }) {
   const { width: screen } = useWindowDimensions();
   const width = Math.min(screen, 680) - 36;
@@ -63,14 +75,16 @@ export function Spotlight({ items, report }: { items: Listing[]; report: (messag
       style={{ width }} decelerationRate="fast" scrollEventThrottle={40}
       onScroll={({ nativeEvent }) => setIndex(Math.round(nativeEvent.contentOffset.x / width))}>
       {items.map(item => (
-        <View key={listingKey(item)} style={[s.hero, { width, height: Math.min(300, Math.round(width * 0.65)) }]}>
-          <Pressable onPress={() => openListing(item)} accessibilityRole="button" accessibilityLabel={item.title + ", " + price(item)}
-            style={StyleSheet.absoluteFill}>
+        <View key={listingKey(item)} style={[s.hero, { width, minHeight: Math.min(300, Math.round(width * 0.65)) }]}>
+          <Pressable onPress={() => openListing(item)} accessibilityRole="button" style={s.heroBody}>
             <Photo style={StyleSheet.absoluteFill} type={item.type} uri={item.type === "room" ? item.photos[0] : item.image} />
             <LinearGradient colors={["#06152E00", "#06152E28", "#06152EE6"]} locations={[0, 0.38, 1]} style={StyleSheet.absoluteFill} />
-            <View style={s.heroTag}>
-              <Icon name={item.type === "offer" ? "sell" : "group"} color="white" size={16} filled />
-              <Text weight="bold" style={s.tagText}>{label(item)}</Text>
+            <View style={s.heroMeta}>
+              <View style={s.heroTag}>
+                <Icon name={item.type === "offer" ? "sell" : "group"} color="white" size={16} filled />
+                <Text weight="bold" style={s.tagText}>{label(item)}</Text>
+              </View>
+              <Distance item={item} overlay />
             </View>
             <View style={s.heroText}>
               <View style={s.flex}>
@@ -105,11 +119,14 @@ export function ListingRow({ item, highlightOffer, report }: {
           <View style={s.offerTop}>
             <Photo style={s.offerThumb} type="offer" uri={item.image} />
             <View style={s.offerSummary}>
-              <Text numberOfLines={2} weight="bold" style={s.offerTitle}>{item.title}</Text>
-              {!!location && <View style={s.meta}>
-                <Icon name="location_on" color={colors.muted} size={15} />
-                <Text numberOfLines={1} style={s.caption}>{location}</Text>
-              </View>}
+              <View style={s.offerHeading}>
+                <Text numberOfLines={2} weight="bold" style={s.offerTitle}>{item.title}</Text>
+                {!!location && <View style={s.meta}>
+                  <Icon name="location_on" color={colors.muted} size={15} />
+                  <Text numberOfLines={1} style={s.caption}>{location}</Text>
+                </View>}
+              </View>
+              <Distance item={item} />
               <Text weight="bold" style={s.offerPrice}>{money(item.piecePrice)} <Text weight="medium" style={s.perPiece}>each</Text></Text>
               {saving > 0 && <Text weight="bold" style={s.savings}>Save {money(saving)} per piece</Text>}
             </View>
@@ -173,6 +190,7 @@ export function ListingRow({ item, highlightOffer, report }: {
           <Icon name={item.type === "offer" ? "inventory_2" : "group"} size={16} color={colors.muted} />
           <Text numberOfLines={1} style={s.caption}>{activity(item)}</Text>
         </View>
+        <Distance item={item} />
       </View>
     </Pressable>
     <Bookmark item={item} report={report} />
@@ -183,9 +201,12 @@ const s = StyleSheet.create({
   flex: { flex: 1 },
   spotlight: { marginHorizontal: 18, marginTop: 18 },
   hero: { borderRadius: 22, overflow: "hidden", backgroundColor: colors.soft },
-  heroTag: { position: "absolute", left: 14, top: 14, flexDirection: "row", gap: 5, alignItems: "center", backgroundColor: colors.blue, paddingHorizontal: 11, paddingVertical: 6, borderRadius: 18 },
-  tagText: { fontSize: 12, color: "white" },
-  heroText: { position: "absolute", bottom: 17, left: 18, right: 17, flexDirection: "row", alignItems: "center", gap: 8 },
+  heroBody: { flexGrow: 1, justifyContent: "space-between", gap: 16, padding: 14, paddingBottom: 17 },
+  heroMeta: { alignItems: "flex-start", marginRight: 46, gap: 5 },
+  heroTag: { flexDirection: "row", gap: 5, alignItems: "center", backgroundColor: colors.blue, paddingHorizontal: 11, paddingVertical: 6, borderRadius: 18 },
+  tagText: { fontSize: 12, color: "white", flexShrink: 1 },
+  heroDistance: { maxWidth: "100%", backgroundColor: "#FFFFFFF5", paddingHorizontal: 10, paddingVertical: 5, borderRadius: 16 },
+  heroText: { marginHorizontal: 4, flexDirection: "row", alignItems: "center", gap: 8 },
   heroTitle: { fontSize: 24, color: "white", letterSpacing: -0.65 },
   heroSubtitle: { color: "#F0F5FF", fontSize: 14 },
   roundArrow: { borderRadius: 24, width: 40, height: 40, borderColor: "#FFFFFF90", borderWidth: 1.2, alignItems: "center", justifyContent: "center", backgroundColor: "#FFFFFF22" },
@@ -199,7 +220,8 @@ const s = StyleSheet.create({
   offerTop: { flexDirection: "row", gap: 14, alignItems: "center" },
   offerThumb: { width: "32%", maxWidth: 150, aspectRatio: 1, borderRadius: 14 },
   offerSummary: { flex: 1, gap: 2 },
-  offerTitle: { fontSize: 18, letterSpacing: -0.4, paddingRight: 34 },
+  offerHeading: { paddingRight: 38, minHeight: 36, gap: 2 },
+  offerTitle: { fontSize: 18, letterSpacing: -0.4 },
   offerPrice: { fontSize: 20, color: colors.blue, marginTop: 3, letterSpacing: -0.55 },
   perPiece: { color: colors.muted, fontSize: 13 },
   savings: { color: colors.green, fontSize: 12 },
@@ -224,5 +246,6 @@ const s = StyleSheet.create({
   name: { color: colors.ink, letterSpacing: -0.45, fontSize: 17, marginRight: 22 },
   price: { color: colors.ink, fontSize: 13 },
   meta: { marginTop: 2, flexDirection: "row", alignItems: "center", gap: 4 },
+  distance: { color: colors.blue, fontSize: 12, flexShrink: 1 },
   caption: { fontSize: 12, flexShrink: 1, color: colors.muted },
 });
