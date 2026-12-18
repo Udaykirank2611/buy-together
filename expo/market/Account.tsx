@@ -8,6 +8,9 @@ import Svg, { Path } from "react-native-svg";
 import { interests, locations, needsPhone, useSession, type Profile } from "./session";
 import { colors, Icon, Text, Wordmark } from "./ui";
 
+// Google blocks its sign-in page inside the preview frame, so the browser build cannot finish this flow.
+const previewOnly = Platform.OS === "web";
+
 function GoogleMark() {
   return (
     <Svg width={21} height={21} viewBox="0 0 24 24">
@@ -59,15 +62,21 @@ function SignedOut() {
             <SignOut />
           </>
         ) : (
-          <Pressable
-            accessibilityRole="button"
-            disabled={signingIn}
-            onPress={() => void signIn()}
-            style={({ pressed }) => [s.google, pressed && { backgroundColor: colors.soft }]}
-          >
-            {signingIn ? <ActivityIndicator color={colors.blue} /> : <GoogleMark />}
-            <Text weight="bold" style={s.googleText}>{signingIn ? "Opening Google…" : "Continue with Google"}</Text>
-          </Pressable>
+          <>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ disabled: signingIn || previewOnly }}
+              disabled={signingIn || previewOnly}
+              onPress={() => void signIn()}
+              style={({ pressed }) => [s.google, pressed && { backgroundColor: colors.soft }, previewOnly && { opacity: 0.5 }]}
+            >
+              {signingIn ? <ActivityIndicator color={colors.blue} /> : <GoogleMark />}
+              <Text weight="bold" style={s.googleText}>{signingIn ? "Opening Google…" : "Continue with Google"}</Text>
+            </Pressable>
+            {previewOnly && (
+              <Text style={s.intro}>Google sign-in works in the installed phone app, not in this preview.</Text>
+            )}
+          </>
         )}
       </View>
     </ScrollView>
