@@ -1,6 +1,8 @@
 import { useLocalSearchParams } from "expo-router";
 import { Page, back, login, openChat } from "@/market/navigation";
 import { Details } from "@/market/Details";
+import { roomsEnabled } from "@/market/features";
+import { RoomsLocked } from "@/market/RoomsLocked";
 import { listingKey } from "@/market/listings";
 import { useMarket } from "@/market/Market";
 import { useSession } from "@/market/session";
@@ -10,6 +12,7 @@ export default function ListingScreen() {
   const { id, kind } = useLocalSearchParams<{ id: string; kind: string }>();
   const { user } = useSession();
   const { loading, items, saved, joined, toggleSave, refresh, error, memberReady } = useMarket();
+  if (!roomsEnabled && kind === "room") return <Page><RoomsLocked back={back} /></Page>;
   const item = items.find(row => row.id === id && row.type === kind);
   return (
     <Page>

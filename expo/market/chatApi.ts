@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { roomsEnabled } from "./features";
 
 export type ChatMessage = {
   id: string;
@@ -122,6 +123,7 @@ export async function loadChats(userId: string, id?: string): Promise<Chat[]> {
     .order("createdAt", { referencedTable: "messages", ascending: false })
     .order("id", { referencedTable: "messages", ascending: false })
     .limit(id ? pageSize : 1, { referencedTable: "messages" });
+  if (!roomsEnabled) query = query.neq("kind", "room");
   if (id) query = query.eq("id", id);
   if (hidden.length) query = query.not("messages.senderId", "in", "(" + hidden.join(",") + ")");
   const { data, error } = await query.overrideTypes<Conversation[], { merge: false }>();

@@ -8,8 +8,8 @@ import { useSession } from "@/market/session";
 import { colors, Empty, Icon, Text } from "@/market/ui";
 
 const tabs = [
-  { name: "Deals", icon: "local_offer" },
-  { name: "Rooms", icon: "home" },
+  { name: "Home", icon: "home" },
+  { name: "Vehicles", icon: "directions_car" },
   { name: "Saved", icon: "bookmark" },
   { name: "Chats", icon: "chat_bubble" },
   { name: "Account", icon: "person" },
@@ -18,7 +18,7 @@ const tabs = [
 type Tab = typeof tabs[number]["name"];
 
 export default function HomeScreen() {
-  const [tab, select] = useState<Tab>("Deals");
+  const [tab, select] = useState<Tab>("Home");
   const { user } = useSession();
   function screen() {
     if (tab === "Account") return <Account key={user?.id} />;
@@ -27,12 +27,12 @@ export default function HomeScreen() {
       return <Empty
         icon={chats ? "chat_bubble" : "bookmark"}
         title={chats ? "Your conversations" : "Your saved items"}
-        message={chats ? "Sign in to see your group discussions, seller chats and room connections." : "Sign in to find saved deals and rooms from all your devices."}
+        message={chats ? "Sign in to see your group discussions and seller chats." : "Sign in to find your saved offers and buying groups on any device."}
         action="Sign in with Google" onPress={login}
       />;
     }
     if (tab === "Chats") return user && <Chats key={user.id} userId={user.id} openChat={openChat} />;
-    return <Browse key={tab} section={tab} explore={() => select("Deals")} />;
+    return <Browse key={tab} section={tab} explore={() => select("Home")} />;
   }
   return (
     <Page>
@@ -42,7 +42,7 @@ export default function HomeScreen() {
           const active = name === tab;
           const color = active ? colors.blue : colors.muted;
           return (
-            <Pressable key={name} accessibilityRole="tab" accessibilityState={{ selected: active }} accessibilityLabel={name}
+            <Pressable key={name} accessibilityRole="tab" aria-selected={active} accessibilityLabel={name}
               onPress={() => select(name)} style={s.tab}>
               <Icon name={icon} filled={active} size={25} color={color} />
               <Text maxFontSizeMultiplier={1.15} weight={active ? "bold" : "medium"} style={[s.label, { color }]}>{name}</Text>

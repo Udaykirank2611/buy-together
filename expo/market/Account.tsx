@@ -6,6 +6,7 @@ import {
 import { Image } from "expo-image";
 import Svg, { Path } from "react-native-svg";
 import { interests, locations, needsPhone, useSession, type Profile } from "./session";
+import { RoomsStatus } from "./RoomsLocked";
 import { colors, Icon, Text, Wordmark } from "./ui";
 
 // Google blocks its sign-in page inside the preview frame, so the browser build cannot finish this flow.
@@ -79,6 +80,7 @@ function SignedOut() {
           </>
         )}
       </View>
+      <RoomsStatus />
     </ScrollView>
   );
 }
@@ -265,6 +267,7 @@ export function Account() {
         <Text weight="bold" style={s.primaryText}>Edit profile</Text>
       </Pressable>
       {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
+      <RoomsStatus />
       <SignOut />
     </ScrollView>
   );

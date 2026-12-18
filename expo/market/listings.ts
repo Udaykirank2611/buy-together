@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { GetGroupOutput, GetOfferOutput, GetRoomOutput } from "@/lib/api.gen";
+import { roomsEnabled } from "./features";
 
 type Group = GetGroupOutput & { type: "group"; ownerId: string | null };
 type Offer = GetOfferOutput & { type: "offer"; ownerId: string | null };
@@ -85,12 +86,12 @@ async function memberData(userId: string) {
     supabase.from("saved_offers").select("offerId").eq("userId", userId),
     supabase.from("buying_group_members").select("groupId").eq("userId", userId),
     supabase.from("offer_participants").select("offerId").eq("userId", userId),
-    supabase.rpc("room_dashboard"),
+    roomsEnabled ? supabase.rpc("room_dashboard") : null,
   ]);
   for (const query of [savedGroups, savedOffers, joinedGroups, joinedOffers, dashboard]) {
-    if (query.error) throw query.error;
+    if (query?.error) throw query.error;
   }
-  const savedRooms = (dashboard.data?.saved as RoomRow[] ?? []).map(roomFromRow);
+  const savedRooms = (dashboard?.data?.saved as RoomRow[] ?? []).map(roomFromRow);
   return {
     saved: new Set([
       ...(savedGroups.data ?? []).map(row => "group:" + row.groupId),
@@ -107,14 +108,14 @@ async function memberData(userId: string) {
 
 export async function loadListings(userId?: string) {
   const [groupResult, offerResult, roomResult, memberResult] = await Promise.allSettled([
-    groups(), offers(), rooms(), userId ? memberData(userId) : null,
+    groups(), offers(), roomsEnabled ? rooms() : [], userId ? memberData(userId) : null,
   ]);
   const member = memberResult.status === "fulfilled" ? memberResult.value : null;
   const allRooms = roomResult.status === "fulfilled" ? roomResult.value : [];
   const roomIds = new Set(allRooms.map(room => room.id));
   const items: Listing[] = [
-    ...(groupResult.status === "fulfilled" ? groupResult.value : []),
     ...(offerResult.status === "fulfilled" ? offerResult.value : []),
+    ...(groupResult.status === "fulfilled" ? groupResult.value : []),
     ...allRooms, ...(member?.savedRooms ?? []).filter(room => !roomIds.has(room.id)),
   ];
   const failed = [
@@ -124,7 +125,7 @@ export async function loadListings(userId?: string) {
     memberResult.status === "rejected" && "your saved items and memberships",
   ].filter(Boolean);
   return {
-    items, roomIds, saved: member?.saved ?? new Set<string>(), joined: member?.joined ?? new Set<string>(),
+    items, saved: member?.saved ?? new Set<string>(), joined: member?.joined ?? new Set<string>(),
     memberReady: Boolean(member), error: failed.length ? "Couldn’t load " + failed.join(", ") + "." : "",
   };
 }

@@ -91,8 +91,46 @@ export function Spotlight({ items, report }: { items: Listing[]; report: (messag
   </View>;
 }
 
-export function ListingRow({ item, report }: { item: Listing; report: (message: string) => void }) {
+export function ListingRow({ item, highlightOffer, report }: {
+  item: Listing; highlightOffer: boolean; report: (message: string) => void;
+}) {
   const joined = useMarket().joined.has(listingKey(item));
+  if (highlightOffer && item.type === "offer") {
+    const saving = item.originalPrice - item.piecePrice;
+    const location = [item.area, item.city].filter(Boolean).join(", ");
+    return (
+      <View style={s.offerCard}>
+        <Pressable accessibilityRole="button" onPress={() => openListing(item)}
+          style={({ pressed }) => [s.offerBody, pressed && { opacity: 0.75 }]}>
+          <View style={s.offerTop}>
+            <Photo style={s.offerThumb} type="offer" uri={item.image} />
+            <View style={s.offerSummary}>
+              <Text numberOfLines={2} weight="bold" style={s.offerTitle}>{item.title}</Text>
+              {!!location && <View style={s.meta}>
+                <Icon name="location_on" color={colors.muted} size={15} />
+                <Text numberOfLines={1} style={s.caption}>{location}</Text>
+              </View>}
+              <Text weight="bold" style={s.offerPrice}>{money(item.piecePrice)} <Text weight="medium" style={s.perPiece}>each</Text></Text>
+              {saving > 0 && <Text weight="bold" style={s.savings}>Save {money(saving)} per piece</Text>}
+            </View>
+          </View>
+          <View style={s.offerFooter}>
+            <View style={s.flex}>
+              <Text weight="medium" style={s.caption}>{joined ? "Reserved" : activity(item)}</Text>
+              <View style={s.track}>
+                <View style={[s.progress, { width: `${100 * item.piecesClaimed / item.pieces}%` }]} />
+              </View>
+            </View>
+            <View style={s.offerAction}>
+              <Text weight="bold" style={s.offerLink}>View offer</Text>
+              <Icon name="arrow_forward" size={17} color={colors.blue} />
+            </View>
+          </View>
+        </Pressable>
+        <Bookmark item={item} report={report} overlay />
+      </View>
+    );
+  }
   if (item.type === "room") {
     const wanted = item.kind === "need_room";
     const facts = [item.propertyType, item.bhk, item.roomType].filter(Boolean).join("  ·  ");
@@ -156,6 +194,20 @@ const s = StyleSheet.create({
   dots: { marginTop: 13, flexDirection: "row", gap: 7, alignSelf: "center" },
   dot: { backgroundColor: "#D6DEEC", height: 6, width: 6, borderRadius: 8 },
   active: { backgroundColor: colors.blue, width: 20 },
+  offerCard: { marginHorizontal: 18, marginTop: 14, borderRadius: 20, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.white },
+  offerBody: { gap: 15, padding: 14 },
+  offerTop: { flexDirection: "row", gap: 14, alignItems: "center" },
+  offerThumb: { width: "32%", maxWidth: 150, aspectRatio: 1, borderRadius: 14 },
+  offerSummary: { flex: 1, gap: 2 },
+  offerTitle: { fontSize: 18, letterSpacing: -0.4, paddingRight: 34 },
+  offerPrice: { fontSize: 20, color: colors.blue, marginTop: 3, letterSpacing: -0.55 },
+  perPiece: { color: colors.muted, fontSize: 13 },
+  savings: { color: colors.green, fontSize: 12 },
+  offerFooter: { borderTopColor: colors.line, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 12, flexDirection: "row", alignItems: "center", gap: 30 },
+  track: { height: 5, marginTop: 6, backgroundColor: "#E7EDFA", borderRadius: 4, overflow: "hidden" },
+  progress: { height: 5, backgroundColor: colors.blue, borderRadius: 4 },
+  offerAction: { backgroundColor: colors.soft, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10, flexDirection: "row", alignItems: "center", gap: 6 },
+  offerLink: { color: colors.blue, fontSize: 13 },
   row: { position: "relative", marginHorizontal: 18, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.line },
   roomCard: { marginHorizontal: 18, marginTop: 16, borderWidth: 1, borderRadius: 21, borderColor: colors.line, overflow: "hidden" },
   roomPhoto: { width: "100%", aspectRatio: 1.8 },

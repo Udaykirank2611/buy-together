@@ -13,7 +13,7 @@ type Market = Feed & {
 
 const MarketContext = createContext<Market | null>(null);
 const empty: Feed = {
-  items: [], roomIds: new Set(), saved: new Set(), joined: new Set(), memberReady: false, error: "",
+  items: [], saved: new Set(), joined: new Set(), memberReady: false, error: "",
 };
 
 export function MarketProvider({ children }: { children: ReactNode }) {

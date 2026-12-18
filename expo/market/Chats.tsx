@@ -77,7 +77,7 @@ export function Chats({ userId, openChat }: InboxProps) {
             <Empty
               icon={term ? "search" : "forum"}
               title={term ? "No matching chats" : "No conversations yet"}
-              message={term ? "Try a different name or listing." : "Message a seller, join a group discussion or connect with a roommate to start chatting."}
+              message={term ? "Try a different name or listing." : "Message a seller or join a group discussion to start chatting."}
             />
           }
           renderItem={({ item: chat }) => {

@@ -2,6 +2,7 @@ import type { User } from "@supabase/supabase-js";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { startGoogleSignIn } from "./google";
+import { vehicleType } from "./features";
 
 export const locations: Record<string, string> = {
   Hyderabad: "Telangana", Bengaluru: "Karnataka", Chennai: "Tamil Nadu",
@@ -25,7 +26,7 @@ export type Profile = {
 };
 
 export function needsPhone(selected: string[]) {
-  return selected.includes("Cars") || selected.includes("Bikes and Scooters");
+  return selected.some(category => vehicleType(category) !== null);
 }
 
 export function normalizePhone(value: string) {
