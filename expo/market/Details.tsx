@@ -1,9 +1,10 @@
 import { useRef, useState } from "react";
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { openDiscussion, openOfferChat } from "./chatApi";
 import { available, type Listing } from "./listings";
 import { ListingAction } from "./ListingAction";
 import { useListingDistance } from "./Location";
+import { point } from "./geo";
 import { RequestCard, useRequests } from "./RoomRequests";
 import { needsPhone, useSession } from "./session";
 import { colors, Empty, Icon, money, Photo, Text } from "./ui";
@@ -154,6 +155,7 @@ export function Details({ item, saved, joined, back, toggleSave, refresh, openCh
   const sent = room.requests?.sent.find((r) => r.listing_id === item.id && ["pending", "accepted"].includes(r.status));
   const location = [isRoom ? item.locality : item.area, item.city].filter(Boolean).join(", ");
   const distance = useListingDistance(item);
+  const pin = isRoom ? null : point(item.lat, item.lng);
   const heading = isRoom ? "Room sharing" : item.type === "offer" ? "Split offer" : "Buying group";
   const checking = isRoom && !!user && !room.requests && room.loading;
   const canJoin = available(item) && !checking;
@@ -239,6 +241,16 @@ export function Details({ item, saved, joined, back, toggleSave, refresh, openCh
             <View style={s.row}>
               <Icon name="location_on" size={18} color={colors.muted} />
               <Text style={[s.muted, s.flex]}>{location}</Text>
+              {pin && (
+                <Pressable accessibilityRole="link" accessibilityLabel="View location in Google Maps" hitSlop={8}
+                  onPress={() => {
+                    const query = encodeURIComponent(pin.lat + "," + pin.lng);
+                    void Linking.openURL("https://www.google.com/maps/search/?api=1&query=" + query)
+                      .catch(() => setError("Couldn’t open Google Maps."));
+                  }}>
+                  <Text weight="bold" style={s.distanceValue}>View map</Text>
+                </Pressable>
+              )}
             </View>
           )}
           {!!distance && (

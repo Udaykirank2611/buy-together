@@ -1,0 +1,187 @@
+import { Image } from "expo-image";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
+import { ActivityIndicator, Linking, Modal, Platform, Pressable, StyleSheet, View } from "react-native";
+import {
+  GestureDetector, GestureHandlerRootView, useCompetingGestures, usePanGesture, usePinchGesture, useTapGesture,
+} from "react-native-gesture-handler";
+import { SafeAreaView } from "react-native-safe-area-context";
+import type { Point } from "./geo";
+import { offsetPoint, tileSize, visibleTiles, type Viewport } from "./mapTiles";
+import { reversePlace, type Place } from "./places";
+import { colors, Icon, Text } from "./ui";
+
+const tileBase = "https://tile.openstreetmap.org/";
+const headers = Platform.OS === "web" ? undefined : { "User-Agent": "Dealationship/1.0 (+https://buytogetherr.lovable.app)" };
+const minZoom = 4, maxZoom = 19;
+
+const Tile = memo(function Tile({ path, left, top, report }: {
+  path: string; left: number; top: number; report: (path: string, loaded: boolean) => void;
+}) {
+  const source = useMemo(() => ({ uri: tileBase + path, headers }), [path]);
+  return <Image source={source} cachePolicy="memory-disk" style={{ position: "absolute", top, left, height: tileSize, width: tileSize }}
+    onLoad={() => report(path, true)} onError={() => report(path, false)} />;
+});
+
+type MapProps = {
+  initial: Viewport;
+  current?: Point;
+  label: string;
+  cancel: () => void;
+  confirm: (point: Point, place: Place | null) => void;
+};
+
+export function PinMap({ initial, current, label, cancel, confirm }: MapProps) {
+  const [view, setView] = useState(initial);
+  const [bounds, setBounds] = useState({ width: 0, height: 0 });
+  const [drag, setDrag] = useState<{ x: number; y: number } | null>(null);
+  const [scale, setScale] = useState(1);
+  const [attempt, setAttempt] = useState(0);
+  const [status, setStatus] = useState<Record<string, boolean>>({});
+  const [lookup, setLookup] = useState<{ point: Point; place: Place | null }>();
+  const { centre, zoom } = view;
+  const { width, height } = bounds;
+  const tiles = width && height ? visibleTiles(drag ? { zoom, centre: offsetPoint(view, -drag.x, -drag.y) } : view, width, height) : [];
+  const loaded = status[tiles.find(tile => tile.centre)?.path ?? ""];
+  const busy = !!drag || scale !== 1;
+  const useLabel = centre === initial.centre && !!label;
+  const place = lookup?.point === centre ? lookup.place : null;
+  const resolving = !useLabel && lookup?.point !== centre;
+  const canResolve = resolving && !busy && loaded && zoom >= 12;
+  const report = useCallback((path: string, ok: boolean) => {
+    setStatus(previous => previous[path] === ok ? previous : { ...previous, [path]: ok });
+  }, []);
+
+  useEffect(() => {
+    if (!canResolve) return;
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      const result = await reversePlace(centre, controller.signal).catch(() => null);
+      if (!controller.signal.aborted) setLookup({ point: centre, place: result });
+    }, 650);
+    const timeout = setTimeout(() => {
+      controller.abort();
+      setLookup(previous => previous?.point === centre ? previous : { point: centre, place: null });
+    }, 6500);
+    return () => { clearTimeout(timer); clearTimeout(timeout); controller.abort(); };
+  }, [centre, canResolve]);
+
+  function zoomBy(amount: number) {
+    setView(previous => ({ ...previous, zoom: Math.max(minZoom, Math.min(maxZoom, previous.zoom + amount)) }));
+  }
+
+  const pan = usePanGesture({
+    runOnJS: true, minDistance: 4, maxPointers: 1,
+    onUpdate: event => setDrag({ x: event.translationX, y: event.translationY }),
+    onDeactivate: event => {
+      if (!event.canceled) setView({ zoom, centre: offsetPoint(view, -event.translationX, -event.translationY) });
+      setDrag(null);
+    },
+  });
+  const tap = useTapGesture({
+    runOnJS: true, maxDistance: 6,
+    onActivate: event => setView({ zoom, centre: offsetPoint(view, event.x - width / 2, event.y - height / 2) }),
+  });
+  const pinch = usePinchGesture({
+    runOnJS: true,
+    onUpdate: event => setScale(Math.min(4, Math.max(0.25, event.scale))),
+    onDeactivate: event => {
+      if (!event.canceled && event.scale > 0) zoomBy(Math.round(Math.log2(event.scale)));
+      setScale(1);
+    },
+  });
+  const gestures = useCompetingGestures(pinch, pan, tap);
+  const ready = loaded && !busy && zoom >= 12;
+  const coordinates = centre.lat.toFixed(5) + ", " + centre.lng.toFixed(5);
+  const title = useLabel ? label : place?.description || (resolving ? "Finding this area…" : "Selected point");
+  return (
+    <Modal visible animationType="slide" onRequestClose={cancel}>
+      <GestureHandlerRootView style={s.root}>
+        <SafeAreaView style={s.root}>
+          <View style={s.header}>
+            <Pressable accessibilityLabel="Cancel pin" accessibilityRole="button" onPress={cancel} style={s.control}>
+              <Icon name="arrow_back" />
+            </Pressable>
+            <Text weight="heading" style={s.title}>Drop a pin</Text>
+          </View>
+          <View style={s.map} onLayout={({ nativeEvent: { layout } }) => setBounds({ width: layout.width, height: layout.height })}>
+            <GestureDetector gesture={gestures}>
+              <View accessibilityLabel="Location map" style={StyleSheet.absoluteFill} collapsable={false}>
+                <View pointerEvents="none" style={[StyleSheet.absoluteFill, { transform: [{ scale }] }]}>
+                  {tiles.map(tile => <Tile key={attempt + ":" + tile.path} {...tile} report={report} />)}
+                </View>
+              </View>
+            </GestureDetector>
+            <View pointerEvents="none" style={s.tip}>
+              <Text weight="bold" style={s.hint}>Drag the map or tap a spot</Text>
+            </View>
+            <View pointerEvents="none" style={s.dot} />
+            <View pointerEvents="none" style={[s.pin, busy && { marginTop: -55 }]}>
+              <Icon name="location_on" filled color={colors.blue} size={48} />
+              <View style={s.eye} />
+            </View>
+            {loaded === false && !busy && <Pressable accessibilityRole="button" onPress={() => {
+              setStatus({}); setAttempt(n => n + 1);
+            }} style={s.retry}>
+              <Text weight="bold" style={s.link}>Map unavailable · Retry</Text>
+            </Pressable>}
+            <View style={s.controls}>
+              {current && <Pressable accessibilityLabel="Centre on my location" accessibilityRole="button" style={s.control}
+                onPress={() => setView({ centre: current, zoom: 16 })}>
+                <Icon name="my_location" color={colors.blue} />
+              </Pressable>}
+              <Pressable accessibilityLabel="Zoom in" accessibilityRole="button" style={s.control}
+                onPress={() => zoomBy(1)} disabled={zoom === maxZoom}><Icon name="add" /></Pressable>
+              <Pressable accessibilityLabel="Zoom out" accessibilityRole="button" style={s.control}
+                onPress={() => zoomBy(-1)} disabled={zoom === minZoom}><Icon name="remove" /></Pressable>
+            </View>
+            <Pressable accessibilityRole="link" style={s.attribution}
+              onPress={() => void Linking.openURL("https://www.openstreetmap.org/copyright").catch(() => {})}>
+              <Text style={s.credit}>© OpenStreetMap contributors</Text>
+            </Pressable>
+          </View>
+          <View style={s.footer}>
+            <View style={s.row}>
+              <Icon name="location_on" color={colors.blue} filled />
+              <View style={{ flex: 1 }}>
+                <Text numberOfLines={2} weight="bold" style={s.name}>{zoom < 12 ? "Zoom in to place your pin" : title}</Text>
+                <Text style={s.coordinates}>{coordinates}</Text>
+              </View>
+              {loaded === undefined && !busy && <ActivityIndicator color={colors.blue} />}
+            </View>
+            <Text style={s.note}>Anyone viewing your ad can see this point. Choose a public meeting spot.</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="Confirm pin" disabled={!ready}
+              onPress={() => confirm(centre, place)} style={[s.confirm, !ready && { opacity: 0.5 }]}>
+              <Text weight="bold" style={s.confirmText}>Confirm pin</Text>
+            </Pressable>
+          </View>
+        </SafeAreaView>
+      </GestureHandlerRootView>
+    </Modal>
+  );
+}
+
+const s = StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.white },
+  header: { flexDirection: "row", alignItems: "center", paddingHorizontal: 12, paddingVertical: 9, gap: 8 },
+  title: { fontSize: 20, letterSpacing: -0.7 },
+  map: { flex: 1, overflow: "hidden", backgroundColor: "#E7EDF2", alignItems: "center" },
+  tip: { position: "absolute", top: 16, backgroundColor: colors.ink, paddingHorizontal: 15, paddingVertical: 9, borderRadius: 22 },
+  hint: { color: colors.white, fontSize: 13 },
+  pin: { position: "absolute", alignItems: "center", top: "50%", marginTop: -44 },
+  dot: { position: "absolute", top: "50%", marginTop: -3, backgroundColor: colors.ink, width: 7, height: 7, borderRadius: 5 },
+  eye: { width: 12, height: 12, position: "absolute", top: 13, backgroundColor: colors.white, borderRadius: 6 },
+  controls: { position: "absolute", bottom: 32, right: 14, gap: 7 },
+  control: { width: 44, height: 44, borderRadius: 15, backgroundColor: colors.white, justifyContent: "center", alignItems: "center",
+    borderWidth: 1, borderColor: colors.line },
+  attribution: { position: "absolute", bottom: 0, right: 0, paddingHorizontal: 6, paddingVertical: 3, backgroundColor: "#FFFFFFEE" },
+  credit: { fontSize: 11 },
+  retry: { position: "absolute", top: "35%", padding: 12, borderRadius: 12, backgroundColor: colors.white },
+  link: { color: colors.blue },
+  footer: { paddingHorizontal: 20, paddingVertical: 16, gap: 12 },
+  row: { flexDirection: "row", gap: 9, alignItems: "center" },
+  name: { fontSize: 16 },
+  coordinates: { fontSize: 13, color: colors.muted, marginTop: 2 },
+  note: { fontSize: 13, color: colors.muted, lineHeight: 19 },
+  confirm: { minHeight: 50, alignItems: "center", justifyContent: "center", borderRadius: 16, backgroundColor: colors.blue },
+  confirmText: { color: colors.white, fontSize: 16 },
+});

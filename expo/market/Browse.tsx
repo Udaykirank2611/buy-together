@@ -5,6 +5,7 @@ import { useDiscoveryLocation } from "./Location";
 import { LocationPicker } from "./LocationPicker";
 import { cityName, supportedCities } from "./geo";
 import { useMarket } from "./Market";
+import { postAd } from "./navigation";
 import { available, listingKey, type Listing } from "./listings";
 import { vehicleType } from "./features";
 import { SplitIntro } from "./SplitIntro";
@@ -65,15 +66,23 @@ export function Browse({ section, explore }: { section: Section; explore: () => 
       {home ? <Wordmark /> : <Text weight="heading" style={s.heading}>{vehicles ? "Vehicles" : "My collection"}</Text>}
       <LocationPicker cities={cities} />
     </View>
-    <View style={s.search}>
-      <Icon name="search" size={23} color={colors.muted} />
-      <TextInput
-        value={search} onChangeText={setSearch}
-        accessibilityLabel={"Search " + category.label.toLowerCase()} autoCorrect={false} returnKeyType="search"
-        placeholder={vehicles ? "Search brand, model or city" : collection ? "Search your collection" : "Search " + category.label.toLowerCase()}
-        placeholderTextColor={colors.muted} style={s.input} />
-      {search.length > 0 && <Pressable accessibilityLabel="Clear search" hitSlop={8} accessibilityRole="button" onPress={() => setSearch("")}>
-        <Icon name="cancel" color={colors.muted} size={19} />
+    <View style={s.toolbar}>
+      <View style={s.search}>
+        <Icon name="search" size={23} color={colors.muted} />
+        <TextInput
+          value={search} onChangeText={setSearch}
+          accessibilityLabel={"Search " + category.label.toLowerCase()} autoCorrect={false} returnKeyType="search"
+          placeholder={vehicles ? "Search brand, model or city" : collection ? "Search your collection" : "Search " + category.label.toLowerCase()}
+          placeholderTextColor={colors.muted} style={s.input} />
+        {search.length > 0 && <Pressable accessibilityLabel="Clear search" hitSlop={8} accessibilityRole="button" onPress={() => setSearch("")}>
+          <Icon name="cancel" color={colors.muted} size={19} />
+        </Pressable>}
+      </View>
+      {home && <Pressable accessibilityRole="button" accessibilityLabel="Post ad"
+        onPress={() => postAd(split ? "offer" : "group")}
+        style={({ pressed }) => [s.post, pressed && { opacity: 0.75 }]}>
+        <Icon name="add" color={colors.blue} size={20} />
+        <Text weight="bold" maxFontSizeMultiplier={1.25} style={s.postText}>Post ad</Text>
       </Pressable>}
     </View>
     <View style={s.filters} accessibilityRole="tablist">
@@ -119,7 +128,10 @@ const s = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
   header: { paddingHorizontal: 18, paddingTop: 12, paddingBottom: 13, minHeight: 68 },
   heading: { fontSize: 25, letterSpacing: -1, flexShrink: 1 },
-  search: { marginHorizontal: 18, paddingHorizontal: 14, minHeight: 48, flexDirection: "row", alignItems: "center", gap: 9, backgroundColor: "#F2F5FA", borderRadius: 15 },
+  toolbar: { marginHorizontal: 18, flexDirection: "row", alignItems: "stretch", gap: 9 },
+  search: { flex: 1, paddingHorizontal: 12, minHeight: 48, flexDirection: "row", alignItems: "center", gap: 7, backgroundColor: "#F2F5FA", borderRadius: 15 },
+  post: { flexDirection: "row", alignItems: "center", gap: 3, backgroundColor: colors.soft, borderRadius: 15, paddingHorizontal: 12 },
+  postText: { color: colors.blue, fontSize: 14 },
   input: { fontSize: 15, flex: 1, fontFamily: "medium", color: colors.ink, paddingVertical: 12, minWidth: 0 },
   filters: { flexDirection: "row", gap: 8, paddingHorizontal: 18, marginTop: 15, paddingBottom: 2 },
   filter: { flex: 1, flexDirection: "row", gap: 7, justifyContent: "center", minHeight: 44, paddingHorizontal: 7, paddingVertical: 10, alignItems: "center", borderRadius: 24, borderWidth: 1, borderColor: colors.line },
