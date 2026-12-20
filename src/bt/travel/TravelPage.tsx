@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ZoomImage } from "../components/ZoomImage";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowLeft,
@@ -120,7 +121,7 @@ export function TravelPage() {
       ) : (
         <>
           <section className="tv-hero">
-            <img
+            <ZoomImage
               src="/images/travel/zoji-la.jpg"
               alt="The road across Zoji La winds along a Himalayan mountainside"
               fetchPriority="high"
@@ -153,7 +154,7 @@ export function TravelPage() {
                   const photo = travelPhotos.find((p) => p.slug === slug)!;
                   return (
                     <figure key={slug}>
-                      <img
+                      <ZoomImage
                         loading="lazy"
                         alt={photo.place + " in " + name}
                         src={"/images/travel/" + slug + ".jpg"}

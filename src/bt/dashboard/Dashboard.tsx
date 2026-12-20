@@ -32,6 +32,7 @@ import {
   Users,
 } from 'lucide-react'
 import Brand from '../components/Brand'
+import { RequireAuth } from '../auth/Auth'
 import { useSignOut } from '../auth/useSignOut'
 import { MarketplaceSearch, PostChoice } from '../components/MarketplaceDialogs'
 import { travelQuery } from '../rooms/search'
@@ -40,7 +41,6 @@ import { Marketplace } from './Marketplace'
 import { Details } from './Details'
 import { OfferChatEntry } from './OfferChatEntry'
 import { Wizard } from './Wizard'
-import RoomWorkspace from '../rooms/RoomWorkspace'
 import { Overview, Matches } from './Overview'
 import { Messages, unreadMessages } from './Messages'
 import { Notifications, Profile, Settings } from './Account'
@@ -54,7 +54,6 @@ const menuSections = [
       ['', 'Overview', LayoutDashboard],
       ['offers', 'Discover offers', Compass],
       ['groups', 'Group buying', Users],
-      ['rooms', 'Room Sharing', Home],
     ],
   },
   {
@@ -76,6 +75,44 @@ const menuSections = [
     ],
   },
 ] as const
+function catalogRoutes(pathname: string) {
+  return [
+    <Route key="offers" path="offers" element={<Marketplace kind="offer" key="offers" />} />,
+    <Route key="groups" path="groups" element={<Marketplace kind="group" key="groups" />} />,
+    <Route key="offer" path="offers/:id" element={<Details kind="offer" key={pathname} />} />,
+    <Route key="group" path="groups/:id" element={<Details kind="group" key={pathname} />} />,
+  ]
+}
+
+function GuestCatalog() {
+  const { pathname, search } = useLocation()
+  useEffect(() => { window.scrollTo(0, 0) }, [pathname])
+  // "new" is a private form, even though it also matches the :id pattern.
+  const login = <RequireAuth>{null}</RequireAuth>
+  return (
+    <>
+      <header className="bt-guest-header">
+        <div>
+          <Link to="/" aria-label="Dealationship home"><Brand /></Link>
+          <nav aria-label="Browse marketplace">
+            <NavLink to="/dashboard/offers">Split offers</NavLink>
+            <NavLink to="/dashboard/groups">Group buys</NavLink>
+          </nav>
+          <Link className="bt-btn bt-primary" to={'/login?next=' + encodeURIComponent(pathname + search)}>Sign in</Link>
+        </div>
+      </header>
+      <main className="bt-main">
+        <Routes>
+          <Route path="offers/new" element={login} />
+          <Route path="groups/new" element={login} />
+          {catalogRoutes(pathname)}
+          <Route path="*" element={login} />
+        </Routes>
+      </main>
+    </>
+  )
+}
+
 function Workspace() {
   const signOut = useSignOut()
   const m = useMarket(),
@@ -244,16 +281,7 @@ function Workspace() {
             </div>
           )}
           <Routes>
-            <Route path="rooms" element={<RoomWorkspace />} />
             <Route index element={<Overview />} />
-            <Route
-              path="offers"
-              element={<Marketplace kind="offer" key="offers" />}
-            />
-            <Route
-              path="groups"
-              element={<Marketplace kind="group" key="groups" />}
-            />
             <Route
               path="offers/new"
               element={<Wizard key="offer-wizard" kind="offer" />}
@@ -262,15 +290,8 @@ function Workspace() {
               path="groups/new"
               element={<Wizard key="group-wizard" kind="group" />}
             />
-            <Route
-              path="offers/:id"
-              element={<Details kind="offer" key={loc.pathname} />}
-            />
+            {catalogRoutes(loc.pathname)}
             <Route path="offers/:id/chat" element={<OfferChatEntry />} />
-            <Route
-              path="groups/:id"
-              element={<Details kind="group" key={loc.pathname} />}
-            />
             <Route
               path="my-offers"
               element={<Marketplace kind="offer" view="mine" key="my-offers" />}
@@ -392,10 +413,13 @@ function Workspace() {
   )
 }
 export default function Dashboard() {
+  const { ready, error, user } = useMarket()
   return (
     <div className="bt-dashboard">
       <Feedback>
-        <Workspace />
+        {ready && !error && !user
+          ? <GuestCatalog />
+          : <RequireAuth><Workspace /></RequireAuth>}
       </Feedback>
     </div>
   )

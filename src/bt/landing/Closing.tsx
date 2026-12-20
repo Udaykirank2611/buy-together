@@ -89,15 +89,13 @@ export function Closing({ city }: { city: string }) {
                   </Link>
                 ),
               )}
-              <Link to="/rooms">Room Sharing</Link>
+              <small>Room sharing <span className="bt-soon-pill">Coming soon</span></small>
               <Link to="/travel">Travel &amp; Tourism</Link>
               <Link to="/travel#waitlist">Early Access</Link>
             </div>
             <div>
               <h3>Community</h3>
               <a href="#safety">Trust and safety</a>
-              <Link to="/rooms/safety">Roommate Safety Guide</Link>
-              <Link to="/rooms/safety#report-a-listing">Report a Listing</Link>
               <a href="#faq">Frequently asked questions</a>
               <button onClick={() => setInfo('Contact')}>Contact</button>
               <button onClick={() => setShare(true)}>

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ZoomImage } from '../components/ZoomImage'
 import { Link, useNavigate } from '@/bt/router'
 import {
   Bell,
@@ -142,12 +143,11 @@ export function Profile() {
       <div className="bt-profile-layout">
         <aside className="bt-panel bt-profile-summary">
           {p.avatar ? (
-            <img className="bt-profile-photo" src={p.avatar} alt="Profile" />
+            <ZoomImage className="bt-profile-photo" src={p.avatar} alt="Profile" />
           ) : (
             <Initials name={p.name} />
           )}
           <h2>{p.name}</h2>
-          <Link to="/dashboard/rooms?tab=preferences">Roommate preferences and visibility</Link>
           <span className="bt-row">
             <MapPin size={15} />
             {p.city}
@@ -228,7 +228,7 @@ export function Profile() {
             hint="JPEG, PNG or WebP, up to 5 MB. Save your changes after selecting a photo."
           >
             {avatar && (
-              <img
+              <ZoomImage
                 className="bt-upload-thumb"
                 src={avatar}
                 alt="Selected avatar"

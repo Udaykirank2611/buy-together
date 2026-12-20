@@ -1,14 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { lazy } from "react";
 import { Shell } from "@/bt/Shell";
-import { RouteBase } from "@/bt/router";
-const Dash = lazy(async () => {
-  const [{ default: Dashboard }, { RequireAuth }] = await Promise.all([
-    import("@/bt/dashboard/Dashboard"),
-    import("@/bt/auth/Auth"),
-  ]);
-  return { default: () => <RequireAuth><Dashboard /></RequireAuth> };
-});
+import { RouteBase, useLocation } from "@/bt/router";
+import { RoomsComingSoon } from "@/bt/rooms/RoomsComingSoon";
+const Dash = lazy(() => import("@/bt/dashboard/Dashboard"));
 
 export const Route = createFileRoute("/dashboard/$")({
   ssr: false,
@@ -26,5 +21,7 @@ export const Route = createFileRoute("/dashboard/$")({
 });
 
 function Page() {
+  const { pathname } = useLocation();
+  if (/^\/dashboard\/rooms(?:\/|$)/.test(pathname)) return <RoomsComingSoon />;
   return <Shell><RouteBase base="/dashboard"><Dash /></RouteBase></Shell>;
 }

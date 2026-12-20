@@ -1,6 +1,4 @@
-import { useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text as NativeText, View, useWindowDimensions, type TextProps, type StyleProp, type ViewStyle } from "react-native";
-import { Image } from "expo-image";
+import { ActivityIndicator, Pressable, StyleSheet, Text as NativeText, View, useWindowDimensions, type TextProps } from "react-native";
 import { Manrope_400Regular } from "@expo-google-fonts/manrope/400Regular";
 import { Manrope_600SemiBold } from "@expo-google-fonts/manrope/600SemiBold";
 import { Manrope_800ExtraBold } from "@expo-google-fonts/manrope/800ExtraBold";
@@ -52,32 +50,6 @@ export function Wordmark() {
 const rupees = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
 export const money = (amount: number) => "₹" + rupees.format(amount);
 
-const vehiclePhotos: Record<string, number> = {
-  "/images/car.webp": require("../assets/car.webp"),
-  "/images/seltos.webp": require("../assets/seltos.webp"),
-  "/images/xuv.webp": require("../assets/xuv.webp"),
-  "/images/nexon.webp": require("../assets/nexon.webp"),
-  "/images/fronx.webp": require("../assets/fronx.webp"),
-  "/images/city.webp": require("../assets/city.webp"),
-};
-
-const mediaOrigin = (process.env.EXPO_PUBLIC_LOVABLE_API_URL || "").replace(/\/+$/, "");
-
-export function Photo({ uri, style, type }: {
-  uri?: string; style: StyleProp<ViewStyle>; type: "group" | "offer" | "room";
-}) {
-  const [failed, setFailed] = useState<string>();
-  const source = uri && (vehiclePhotos[uri] || (/^https:\/\//i.test(uri) ? uri :
-    mediaOrigin && /^\/(api\/public\/media\/listing-images|images)\//.test(uri) ? mediaOrigin + uri : null));
-  return (
-    <View style={[s.photo, style]}>
-      <Icon name={type === "room" ? "home" : type === "offer" ? "local_offer" : "shopping_bag"} color="#6F89BC" size={36} />
-      {!!source && failed !== uri &&
-        <Image style={StyleSheet.absoluteFill} source={source} contentFit="cover" recyclingKey={uri} onError={() => setFailed(uri)} />}
-    </View>
-  );
-}
-
 export function Empty({ icon, title, message, action, onPress }: {
   icon: string; title: string; message?: string; action?: string; onPress?: () => void;
 }) {
@@ -98,7 +70,6 @@ export function Loading() {
 const s = StyleSheet.create({
   brand: { flexDirection: "row", alignItems: "center", gap: 6 },
   brandName: { fontSize: 23, letterSpacing: -1.45 },
-  photo: { backgroundColor: "#E7EEFA", justifyContent: "center", alignItems: "center", overflow: "hidden" },
   empty: { paddingHorizontal: 28, paddingVertical: 48, flexGrow: 1, justifyContent: "center", alignItems: "center", gap: 10 },
   stateIcon: { width: 68, height: 68, borderRadius: 34, backgroundColor: colors.soft, alignItems: "center", justifyContent: "center", marginBottom: 6 },
   title: { fontSize: 20, letterSpacing: -0.6, textAlign: "center" },

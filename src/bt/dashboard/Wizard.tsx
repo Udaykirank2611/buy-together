@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { ZoomImage } from '../components/ZoomImage'
 import { Link, Navigate, useNavigate, useSearchParams } from '@/bt/router'
 import {
   ArrowLeft,
@@ -246,7 +247,7 @@ export function Wizard({ kind }: { kind: Kind }) {
       {draft.image && (offer && draft.image.startsWith('/api/public/media/listing-images/') ? (
         <ReviewImage image={draft.image} alt="Selected product" className="bt-upload-thumb" />
       ) : (
-        <img
+        <ZoomImage
           className="bt-upload-thumb"
           src={draft.image}
           alt="Selected product"

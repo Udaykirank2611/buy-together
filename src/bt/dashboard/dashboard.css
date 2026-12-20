@@ -1,6 +1,46 @@
 @import './marketplace.css';
 @import './account.css';
 
+.bt-guest-header {
+  background: white;
+  border-bottom: 1px solid var(--dash-edge);
+  & > div {
+    max-width: 1480px;
+    margin: 0 auto;
+    padding: 14px clamp(18px, 3.5vw, 53px);
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
+  & nav {
+    display: flex;
+    padding: 4px;
+    background: var(--dash-light);
+    border-radius: 14px;
+    & a {
+      padding: 9px 18px;
+      border-radius: 11px;
+      text-align: center;
+      font-weight: 600;
+      color: var(--dash-muted);
+      flex: 1 0 auto;
+    }
+    & a.active {
+      color: var(--dash-blue);
+      background: white;
+      box-shadow: 0 1px 4px #17263d1c;
+    }
+  }
+  @media (max-width: 680px) {
+    & nav {
+      order: 1;
+      width: 100%;
+    }
+  }
+}
+
 .bt-dashboard {
   --dash-ink: #17263d;
   --dash-muted: #52647b;

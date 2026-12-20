@@ -3,6 +3,7 @@ import { z } from "zod/v4";
 
 import { apiError, apiGet, apiHandlers } from "@/lib/api-route";
 import { Offer, OFFER_COLUMNS, toOffer } from "@/lib/api-schemas/market";
+import { openSplitOffer } from "@/bt/data/offerPieces";
 
 export const Route = createFileRoute("/api/public/offers/$id")({
   server: {
@@ -17,10 +18,10 @@ export const Route = createFileRoute("/api/public/offers/$id")({
             .from("offers")
             .select(OFFER_COLUMNS)
             .eq("id", input.id)
-            .in("status", ["Open", "Full"])
+            .eq("status", "Open")
             .maybeSingle();
           if (error) throw error;
-          if (!data) throw apiError(404, "Offer not found");
+          if (!data || !openSplitOffer(data)) throw apiError(404, "Offer not found");
           return toOffer(data);
         },
       }),

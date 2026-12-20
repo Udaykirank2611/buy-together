@@ -421,7 +421,7 @@
       "method": "GET",
       "path": "/api/public/offers",
       "file": "src/routes/api/public/offers.ts",
-      "summary": "Approved split offers, open ones first.",
+      "summary": "Open split offers with pieces remaining.",
       "public": true,
       "input": null,
       "output": {
@@ -529,7 +529,7 @@
       "method": "GET",
       "path": "/api/public/rooms",
       "file": "src/routes/api/public/rooms.ts",
-      "summary": "Published room-sharing listings.",
+      "summary": "Room sharing is coming soon.",
       "public": true,
       "input": null,
       "output": {
@@ -628,20 +628,15 @@
     }
   ],
   "sources": {
-    "expo/lib/lovable-api-version.ts": "sha256:bbc28bb4d07a1e7199dd69f190bbfaac8cdd318c897aebaf1647153f5536ce16",
-    "src/integrations/supabase/client.server.ts": "sha256:56ec7f9ac40ccdf96d8aba4f7fe33a586590ac63420b81e6cd5dc1e4777ee28e",
-    "src/lib/api-auth.server.ts": "sha256:d021271dc0a50f3a082f494753c2dd8256bb6a0cfd2b501dc6c5830a55d4ea14",
-    "src/lib/api-route.ts": "sha256:329612f84a59df70d8ffd91640bb35d99fb8adaab52d1a785ce5b2f804d4ad9c",
-    "src/lib/api-schemas/market.ts": "sha256:0443ad564e5e3c6416dc898c000e4256196e2cfa144969d57aaee18fc571fa92",
-    "src/lib/media-response.ts": "sha256:ca3adda067dc2f179f18f79dfd2cf206792499dd9297fa947c6ccf3027fd0087",
-    "src/lib/supabase-auth-api.server.ts": "sha256:c86f204e028cd834405e3e73045f139f12f423650c89774eb2a4857ccac9904e",
-    "src/routes/api/public/groups.$id.ts": "sha256:2f3718172d0b1369094f5f9cc0a9aefcf1eeae6b657af449092583e1a48f79c8",
-    "src/routes/api/public/groups.ts": "sha256:3eeebbc7387413777cf409c8f428f47f2643884b19508d48c50379333aad60d1",
-    "src/routes/api/public/media.$bucket.$.ts": "sha256:151745f5ccbf5657bb014389eb9e1c054ea5a24bd4cef6abbc2f5ae429247193",
-    "src/routes/api/public/offers.$id.ts": "sha256:c764f782642948cc0c4496ec6510060d926c6a600766f45bdb8237ebb8612a94",
-    "src/routes/api/public/offers.ts": "sha256:3de53e871d88a01dc39110c199e91f8d74351c77e95df3d089feefa081df3b9e",
-    "src/routes/api/public/rooms.$id.ts": "sha256:8e722fc50a8a715aeb4d0a13460a3cecf8136474e592630b05e29f4a651c7c45",
-    "src/routes/api/public/rooms.ts": "sha256:0d53267dd57d6a68abd0f78077195ee2f77ac1a1cf7f57bc23747ce661a1ddc1",
-    "src/routes/api/public/version.ts": "sha256:a0e9680baf0700f6716d068920d21c470034b70aa4461ab38f1d02f25bf5c49b"
+    "expo/lib/lovable-api-version.ts": "sha256:45f41ef04a59668f8499a3bf500c3581f6b16008e7932e137eafc23799a6655c",
+    "src/routes/api/public/groups.$id.ts": "sha256:a37b2eace8f5f056249f987335bbd23fe14121bf1aae1ef4f17dfbe1d9e8b379",
+    "src/routes/api/public/groups.ts": "sha256:9453c8639afa746bef6379536d1816179b46e39c4bc7d77a46b4978eb850e9e0",
+    "src/routes/api/public/listing-photo.ts": "sha256:88d476c79a6499e64df05c0d455a75613eae96cb950559b292699e3e3591fe3e",
+    "src/routes/api/public/media.$bucket.$.ts": "sha256:3988a5fd82b3e5ce1a51c0834d5c0880c22e406169f8476ed71a43b5c94ebe29",
+    "src/routes/api/public/offers.$id.ts": "sha256:51fe2ad36d47c0b1d26cf4fe2de3198b9e07a27076e713c2034d37ab9047e395",
+    "src/routes/api/public/offers.ts": "sha256:a7510e15089e6fa08cdeaccae146a3bd6d750423f8347029e16a4729c630602f",
+    "src/routes/api/public/rooms.$id.ts": "sha256:dd157be047498f3c8ad6303e6ee10e3d4d8b0c21fc6bf337602a1c6b81073298",
+    "src/routes/api/public/rooms.ts": "sha256:c12eead078e9bdc85f3ade9d32c88d1c8d0fbfc9b5e24e33d85e6b11153bb30c",
+    "src/routes/api/public/version.ts": "sha256:387308158d67378fb2504cbf7d8469e0f0f4784eb6cf4c61d436f735bd87f248"
   }
 }

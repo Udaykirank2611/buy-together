@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { ZoomImage } from '../components/ZoomImage'
 import { Link, useNavigate } from '@/bt/router'
 import {
   ArrowRight,
@@ -101,9 +102,7 @@ function OfferCard({ o }: { o: Offer }) {
   return (
     <article className="bt-listing">
       <div className="bt-listing-image">
-        <Link to={to}>
-          <img loading="lazy" src={o.image} alt={o.title} />
-        </Link>
+        <ZoomImage loading="lazy" src={o.image} alt={o.title} />
         <span className="bt-badge">
           <Tag size={12} />
           {o.offerType}
@@ -150,6 +149,7 @@ function OfferCard({ o }: { o: Offer }) {
         <OfferInterestLink
           offer={o}
           className="bt-card-action"
+          browseAsGuest
           fallback={
             <Link className="bt-card-action" to={to}>
               View offer <ArrowRight size={15} />
@@ -175,7 +175,7 @@ export function Deals({ city }: { city: string }) {
           }
           title="Great deals. Better together."
           action={
-            <TextLink to={catalog('offers', city)}>View all offers</TextLink>
+            <TextLink to={catalog('offers')}>View all offers</TextLink>
           }
         >
           A second shopper can turn a store promotion into savings for both of
@@ -201,15 +201,13 @@ export function Deals({ city }: { city: string }) {
 }
 function GroupCard({ g }: { g: Group }) {
   const to = '/dashboard/groups/' + g.id
-  const { joinedGroups } = useMarket()
-  const canJoin = availability(g) && !joinedGroups.includes(g.id)
+  const { user, joinedGroups } = useMarket()
+  const canJoin = !!user && availability(g) && !joinedGroups.includes(g.id)
   const vehicleInterest = canJoin && isVehicleCategory(g.category)
   return (
     <article className="bt-listing bt-group-listing">
       <div className="bt-listing-image">
-        <Link to={to}>
-          <img loading="lazy" src={g.image} alt={g.title} />
-        </Link>
+        <ZoomImage loading="lazy" src={g.image} alt={g.title} />
         <span className="bt-badge">
           <span className="bt-dot" />
           {g.status}

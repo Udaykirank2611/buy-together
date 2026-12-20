@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Link, useSearchParams } from '@/bt/router'
+import { Link, useNavigate, useSearchParams } from '@/bt/router'
 import {
   ArrowRight,
   Bookmark,
@@ -36,6 +36,7 @@ import { VehicleInterestDialog } from './VehicleInterestDialog'
 import { remainingOfferPieces } from '../data/offerPieces'
 import { isOfferUnderReview, offerReviewLabel } from '../data/offerReview'
 import { ReviewImage } from '../components/ReviewImage'
+import { ZoomImage } from '../components/ZoomImage'
 import { Empty, Field, Heading, niceDate, useNotice, useTask } from './ui'
 
 export const collection = (kind: Kind) =>
@@ -48,31 +49,36 @@ export const available = availability
 export function ProductImage({
   listing,
   className = '',
+  fallbackTo,
 }: {
   listing: Listing
   className?: string
+  fallbackTo?: string
 }) {
   const [failedImage, setFailedImage] = useState('')
   // Legacy split offers used category stock photos when an upload failed.
   // Never present those placeholders as the poster's actual product photo.
   const image = 'expiresAt' in listing && listing.image.startsWith('/images/') ? '' : listing.image
+  const fallback = (
+    <div className="bt-image-fallback">
+      <Package size={46} />
+      <span>{listing.category}</span>
+    </div>
+  )
   return (
     <div className={'bt-product-image ' + className}>
       {'imageReview' in listing && ['processing', 'rejected'].includes(String(listing.imageReview)) ? (
         <ReviewImage image={listing.image} alt={listing.title} />
       ) : image && failedImage !== image ? (
-        <img
+        <ZoomImage
           loading="lazy"
           src={image}
           alt={listing.title}
           onError={() => setFailedImage(image)}
         />
-      ) : (
-        <div className="bt-image-fallback">
-          <Package size={46} />
-          <span>{listing.category}</span>
-        </div>
-      )}
+      ) : fallbackTo ? (
+        <Link to={fallbackTo} aria-label={'View ' + listing.title}>{fallback}</Link>
+      ) : fallback}
     </div>
   )
 }
@@ -88,6 +94,7 @@ export function ListingCard({
   cityOnly?: boolean
 }) {
   const m = useMarket(),
+    navigate = useNavigate(),
     { busy, run } = useTask()
   const [showInterest, setShowInterest] = useState(false)
   const saved = (kind === 'offer' ? m.savedOffers : m.savedGroups).includes(
@@ -115,9 +122,7 @@ export function ListingCard({
   return (
     <article className="bt-listing-card">
       <div className="bt-picture">
-        <Link to={detailLink(kind, item.id)} aria-label={'View ' + item.title}>
-          <ProductImage listing={item} />
-        </Link>
+        <ProductImage listing={item} fallbackTo={detailLink(kind, item.id)} />
         <span className={'bt-photo-tag ' + (isOffer ? 'mint' : 'blue')}>
           {isOffer ? item.offerType : item.status}
         </span>
@@ -126,12 +131,13 @@ export function ListingCard({
           aria-label={(saved ? 'Unsave ' : 'Save ') + item.title}
           aria-pressed={saved}
           disabled={busy}
-          onClick={() =>
+          onClick={() => {
+            if (!m.user) return navigate('/login?next=' + encodeURIComponent(detailLink(kind, item.id)))
             void run(
               () => api.toggleSave(kind, item.id),
               saved ? 'Removed from saved' : 'Saved to your collection',
             )
-          }
+          }}
         >
           <Bookmark size={17} fill={saved ? 'currentColor' : 'none'} />
         </button>
@@ -200,16 +206,14 @@ export function ListingCard({
           </span>
         </div>
         <div className="bt-card-foot">
-          {isOffer ? (
+          {isOffer && m.user && (
             <OfferInterestLink
               offer={item}
               className="bt-btn bt-small bt-primary"
-              fallback={details}
             />
-          ) : (
-            details
           )}
-          {isOffer ? details : <button
+          {details}
+          {!isOffer && m.user && <button
             disabled={busy || !canJoin}
             className="bt-btn bt-small"
             aria-haspopup={vehicle ? 'dialog' : undefined}
@@ -220,7 +224,7 @@ export function ListingCard({
               }
               void run(
                 () => api.join(kind, item.id),
-                isOffer ? 'You joined this offer' : 'You joined this group',
+                'You joined this group',
               )
             }}
           >
@@ -229,13 +233,7 @@ export function ListingCard({
                 <Check size={14} /> Joined
               </>
             ) : canJoin ? (
-              isOffer ? (
-                'Join offer'
-              ) : vehicle ? (
-                'Interested'
-              ) : (
-                'Join group'
-              )
+              vehicle ? 'Interested' : 'Join group'
             ) : (
               'Unavailable'
             )}
@@ -294,7 +292,9 @@ export function Marketplace({
     savedTab = params.get('tab') === 'groups' ? 'group' : 'offer'
   const activeKind = view === 'saved' ? savedTab : kind,
     offers = activeKind === 'offer'
-  const allItems: (Offer | Group)[] = offers ? m.offers : m.groups
+  const visibleOffers = m.offers.filter((item) => available(item) ||
+    (view === 'mine' && item.ownerId === m.user?.id && isOfferUnderReview(item)))
+  const allItems: (Offer | Group)[] = offers ? visibleOffers : m.groups
   const originIds = offers ? m.joinedOffers : m.joinedGroups,
     savedIds = offers ? m.savedOffers : m.savedGroups
   const isList = params.get('view') === 'list',
@@ -375,7 +375,6 @@ export function Marketplace({
           : undefined,
     }))
     .filter(({ item, km }) => {
-      if (view !== 'mine' && 'expiresAt' in item && isOfferUnderReview(item)) return false
       if (
         view === 'mine' &&
         !(item.ownerId === m.user?.id || originIds.includes(item.id))
@@ -531,7 +530,7 @@ export function Marketplace({
             className={offers ? 'active' : ''}
             onClick={() => set('tab', 'offers')}
           >
-            Split offers ({m.savedOffers.length})
+            Split offers ({visibleOffers.filter((item) => m.savedOffers.includes(item.id)).length})
           </button>
           <button
             className={!offers ? 'active' : ''}

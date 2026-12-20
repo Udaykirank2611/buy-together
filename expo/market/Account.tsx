@@ -8,6 +8,7 @@ import Svg, { Path } from "react-native-svg";
 import { interests, locations, needsPhone, useSession, type Profile } from "./session";
 import { RoomsStatus } from "./RoomsLocked";
 import { colors, Icon, Text, Wordmark } from "./ui";
+import { PhotoButton } from "./PhotoViewer";
 
 // Google blocks its sign-in page inside the preview frame, so the browser build cannot finish this flow.
 const previewOnly = Platform.OS === "web";
@@ -222,7 +223,9 @@ export function Account() {
       <Text weight="heading" style={s.title}>My account</Text>
       <View style={s.identity}>
         {profile.avatar && failedPhoto !== profile.avatar ? (
-          <Image source={{ uri: profile.avatar }} style={s.avatar} onError={() => setFailedPhoto(profile.avatar)} />
+          <PhotoButton source={profile.avatar} title={profile.name} style={s.avatar} privatePhoto>
+            <Image source={{ uri: profile.avatar }} style={s.avatar} onError={() => setFailedPhoto(profile.avatar)} />
+          </PhotoButton>
         ) : (
           <View style={s.avatar}>
             <Text weight="heading" style={s.initial}>{profile.name.slice(0, 1).toUpperCase()}</Text>

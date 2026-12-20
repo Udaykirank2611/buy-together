@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { apiFetch, isBackendAvailable } from "@/lib/lovable-api";
 import type { AdKind } from "./adPayload";
 import { colors, Icon, Text } from "./ui";
+import { PhotoButton } from "./PhotoViewer";
 
 const prefix = "/api/public/media/listing-images/";
 const endpoint = "/api/public/listing-photo";
@@ -129,8 +130,10 @@ export function useAdPhoto(kind: AdKind, userId: string, image: string, change: 
       <Text weight="bold" style={s.label}>Product image (optional)</Text>
       <View style={[s.box, !!image && s.filled]}>
         {!!image && (preview ? (
-          <Image source={{ uri: preview }} contentFit="contain" cachePolicy="none" style={s.image}
-            accessibilityLabel="Product image preview" />
+          <PhotoButton source={preview} title="Product image" label="View product image" privatePhoto style={s.image} badge="corner">
+            <Image source={{ uri: preview }} contentFit="contain" cachePolicy="none" style={StyleSheet.absoluteFill}
+              accessibilityLabel="Product image preview" />
+          </PhotoButton>
         ) : <Text weight="medium" style={s.hint}>Photo attached to draft</Text>)}
         <View style={s.actions}>
           <Pressable accessibilityRole="button" accessibilityLabel={button} disabled={uploading} onPress={select} style={s.action}>
@@ -159,7 +162,7 @@ const s = StyleSheet.create({
   box: { borderWidth: 1, borderStyle: "dashed", borderColor: "#9EB9F8", backgroundColor: "#F6F9FF",
     borderRadius: 16, padding: 10, alignItems: "center", gap: 2, paddingBottom: 14 },
   filled: { borderStyle: "solid", borderColor: colors.line, paddingBottom: 4 },
-  image: { height: 175, width: "100%", borderRadius: 12 },
+  image: { height: 175, width: "100%", borderRadius: 12, overflow: "hidden" },
   actions: { flexDirection: "row", alignItems: "center", gap: 10 },
   action: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 44, flexShrink: 1 },
   primary: { color: colors.blue, fontSize: 14, flexShrink: 1 },

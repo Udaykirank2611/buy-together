@@ -6,7 +6,8 @@ import { useListingDistance } from "./Location";
 import { useMarket } from "./Market";
 import { useSession } from "./session";
 import { login, openListing } from "./navigation";
-import { Text, Icon, colors, Photo, money } from "./ui";
+import { Text, Icon, colors, money } from "./ui";
+import { Photo } from "./Photo";
 
 function Bookmark({ item, overlay = false, report }: { item: Listing; overlay?: boolean; report: (value: string) => void }) {
   const { saved, toggleSave } = useMarket();
@@ -76,24 +77,25 @@ export function Spotlight({ items, report }: { items: Listing[]; report: (messag
       onScroll={({ nativeEvent }) => setIndex(Math.round(nativeEvent.contentOffset.x / width))}>
       {items.map(item => (
         <View key={listingKey(item)} style={[s.hero, { width, minHeight: Math.min(300, Math.round(width * 0.65)) }]}>
-          <Pressable onPress={() => openListing(item)} accessibilityRole="button" style={s.heroBody}>
-            <Photo style={StyleSheet.absoluteFill} type={item.type} uri={item.type === "room" ? item.photos[0] : item.image} />
-            <LinearGradient colors={["#06152E00", "#06152E28", "#06152EE6"]} locations={[0, 0.38, 1]} style={StyleSheet.absoluteFill} />
-            <View style={s.heroMeta}>
+          <View style={s.heroBody}>
+            <Photo hero style={StyleSheet.absoluteFill} item={item} uri={item.type === "room" ? item.photos[0] : item.image}
+              fallback={() => openListing(item)} />
+            <LinearGradient pointerEvents="none" colors={["#06152E00", "#06152E28", "#06152EE6"]} locations={[0, 0.38, 1]} style={StyleSheet.absoluteFill} />
+            <View style={s.heroMeta} pointerEvents="none">
               <View style={s.heroTag}>
                 <Icon name={item.type === "offer" ? "sell" : "group"} color="white" size={16} filled />
                 <Text weight="bold" style={s.tagText}>{label(item)}</Text>
               </View>
               <Distance item={item} overlay />
             </View>
-            <View style={s.heroText}>
+            <Pressable onPress={() => openListing(item)} accessibilityRole="button" style={s.heroText}>
               <View style={s.flex}>
                 <Text weight="heading" style={s.heroTitle} numberOfLines={1}>{item.title}</Text>
                 <Text weight="medium" numberOfLines={1} style={s.heroSubtitle}>{price(item)}</Text>
               </View>
               <View style={s.roundArrow}><Icon name="arrow_forward" color="white" size={21} /></View>
-            </View>
-          </Pressable>
+            </Pressable>
+          </View>
           <Bookmark overlay item={item} report={report} />
         </View>
       ))}
@@ -114,11 +116,10 @@ export function ListingRow({ item, highlightOffer, report }: {
     const location = [item.area, item.city].filter(Boolean).join(", ");
     return (
       <View style={s.offerCard}>
-        <Pressable accessibilityRole="button" onPress={() => openListing(item)}
-          style={({ pressed }) => [s.offerBody, pressed && { opacity: 0.75 }]}>
+        <View style={s.offerBody}>
           <View style={s.offerTop}>
-            <Photo style={s.offerThumb} type="offer" uri={item.image} />
-            <View style={s.offerSummary}>
+            <Photo style={s.offerThumb} item={item} uri={item.image} fallback={() => openListing(item)} />
+            <Pressable accessibilityRole="button" onPress={() => openListing(item)} style={s.offerSummary}>
               <View style={s.offerHeading}>
                 <Text numberOfLines={2} weight="bold" style={s.offerTitle}>{item.title}</Text>
                 {!!location && <View style={s.meta}>
@@ -129,9 +130,9 @@ export function ListingRow({ item, highlightOffer, report }: {
               <Distance item={item} />
               <Text weight="bold" style={s.offerPrice}>{money(item.piecePrice)} <Text weight="medium" style={s.perPiece}>each</Text></Text>
               {saving > 0 && <Text weight="bold" style={s.savings}>Save {money(saving)} per piece</Text>}
-            </View>
+            </Pressable>
           </View>
-          <View style={s.offerFooter}>
+          <Pressable accessibilityRole="button" onPress={() => openListing(item)} style={s.offerFooter}>
             <View style={s.flex}>
               <Text weight="medium" style={s.caption}>{joined ? "Reserved" : activity(item)}</Text>
               <View style={s.track}>
@@ -142,8 +143,8 @@ export function ListingRow({ item, highlightOffer, report }: {
               <Text weight="bold" style={s.offerLink}>View offer</Text>
               <Icon name="arrow_forward" size={17} color={colors.blue} />
             </View>
-          </View>
-        </Pressable>
+          </Pressable>
+        </View>
         <Bookmark item={item} report={report} overlay />
       </View>
     );
@@ -153,8 +154,8 @@ export function ListingRow({ item, highlightOffer, report }: {
     const facts = [item.propertyType, item.bhk, item.roomType].filter(Boolean).join("  ·  ");
     return (
       <View style={s.roomCard}>
+        {!wanted && item.photos.length > 0 && <Photo item={item} uri={item.photos[0]} style={s.roomPhoto} fallback={() => openListing(item)} />}
         <Pressable accessibilityRole="button" onPress={() => openListing(item)}>
-          {!wanted && item.photos.length > 0 && <Photo type="room" uri={item.photos[0]} style={s.roomPhoto} />}
           <View style={s.roomContent}>
             <View style={s.roomLabel}>
               <Icon name={wanted ? "person_search" : "home"} size={20} color={colors.blue} />
@@ -177,10 +178,10 @@ export function ListingRow({ item, highlightOffer, report }: {
     );
   }
   return <View style={s.row}>
-    <Pressable accessibilityRole="button" style={({ pressed }) => [s.open, pressed && { opacity: 0.7 }]}
-      onPress={() => openListing(item)}>
-      <Photo style={s.thumb} type={item.type} uri={item.image} />
-      <View style={s.info}>
+    <View style={s.open}>
+      <Photo style={s.thumb} item={item} uri={item.image} fallback={() => openListing(item)} />
+      <Pressable accessibilityRole="button" style={({ pressed }) => [s.info, pressed && { opacity: 0.7 }]}
+        onPress={() => openListing(item)}>
         <Text weight="bold" numberOfLines={1} style={[s.type, item.type === "offer" && { color: colors.green }]}>
           {joined ? "Joined" : label(item)}{item.city ? "  ·  " + item.city : ""}
         </Text>
@@ -191,8 +192,8 @@ export function ListingRow({ item, highlightOffer, report }: {
           <Text numberOfLines={1} style={s.caption}>{activity(item)}</Text>
         </View>
         <Distance item={item} />
-      </View>
-    </Pressable>
+      </Pressable>
+    </View>
     <Bookmark item={item} report={report} />
   </View>;
 }
@@ -202,7 +203,7 @@ const s = StyleSheet.create({
   spotlight: { marginHorizontal: 18, marginTop: 18 },
   hero: { borderRadius: 22, overflow: "hidden", backgroundColor: colors.soft },
   heroBody: { flexGrow: 1, justifyContent: "space-between", gap: 16, padding: 14, paddingBottom: 17 },
-  heroMeta: { alignItems: "flex-start", marginRight: 46, gap: 5 },
+  heroMeta: { alignItems: "flex-start", marginRight: 92, gap: 5 },
   heroTag: { flexDirection: "row", gap: 5, alignItems: "center", backgroundColor: colors.blue, paddingHorizontal: 11, paddingVertical: 6, borderRadius: 18 },
   tagText: { fontSize: 12, color: "white", flexShrink: 1 },
   heroDistance: { maxWidth: "100%", backgroundColor: "#FFFFFFF5", paddingHorizontal: 10, paddingVertical: 5, borderRadius: 16 },

@@ -130,7 +130,7 @@
 .bt-soon-pill{display:inline-block;margin-left:4px;padding:2px 5px;border-radius:5px;background:#fcf0dc;color:#7b531a;font-size:9px;font-weight:700}
 .bt-mobile-post{justify-content:flex-start;padding:10px 0;font-weight:600}
 .bt-create-market-post{text-align:center;margin:18px 0 0}
-.bt-way.mint{background:#eaf5ef;border-color:#d6e6dc}.bt-way.mint .bt-way-icon{background:#d9eee2;color:#277054}.bt-way.mint a{color:#25694e}
+.bt-way-grid>.bt-way:last-child:nth-child(odd){grid-column:1/-1}
 .bt-way.sand{background:#f9f3e7;border-color:#e6decb}.bt-way.sand .bt-way-icon{background:#f1e4c8;color:#856124}.bt-way.sand a{color:#78551b}
 @media(min-width:931px) and (max-width:1190px){.bt-header .bt-desktop-nav{gap:10px}.bt-header .bt-desktop-nav a{font-size:11px}.bt-header .bt-desktop-nav .bt-soon-pill{font-size:8px}.bt-header .bt-nav-actions{gap:7px}}
 .bt-home-mobile-nav {
@@ -421,8 +421,6 @@
   left: 1%;
   bottom: 0;
   padding: 9px 12px 9px 9px;
-}
-.bt-offer-float > a {
   display: flex;
   align-items: center;
   gap: 9px;
@@ -739,6 +737,7 @@
   transform: scale(1.025);
 }
 .bt-badge {
+  pointer-events: none;
   position: absolute;
   top: 12px;
   left: 12px;

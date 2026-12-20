@@ -4,7 +4,7 @@ import { roomsEnabled } from "./features";
 
 type ListingCoordinates = { lat: number | null; lng: number | null };
 type Group = GetGroupOutput & ListingCoordinates & { type: "group"; ownerId: string | null };
-type Offer = GetOfferOutput & ListingCoordinates & { type: "offer"; ownerId: string | null };
+type Offer = GetOfferOutput & ListingCoordinates & { type: "offer"; ownerId: string | null; joined: number; capacity: number };
 type Room = GetRoomOutput & { type: "room"; ownerId: string | null; status: string; expiresAt: string | null };
 export type Listing = Group | Offer | Room;
 export const listingKey = (item: Listing) => item.type + ":" + item.id;
@@ -12,7 +12,8 @@ export const listingKey = (item: Listing) => item.type + ":" + item.id;
 export function available(item: Listing) {
   if (item.type === "room") return item.status === "published" && (!item.expiresAt || Date.parse(item.expiresAt) > Date.now());
   if (item.type === "offer") {
-    return item.status === "Open" && item.piecesClaimed < item.pieces && Date.parse(item.expiresAt) > Date.now();
+    return item.status === "Open" && item.joined < item.capacity &&
+      item.piecesClaimed < item.pieces && Date.parse(item.expiresAt) > Date.now();
   }
   return item.joined < item.capacity && !["Closed", "Cancelled", "Full", "Processing", "Rejected"].includes(item.status);
 }
@@ -27,7 +28,7 @@ function offerFromRow({ totalPrice, quantity, claimedPieces, ...row }: OfferRow)
     ...row, type: "offer",
     // Legacy stock pictures are unrelated to the actual seller's item.
     image: row.image?.startsWith("/images/") ? "" : row.image,
-    pieces, piecesClaimed: Math.min(pieces, Math.max(0, claimedPieces ?? 0)),
+    pieces, piecesClaimed: Math.min(pieces, Math.max(0, claimedPieces ?? row.joined * (pieces / row.capacity))),
     piecePrice: Math.round(totalPrice * 100 / pieces) / 100,
   };
 }
@@ -67,10 +68,13 @@ async function groups() {
   return data.map((row): Group => ({ ...row, type: "group" }));
 }
 
-async function offers() {
-  const { data, error } = await supabase.from("offers")
-    .select("id,ownerId,title,brand,category,image,description,city,area,lat,lng,meetingArea,store,offerType,originalPrice,totalPrice,quantity,claimedPieces,status,expiresAt,createdAt")
-    .in("status", ["Open", "Full"]).order("createdAt", { ascending: false }).order("id").limit(200);
+async function offers(userId?: string) {
+  const query = supabase.from("offers")
+    .select("id,ownerId,title,brand,category,image,description,city,area,lat,lng,meetingArea,store,offerType,originalPrice,totalPrice,quantity,claimedPieces,joined,capacity,status,expiresAt,createdAt");
+  // Participants can still return to an existing discussion after reserving the final piece.
+  const visible = userId ? query.in("status", ["Open", "Full"]) : query.eq("status", "Open");
+  const { data, error } = await visible.gt("expiresAt", new Date().toISOString())
+    .order("createdAt", { ascending: false }).order("id").limit(200);
   if (error) throw error;
   return data.map(offerFromRow);
 }
@@ -109,13 +113,16 @@ async function memberData(userId: string) {
 
 export async function loadListings(userId?: string) {
   const [groupResult, offerResult, roomResult, memberResult] = await Promise.allSettled([
-    groups(), offers(), roomsEnabled ? rooms() : [], userId ? memberData(userId) : null,
+    groups(), offers(userId), roomsEnabled ? rooms() : [], userId ? memberData(userId) : null,
   ]);
   const member = memberResult.status === "fulfilled" ? memberResult.value : null;
   const allRooms = roomResult.status === "fulfilled" ? roomResult.value : [];
   const roomIds = new Set(allRooms.map(room => room.id));
+  const offersForUser = offerResult.status === "fulfilled" ? offerResult.value.filter(item =>
+    available(item) || (userId && (item.ownerId === userId || member?.joined.has(listingKey(item))))
+  ) : [];
   const items: Listing[] = [
-    ...(offerResult.status === "fulfilled" ? offerResult.value : []),
+    ...offersForUser,
     ...(groupResult.status === "fulfilled" ? groupResult.value : []),
     ...allRooms, ...(member?.savedRooms ?? []).filter(room => !roomIds.has(room.id)),
   ];

@@ -1,0 +1,100 @@
+img[data-zoom-image] {
+  cursor: zoom-in;
+}
+img[data-zoom-image]:focus-visible {
+  outline: 3px solid #407cff;
+  outline-offset: -4px;
+}
+html:has(.bt-photo-viewer[open]) {
+  overflow: hidden;
+}
+.bt-photo-viewer[open] {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  margin: 0;
+  border: 0;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+  color: #fff;
+  background: #081122;
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+.bt-photo-viewer::backdrop {
+  background: #081122;
+}
+.bt-photo-viewer header,
+.bt-photo-viewer footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+}
+.bt-photo-viewer strong {
+  margin-right: auto;
+  font-size: 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bt-photo-viewer footer {
+  justify-content: center;
+}
+.bt-photo-viewer button {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 40px;
+  border: 1px solid #ffffff24;
+  background: #1d2b43;
+  color: inherit;
+  cursor: pointer;
+}
+.bt-photo-viewer button span {
+  width: 76px;
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.bt-photo-viewer button:hover:enabled {
+  background: #295bc4;
+}
+.bt-photo-viewer button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.bt-photo-viewer button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+.bt-photo-stage {
+  position: relative;
+  overflow: hidden;
+  user-select: none;
+  touch-action: none;
+  cursor: zoom-in;
+}
+.bt-photo-stage[data-zoomed="true"] {
+  cursor: grab;
+}
+.bt-photo-stage[data-zoomed="true"]:active {
+  cursor: grabbing;
+}
+.bt-photo-stage img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+.bt-photo-stage p {
+  text-align: center;
+}

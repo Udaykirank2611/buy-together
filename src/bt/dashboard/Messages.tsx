@@ -32,6 +32,7 @@ import {
 import type { Conversation, Market, Message, Offer } from '../data/types'
 import { ReportDialog } from './Details'
 import { detailLink, ProductImage } from './Marketplace'
+import { PhotoPreview } from '../components/ZoomImage'
 import { Dialog, Heading, Initials, niceDate, useNotice, useTask } from './ui'
 import './Messages.css'
 import { offerPiecePrice } from '../data/offerPieces'
@@ -76,9 +77,14 @@ function Avatar({ name, direct }: { name: string; direct: boolean }) {
 }
 
 function Attachment({ attachment }: { attachment: string }) {
-  const [url, setUrl] = useState('')
+  const [opened, setOpened] = useState<{ url: string; trigger: HTMLButtonElement } | null>(null)
+  const url = opened?.url || ''
   const { busy, run } = useTask()
-  return url ? (
+  const isPhoto = /\.(?:png|jpe?g|webp)$/i.test(attachment) || url.startsWith('data:image/')
+  useEffect(() => () => {
+    if (url.startsWith('blob:')) URL.revokeObjectURL(url)
+  }, [url])
+  return url && !isPhoto ? (
     <a
       className="bt-attach"
       href={url}
@@ -89,25 +95,31 @@ function Attachment({ attachment }: { attachment: string }) {
       <Paperclip size={14} /> Open attachment
     </a>
   ) : (
-    <button
-      type="button"
-      className="bt-attach"
-      disabled={busy}
-      onClick={() =>
-        void run(async () => {
-          const value = await api.attachmentUrl(attachment)
-          if (
-            !/^(https?:|blob:|data:(application\/pdf|image\/(png|jpeg|webp));base64,)/i.test(
-              value,
+    <>
+      <button
+        type="button"
+        className="bt-attach"
+        disabled={busy}
+        onClick={(event) => {
+          const trigger = event.currentTarget
+          void run(async () => {
+            const value = await api.attachmentUrl(attachment)
+            if (
+              !/^(https?:|blob:|data:(application\/pdf|image\/(png|jpeg|webp));base64,)/i.test(
+                value,
+              )
             )
-          )
-            throw new Error('Attachment unavailable.')
-          setUrl(value)
-        })
-      }
-    >
-      <Paperclip size={14} /> {busy ? 'Loading attachment…' : 'View attachment'}
-    </button>
+              throw new Error('Attachment unavailable.')
+            setOpened({ url: value, trigger })
+          })
+        }}
+      >
+        <Paperclip size={14} /> {busy ? 'Loading attachment…' : 'View attachment'}
+      </button>
+      {opened && (
+        <PhotoPreview src={url} alt="Chat attachment" trigger={opened.trigger} close={() => setOpened(null)} />
+      )}
+    </>
   )
 }
 
@@ -119,26 +131,22 @@ function OfferCard({ offer }: { offer: Offer }) {
     offer.capacity,
   )
   return (
-    <Link
-      to={detailLink('offer', offer.id)}
-      className="bt-chat-offer"
-      aria-label={'View offer: ' + offer.title}
-    >
+    <div className="bt-chat-offer">
       <ProductImage
         key={offer.id}
         listing={offer}
         className="bt-chat-product"
       />
-      <span className="bt-chat-offer-copy">
+      <Link to={detailLink('offer', offer.id)} className="bt-chat-offer-copy" aria-label={'View offer: ' + offer.title}>
         <small>{offer.offerType || 'Split offer'}</small>
         <strong>{offer.title}</strong>
         <span>
           {money(offerPiecePrice(offer))} per piece
           {offer.area && ' · ' + offer.area}
         </span>
-      </span>
+      </Link>
       <ChevronRight size={17} aria-hidden />
-    </Link>
+    </div>
   )
 }
 
@@ -647,8 +655,7 @@ export function Messages() {
                 : 'No messages yet'
               const day = latest && dayLabel(latest.createdAt)
               return (
-                <button
-                  type="button"
+                <div
                   key={conversation.id}
                   className={
                     'bt-thread ' +
@@ -656,16 +663,17 @@ export function Messages() {
                       ? 'active'
                       : '')
                   }
-                  aria-current={
-                    conversation.id === current?.conversation.id || undefined
-                  }
-                  onClick={() => setParams({ conversation: conversation.id })}
                 >
                   {offer ? <ProductImage listing={offer} className="bt-chat-product" /> : <Avatar name={name} direct={conversation.kind === 'direct' || conversation.kind === 'room'} />}
-                  <span className="bt-thread-text">
+                  <button
+                    type="button"
+                    className="bt-thread-text"
+                    aria-current={conversation.id === current?.conversation.id || undefined}
+                    onClick={() => setParams({ conversation: conversation.id })}
+                  >
                     <strong>{name}</strong>
                     <small>{conversation.kind === 'room' && 'Room Sharing · '}{preview}</small>
-                  </span>
+                  </button>
                   <span className="bt-thread-meta">
                     {latest && (
                       <time dateTime={latest.createdAt}>
@@ -680,7 +688,7 @@ export function Messages() {
                       </b>
                     )}
                   </span>
-                </button>
+                </div>
               )
             })}
             {!visible.length && (

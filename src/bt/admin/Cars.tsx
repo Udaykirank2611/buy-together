@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ZoomImage } from "../components/ZoomImage";
 import { ArrowUpRight, CarFront, MapPin, Pencil, Plus, Search, UsersRound } from "lucide-react";
 import { Link } from "@/bt/router";
 import { api } from "../data/core";
@@ -242,9 +243,9 @@ export function Cars({ market, onTask }: { market: Market; onTask: (task: Task) 
         <div className="ad-car-list">
           {results.map((group) => (
             <article key={group.id} className="ad-car-row" aria-label={group.title}>
-              <img
+              <ZoomImage
                 src={group.image || "/images/car.webp"}
-                alt=""
+                alt={group.title}
                 loading="lazy"
                 onError={(e) => {
                   if (!e.currentTarget.src.endsWith("/images/car.webp"))

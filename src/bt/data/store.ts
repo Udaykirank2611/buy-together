@@ -2,6 +2,7 @@ import { makeSeed } from './seed'
 import { useSyncExternalStore } from 'react'
 import type { Market, Notice } from './types'
 import { messageNoticeBody } from './chat'
+import { withoutRoomActivity } from '../rooms/lock'
 import { demoCurrent, demoAdmin, storedDemo, STORE } from './demo'
 import { supabase } from '@/integrations/supabase/client'
 import type { SupabaseClient } from '@supabase/supabase-js'
@@ -39,7 +40,7 @@ const empty: Market = {
 let state: Market = empty
 const listeners = new Set<() => void>()
 const publish = (next: Market) => {
-  state = next
+  state = withoutRoomActivity(next)
   listeners.forEach((fn) => fn())
 }
 export const snapshot = () => state
@@ -198,11 +199,12 @@ async function loadMarket() {
         if (rows.length < pageSize) return result
       }
     }
-    const [offers, groups, dealers, quotes] = await Promise.all(
-      ['offers', 'buying_groups', 'dealerships', 'dealer_quotes'].map((t) =>
-        query(t),
-      ),
-    )
+    const [offers, groups, dealers, quotes] = await Promise.all([
+      id ? query('offers') : query('offers', 'status', 'Open'),
+      query('buying_groups'),
+      query('dealerships'),
+      id ? query('dealer_quotes') : [],
+    ])
     const shared = { ...empty, ready: true, offers, groups, dealers, quotes }
     if (!id) {
       if (ticket === sessionVersion) publish(shared)
@@ -353,13 +355,13 @@ if (typeof window !== 'undefined') {
       }, 0)
     })
     const catchUp = () => {
-      if (userId && document.visibilityState === 'visible' && navigator.onLine)
+      if (document.visibilityState === 'visible' && navigator.onLine)
         reload()
     }
     document.addEventListener('visibilitychange', catchUp)
     window.addEventListener('online', catchUp)
     const fallback = window.setInterval(() => {
-      if (!connected) catchUp()
+      if (userId && !connected) catchUp()
     }, 15000)
     import.meta.hot?.dispose(() => {
       userId = undefined

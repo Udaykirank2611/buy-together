@@ -19,6 +19,7 @@ import {
   Wallet,
 } from 'lucide-react'
 import {
+  availability,
   calculateSavings,
   categories,
   cities,
@@ -94,12 +95,8 @@ export function Overview() {
   const pref = { city: user.city, interests: user.interests },
     offerMatches = matchListings(m.offers, pref),
     groupMatches = matchListings(m.groups, pref)
-  const nearby = m.offers.filter(
-    (o) =>
-      o.city === user.city &&
-      o.status === 'Open' &&
-      Date.parse(o.expiresAt) > Date.now(),
-  )
+  const nearby = m.offers.filter((o) => o.city === user.city && availability(o))
+  const openOffers = offers.filter((o) => availability(o))
 
   const mentioned = m.conversationMembers
     .filter((x) => x.userId === user.id)
@@ -258,20 +255,17 @@ export function Overview() {
         <section className="bt-panel">
           <h2>
             <Sparkles size={18} />
-            Recent matches
+            Your open split offers
           </h2>
-          {matchedOffers
+          {openOffers
             .slice()
             .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
             .slice(0, 3)
             .map((o) => (
               <MiniListing key={o.id} item={o} />
             ))}
-          {!matchedOffers.length && (
-            <p>
-              When an offer you joined fills all its spots, your match appears
-              here.
-            </p>
+          {!openOffers.length && (
+            <p>Open offers you join will appear here.</p>
           )}
         </section>
         <section className="bt-panel">

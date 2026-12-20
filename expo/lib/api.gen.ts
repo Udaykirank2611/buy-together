@@ -135,7 +135,7 @@ export interface ListOffersOutput {
     createdAt: string;
   }[];
 }
-/** Approved split offers, open ones first. */
+/** Open split offers with pieces remaining. */
 export function listOffers(): Promise<ListOffersOutput> {
   return api.get<ListOffersOutput>(`/api/public/offers`);
 }
@@ -160,7 +160,7 @@ export interface ListRoomsOutput {
     ownerName: string;
   }[];
 }
-/** Published room-sharing listings. */
+/** Room sharing is coming soon. */
 export function listRooms(): Promise<ListRoomsOutput> {
   return api.get<ListRoomsOutput>(`/api/public/rooms`);
 }

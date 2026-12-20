@@ -63,7 +63,7 @@ export const Offer = z.object({
 });
 
 export const OFFER_COLUMNS =
-  "id,title,brand,category,image,description,city,area,meetingArea,store,offerType,originalPrice,totalPrice,quantity,claimedPieces,status,expiresAt,createdAt" as const;
+  "id,title,brand,category,image,description,city,area,meetingArea,store,offerType,originalPrice,totalPrice,quantity,claimedPieces,joined,capacity,status,expiresAt,createdAt" as const;
 
 interface OfferRow {
   id: string; title: string; brand: string; category: string; image: string; description: string; city: string

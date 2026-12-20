@@ -9,6 +9,7 @@ import {
 } from "./chatApi";
 import { useChatFeed } from "./useChatFeed";
 import { colors, Empty, Icon, Loading, Text } from "./ui";
+import { PhotoViewer } from "./PhotoViewer";
 
 const clock = new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit" });
 const date = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short" });
@@ -115,23 +116,29 @@ export function Chats({ userId, openChat }: InboxProps) {
 
 function Attachment({ path, mine }: { path: string; mine: boolean }) {
   const [state, setState] = useState<"idle" | "loading" | "failed">("idle");
+  const [photo, setPhoto] = useState<string>();
   const color = mine ? colors.white : colors.blue;
   async function open() {
     setState("loading");
     try {
-      await Linking.openURL(await attachmentUrl(path));
+      const url = await attachmentUrl(path);
+      if (/\.(jpe?g|png|webp|gif|heic)$/i.test(path)) setPhoto(url);
+      else await Linking.openURL(url);
       setState("idle");
     } catch {
       setState("failed");
     }
   }
   return (
-    <Pressable accessibilityRole="button" onPress={open} disabled={state === "loading"} style={s.attachment}>
-      <Icon name="attach_file" color={color} size={18} />
-      <Text weight="bold" style={{ color }}>
-        {state === "loading" ? "Opening…" : state === "failed" ? "Retry attachment" : "Open attachment"}
-      </Text>
-    </Pressable>
+    <>
+      <Pressable accessibilityRole="button" onPress={open} disabled={state === "loading"} style={s.attachment}>
+        <Icon name="attach_file" color={color} size={18} />
+        <Text weight="bold" style={{ color }}>
+          {state === "loading" ? "Opening…" : state === "failed" ? "Retry attachment" : "Open attachment"}
+        </Text>
+      </Pressable>
+      {photo && <PhotoViewer source={photo} title="Chat photo" privatePhoto close={() => setPhoto(undefined)} />}
+    </>
   );
 }
 

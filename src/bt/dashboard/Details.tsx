@@ -21,7 +21,7 @@ import { VehicleInterestDialog } from './VehicleInterestDialog'
 import { offerPiecePrice, remainingOfferPieces } from '../data/offerPieces'
 import { offerReviewLabel } from '../data/offerReview'
 import { Button } from '@/components/ui/button'
-import { available, collection, ProductImage } from './Marketplace'
+import { available, collection, detailLink, ProductImage } from './Marketplace'
 import {
   askShare,
   Busy,
@@ -214,12 +214,14 @@ export function Details({ kind }: { kind: Kind }) {
     notify = useNotice(),
     { run, busy } = useTask()
   const [params, setParams] = useSearchParams(),
-    tab = params.get('tab') || 'Overview'
+    tab = (m.user && params.get('tab')) || 'Overview'
   const [report, setReport] = useState(false),
     [removeBuyer, setRemoveBuyer] = useState(''),
     [leave, setLeave] = useState(false)
   const item = (kind === 'offer' ? m.offers : m.groups).find((x) => x.id === id)
-  if (!item)
+  // Keep private management and existing conversations accessible to participants.
+  if (!item || ('expiresAt' in item && !available(item) &&
+    !(m.user && (item.ownerId === m.user.id || m.joinedOffers.includes(id) || m.isAdmin))))
     return (
       <Empty
         title="Listing unavailable"
@@ -229,10 +231,11 @@ export function Details({ kind }: { kind: Kind }) {
           </Link>
         }
       >
-        This listing may have been removed or is unavailable to your account.
+        This listing may be full, expired or no longer available.
       </Empty>
     )
   const isOffer = 'totalPrice' in item,
+    signIn = '/login?next=' + encodeURIComponent(detailLink(kind, id)),
     joined = (isOffer ? m.joinedOffers : m.joinedGroups).includes(id),
     saved = (isOffer ? m.savedOffers : m.savedGroups).includes(id)
   const vehicle = !isOffer && isVehicleCategory(item.category) ? item : null
@@ -267,7 +270,7 @@ export function Details({ kind }: { kind: Kind }) {
         ['Bundle quantity', String(item.quantity)],
         ['Cost per unit', money(saves!.unitPrice)],
         ['Pieces remaining', String(remainingOfferPieces(item))],
-        ['Your requested pieces', String(m.offerMembers.find((x) => x.offerId === id && x.userId === m.user?.id)?.pieces ?? (joined ? item.quantity / item.capacity : 0))],
+        ['Your requested pieces', joined ? String(m.offerMembers.find((x) => x.offerId === id && x.userId === m.user?.id)?.pieces ?? item.quantity / item.capacity) : ''],
         ['Offer expiry', niceDate(item.expiresAt)],
         ['Meeting area', item.meetingArea || item.area || item.city],
       ]
@@ -324,12 +327,13 @@ export function Details({ kind }: { kind: Kind }) {
         <div className="bt-row">
           <button
             className={'bt-btn ' + (saved ? 'bt-tint' : '')}
-            onClick={() =>
+            onClick={() => {
+              if (!m.user) return navigate(signIn)
               void run(
                 () => api.toggleSave(kind, id),
                 saved ? 'Removed from saved' : 'Saved to your collection',
               )
-            }
+            }}
             disabled={busy}
           >
             <Bookmark size={16} fill={saved ? 'currentColor' : 'none'} />
@@ -393,7 +397,7 @@ export function Details({ kind }: { kind: Kind }) {
               }
             />
           )}
-          {isOffer && !mine && <Link className="bt-btn" to={'/dashboard/offers/' + id + '/chat'}><MessageSquare size={16} /> Message owner</Link>}
+          {m.user && isOffer && !mine && <Link className="bt-btn" to={'/dashboard/offers/' + id + '/chat'}><MessageSquare size={16} /> Message owner</Link>}
           {joined ? (
             <>
               <button
@@ -414,6 +418,8 @@ export function Details({ kind }: { kind: Kind }) {
                 </span>
               )}
             </>
+          ) : !m.user && !isOffer && available(item) ? (
+            <Link className="bt-btn bt-primary" to={signIn}>Sign in to show interest</Link>
           ) : !isOffer ? (
             <button
               className={isOffer ? 'bt-btn' : 'bt-btn bt-primary'}
@@ -432,7 +438,7 @@ export function Details({ kind }: { kind: Kind }) {
           ) : null}
         </aside>
       </div>
-      <nav className="bt-tabs" aria-label="Listing sections">
+      {m.user && <nav className="bt-tabs" aria-label="Listing sections">
         {tabs.map((t) => (
           <button
             key={t}
@@ -442,7 +448,7 @@ export function Details({ kind }: { kind: Kind }) {
             {t}
           </button>
         ))}
-      </nav>
+      </nav>}
       {!tabs.includes(tab) || tab === 'Overview' ? (
         <div className="bt-detail-columns">
           <section className="bt-panel">
@@ -481,9 +487,9 @@ export function Details({ kind }: { kind: Kind }) {
             <p className="bt-muted">
               Organized by {owner?.name || 'a community member'}
             </p>
-            <button className="bt-text" onClick={() => setReport(true)}>
+            {m.user && <button className="bt-text" onClick={() => setReport(true)}>
               <Flag size={14} /> Report this {kind}
-            </button>
+            </button>}
           </aside>
         </div>
       ) : tab === 'Members' ? (
@@ -584,7 +590,7 @@ export function Details({ kind }: { kind: Kind }) {
           }}>Remove buyer</Button>
         </div>
       </Dialog>}
-      {vehicle && !joined && available(vehicle) && params.get('interest') === '1' && (
+      {m.user && vehicle && !joined && available(vehicle) && params.get('interest') === '1' && (
         <VehicleInterestDialog
           key={vehicle.id}
           group={vehicle}

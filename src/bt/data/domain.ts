@@ -1,3 +1,4 @@
+import { openSplitOffer } from './offerPieces'
 import type {
   Group,
   MatchPreference,
@@ -128,12 +129,9 @@ export const withinRadius = (
     ? distanceKm(origin[0], origin[1], point.lat, point.lng) <= radius
     : point.city === city
 export function availability(listing: Offer | Group, now = Date.now()) {
-  if (
-    listing.joined >= listing.capacity ||
-    ['Closed', 'Cancelled', 'Full', 'Processing', 'Rejected'].includes(listing.status)
-  )
-    return false
-  return !('expiresAt' in listing) || Date.parse(listing.expiresAt) > now
+  if ('expiresAt' in listing) return openSplitOffer(listing, now)
+  return listing.joined < listing.capacity &&
+    !['Closed', 'Cancelled', 'Full', 'Processing', 'Rejected'].includes(listing.status)
 }
 export function assertJoin(
   listing: Offer | Group,

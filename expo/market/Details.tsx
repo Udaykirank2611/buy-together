@@ -7,7 +7,8 @@ import { useListingDistance } from "./Location";
 import { point } from "./geo";
 import { RequestCard, useRequests } from "./RoomRequests";
 import { needsPhone, useSession } from "./session";
-import { colors, Empty, Icon, money, Photo, Text } from "./ui";
+import { colors, Empty, Icon, money, Text } from "./ui";
+import { Photo } from "./Photo";
 
 interface DetailsProps {
   item: Listing;
@@ -32,7 +33,7 @@ function Photos({ item }: { item: Listing }) {
   const [index, setIndex] = useState(0);
   if (item.type === "room" ? !item.photos.length : !item.image) return null;
   if (item.type !== "room" || item.photos.length < 2) {
-    return <Photo uri={item.type === "room" ? item.photos[0] : item.image} type={item.type} style={s.photo} />;
+    return <Photo uri={item.type === "room" ? item.photos[0] : item.image} item={item} style={s.photo} />;
   }
   return (
     <View style={s.photo} onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}>
@@ -40,7 +41,7 @@ function Photos({ item }: { item: Listing }) {
         <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false}
           onMomentumScrollEnd={({ nativeEvent }) => setIndex(Math.round(nativeEvent.contentOffset.x / width))}>
           {item.photos.map((uri, i) => (
-            <Photo key={i} uri={uri} type="room" style={{ width, height: "100%" }} />
+            <Photo key={i} uri={uri} item={item} style={{ width, height: "100%" }} />
           ))}
         </ScrollView>
       )}
@@ -317,7 +318,7 @@ const s = StyleSheet.create({
   iconButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   content: { paddingHorizontal: 18, paddingTop: 4, paddingBottom: 24, gap: 19 },
   photo: { backgroundColor: colors.soft, width: "100%", aspectRatio: 1.35, borderRadius: 22, overflow: "hidden" },
-  count: { position: "absolute", bottom: 14, right: 14, flexDirection: "row", gap: 6, alignItems: "center", paddingHorizontal: 11, paddingVertical: 6, backgroundColor: "rgba(10,24,48,0.77)", borderRadius: 18 },
+  count: { position: "absolute", bottom: 14, left: 14, flexDirection: "row", gap: 6, alignItems: "center", paddingHorizontal: 11, paddingVertical: 6, backgroundColor: "rgba(10,24,48,0.77)", borderRadius: 18 },
   countText: { fontSize: 12, color: colors.white },
   summary: { gap: 8 },
   distance: { flexDirection: "row", gap: 4, alignItems: "flex-start" },

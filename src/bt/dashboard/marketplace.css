@@ -370,6 +370,9 @@
     gap: 4px;
     color: #35776d;
   }
+  & .bt-detail-top + .bt-detail-columns {
+    margin-top: 18px;
+  }
   & .bt-detail-columns {
     display: grid;
     grid-template-columns: 1.45fr 1fr;

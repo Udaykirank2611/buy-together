@@ -3,7 +3,6 @@ import { Categories, Deals, Vehicles } from './Collections'
 import { Guides, Matching, Trust, Stories, FAQ } from './Editorial'
 import Calculator from './Calculator'
 import DiscoveryMap from './DiscoveryMap'
-import { RoomRecommendations } from '../rooms/discovery'
 
 export default function DiscoverySections({
   city,
@@ -21,7 +20,6 @@ export default function DiscoverySections({
   return (
     <>
       <Deals city={city} />
-      <div className="bt-home-wrap bt-section"><RoomRecommendations city={city}/></div>
       <Vehicles city={city} />
       <Vehicles city={city} bikes />
       <Guides />

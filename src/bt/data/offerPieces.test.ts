@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { pieceOfferTerms, offerPiecePrice, remainingOfferPieces } from './offerPieces'
+import { pieceOfferTerms, offerPiecePrice, remainingOfferPieces, openSplitOffer } from './offerPieces'
+import { availability, matchListings } from './domain'
 import { adminMutation, api, demoSession, snapshot } from './core'
 import { STORE } from './demo'
 import { demoId, makeSeed } from './seed'
@@ -24,6 +25,21 @@ describe('piece-based offer sharing', () => {
     expect(offerPiecePrice(offer)).toBe(500)
     expect(remainingOfferPieces(offer)).toBe(1)
     expect(snapshot().offerMembers.find((m) => m.offerId === id && m.userId === owner)?.pieces).toBe(2)
+  })
+
+  it('hides complete offers even when the status or one counter lags behind', () => {
+    const offer = snapshot().offers.find((o) => o.id === id)!
+    const cases = [
+      { ...offer, quantity: 2, claimedPieces: 2 },
+      { ...offer, claimedPieces: 3 },
+      { ...offer, joined: offer.capacity, claimedPieces: 1 },
+      { ...offer, joined: offer.capacity, claimedPieces: undefined },
+      { ...offer, status: 'Full' as const },
+      { ...offer, expiresAt: '2001-01-01' },
+    ]
+    expect(openSplitOffer(offer)).toBe(true)
+    for (const closed of cases) expect(availability(closed)).toBe(false)
+    expect(matchListings(cases, { city: offer.city, interests: [offer.category] })).toEqual([])
   })
 
   it('rejects requests exceeding the one remaining piece', async () => {

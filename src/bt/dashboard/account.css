@@ -286,10 +286,6 @@
   & .bt-thread.active {
     background: #eff4ff;
   }
-  & .bt-thread > span:nth-of-type(2) {
-    flex: 1;
-    overflow: hidden;
-  }
   & .bt-thread small,
   & .bt-thread strong {
     display: block;

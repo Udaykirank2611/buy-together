@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { ZoomImage } from "../components/ZoomImage";
 import { editCar, loadCarInterests, type CarInterest } from "@/bt/data/carManagement";
 import { carEditLimits } from "@/bt/data/carFields";
 import { upload } from "@/bt/data/uploads";
@@ -88,7 +89,7 @@ export function CarEditor({
           <label className="ad-wide">
             Car photo
             {(image || group.image) && (
-              <img
+              <ZoomImage
                 src={image || group.image}
                 alt="Car"
                 style={{ width: 160, height: 100, objectFit: "cover", borderRadius: 8, display: "block" }}

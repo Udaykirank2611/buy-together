@@ -1,7 +1,7 @@
 import { lazy, Suspense, useMemo, useState } from 'react'
 import { Link } from '@/bt/router'
 import { ChevronDown, Map, MapPin, Store, UsersRound } from 'lucide-react'
-import { cityCoordinates, distanceKm, useMarket } from '../data'
+import { availability, cityCoordinates, distanceKm, useMarket } from '../data'
 import { catalog } from './common'
 const StreetMap = lazy(() => import('./StreetMap'))
 export type Place = {
@@ -26,6 +26,7 @@ export default function DiscoveryMap({
     const result = new globalThis.Map<string, Place>()
     for (const row of [...offers, ...groups]) {
       if (
+        ('expiresAt' in row && !availability(row)) ||
         row.city !== city ||
         row.lat == null ||
         row.lng == null ||

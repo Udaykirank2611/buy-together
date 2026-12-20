@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { lazy, Suspense } from "react";
 import { Shell } from "@/bt/Shell";
-import { RouteBase } from "@/bt/router";
+import { RouteBase, useLocation } from "@/bt/router";
+import { RoomsComingSoon } from "@/bt/rooms/RoomsComingSoon";
 const Admin = lazy(() => import("@/bt/admin/Admin"));
 
 export const Route = createFileRoute("/admin/$")({
@@ -30,6 +31,8 @@ function AdminPending() {
 }
 
 function Page() {
+  const { pathname } = useLocation();
+  if (/^\/admin\/rooms(?:\/|$)/.test(pathname)) return <RoomsComingSoon />;
   return (
     <Shell>
       <RouteBase base="/admin">

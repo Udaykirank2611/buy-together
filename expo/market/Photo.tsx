@@ -1,0 +1,39 @@
+import { useState } from "react";
+import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import { Image } from "expo-image";
+import { Icon } from "./ui";
+import { PhotoButton } from "./PhotoViewer";
+import type { Listing } from "./listings";
+
+const vehiclePhotos: Record<string, number> = {
+  "/images/car.webp": require("../assets/car.webp"),
+  "/images/seltos.webp": require("../assets/seltos.webp"),
+  "/images/xuv.webp": require("../assets/xuv.webp"),
+  "/images/nexon.webp": require("../assets/nexon.webp"),
+  "/images/fronx.webp": require("../assets/fronx.webp"),
+  "/images/city.webp": require("../assets/city.webp"),
+};
+
+const mediaOrigin = (process.env.EXPO_PUBLIC_LOVABLE_API_URL || "").replace(/\/+$/, "");
+
+export function Photo({ uri, item, style, fallback, hero }: {
+  uri?: string; item: Listing; style: StyleProp<ViewStyle>; fallback?: () => void; hero?: boolean;
+}) {
+  const [failed, setFailed] = useState<string>();
+  const source = uri && (vehiclePhotos[uri] || (/^https:\/\//i.test(uri) ? uri :
+    mediaOrigin && /^\/(api\/public\/media\/listing-images|images)\//.test(uri) ? mediaOrigin + uri : null));
+  const frame = [s.photo, style];
+  if (!source || failed === uri) {
+    const icon = <Icon name={item.type === "room" ? "home" : item.type === "offer" ? "local_offer" : "shopping_bag"} color="#6F89BC" size={36} />;
+    return fallback ? <Pressable accessibilityRole="button" accessibilityLabel={"View " + item.title} style={frame} onPress={fallback}>
+      {icon}
+    </Pressable> : <View style={frame}>{icon}</View>;
+  }
+  return <PhotoButton source={source} style={frame} title={item.title} badge={hero ? "hero" : "corner"}>
+    <Image style={StyleSheet.absoluteFill} source={source} contentFit="cover" recyclingKey={uri} onError={() => setFailed(uri)} />
+  </PhotoButton>;
+}
+
+const s = StyleSheet.create({
+  photo: { backgroundColor: "#E7EEFA", justifyContent: "center", alignItems: "center", overflow: "hidden" },
+});

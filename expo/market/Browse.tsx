@@ -45,7 +45,7 @@ export function Browse({ section, explore }: { section: Section; explore: () => 
   const collection = section === "Saved";
   const category = sections[section][filter];
   const eligible = items.filter(item => {
-    if (collection) return (filter ? joined : saved).has(listingKey(item));
+    if (collection) return (item.type !== "offer" || available(item)) && (filter ? joined : saved).has(listingKey(item));
     return matches(item, section, filter) && available(item);
   });
   const cities = [...new Set([...supportedCities, city, ...items.map(item => cityName(item.city))].filter(Boolean))].sort();

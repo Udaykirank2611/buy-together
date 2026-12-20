@@ -4,9 +4,19 @@ export function offerPiecePrice(offer: Pick<Offer, 'totalPrice' | 'quantity'>) {
   return Math.round((offer.totalPrice / offer.quantity) * 100) / 100
 }
 
-export function remainingOfferPieces(offer: Offer) {
+type OfferCounts = Pick<Offer, 'quantity' | 'claimedPieces' | 'joined' | 'capacity'>
+
+export function remainingOfferPieces(offer: OfferCounts) {
   const reserved = offer.claimedPieces ?? offer.joined * (offer.quantity / offer.capacity)
   return Math.max(0, offer.quantity - reserved)
+}
+
+export function openSplitOffer(
+  offer: OfferCounts & { status: string; expiresAt: string },
+  now = Date.now(),
+) {
+  return offer.status === 'Open' && Date.parse(offer.expiresAt) > now &&
+    offer.joined < offer.capacity && remainingOfferPieces(offer) > 0
 }
 
 export function validateOfferPieces(pieces: number, available: number) {

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { ZoomImage } from '../components/ZoomImage'
 import { Link } from '@/bt/router'
 import { animate, motion, useReducedMotion } from 'framer-motion'
 import {
@@ -6,7 +7,6 @@ import {
   ArrowUpRight,
   Bookmark,
   CarFront,
-  BedDouble,
   ChevronDown,
   ChevronRight,
   CirclePlay,
@@ -21,7 +21,7 @@ import {
   Tag,
   UsersRound,
 } from 'lucide-react'
-import { calculateSavings, money, useMarket } from '../data'
+import { availability, calculateSavings, money, useMarket } from '../data'
 import Brand from '../components/Brand'
 import { Dialog } from '../components/ui/Dialog'
 import { MarketplaceSearch, PostChoice } from '../components/MarketplaceDialogs'
@@ -29,9 +29,8 @@ import { Avatars, catalog, image, Progress } from './common'
 const nav = [
   ['Home', '#top'],
   ['Explore Deals', '#deals'],
-  ['Group Buying', '#group-buying'],
-  ['Room Sharing', '/rooms'],
-  ['Messages', '/dashboard/messages'],
+  ['Split offers', '/dashboard/offers'],
+  ['Group buys', '/dashboard/groups'],
 ]
 export function Navigation() {
   const [open, setOpen] = useState(false),
@@ -73,7 +72,7 @@ export function Navigation() {
               </a>
             ),
           )}
-          {!user && <Link to="/dashboard">Dashboard</Link>}
+          {user && <Link to="/dashboard/messages">Messages</Link>}
         </nav>
         <div className="bt-nav-actions">
           {user && <Link className="bt-market-trigger" to="/dashboard/saved" aria-label="View saved items" title="Saved items"><Bookmark size={19} /></Link>}
@@ -107,7 +106,7 @@ export function Navigation() {
         <nav className="bt-home-mobile-nav" aria-label="Mobile navigation">
           {nav
             .concat([
-              ['Saved', '/dashboard/saved'],
+              ...(user ? [['Saved', '/dashboard/saved'], ['Messages', '/dashboard/messages']] : []),
               ['How It Works', '#how-it-works'],
               ['Categories', '#categories'],
               ['FAQ', '#faq'],
@@ -135,8 +134,8 @@ export function Navigation() {
             <Plus size={16} />
             Create a post
           </button>
-          <Link to="/dashboard">
-            Dashboard
+          <Link to={user ? '/dashboard' : '/login'}>
+            {user ? 'Dashboard' : 'Sign in'}
             <ArrowRight size={16} />
           </Link>
         </nav>
@@ -149,8 +148,8 @@ export function Navigation() {
 export function Hero({ city, chooseCity }: { city: string; chooseCity: () => void }) {
   const { mode, offers, groups } = useMarket()
   const o =
-      offers.find((o) => ['Open', 'Full'].includes(o.status) && o.title.includes('Nike') && o.city === city) ||
-      offers.find((o) => ['Open', 'Full'].includes(o.status) && o.city === city),
+      offers.find((o) => availability(o) && o.title.includes('Nike') && o.city === city) ||
+      offers.find((o) => availability(o) && o.city === city),
     g = groups.find((g) => g.category === 'Cars' && g.city === city)
   return (
     <section className="bt-hero" aria-labelledby="hero-title">
@@ -191,7 +190,7 @@ export function Hero({ city, chooseCity }: { city: string; chooseCity: () => voi
         </div>
         <div className="bt-stage">
           <div className="bt-stage-photo">
-            <img
+            <ZoomImage
               src={image('hero')}
               srcSet="/images/hero-480.webp 480w, /images/hero-800.webp 800w, /images/hero.webp 1400w"
               sizes="(max-width: 700px) 90vw, (max-width: 1500px) 46vw, 680px"
@@ -244,15 +243,18 @@ export function Hero({ city, chooseCity }: { city: string; chooseCity: () => voi
               animate={{ y: 0 }}
               transition={{ duration: 0.55, delay: 0.12 }}
             >
-              <Link to={'/dashboard/offers/' + o.id}>
+              {o.image && (
                 <span className="bt-mini-photo">
-                  <img
+                  <ZoomImage
                     loading="lazy"
                     fetchPriority="low"
                     src={o.image === image('sneakers') ? image('sneakers-small') : o.image}
-                    alt=""
+                    fullSize={o.image}
+                    alt={o.title}
                   />
                 </span>
+              )}
+              <Link to={'/dashboard/offers/' + o.id}>
                 <span>
                   <small className="bt-green">
                     <span className="bt-dot" />
@@ -374,7 +376,7 @@ export function TwoWays({ city }: { city: string }) {
           <span />
         </p>
         <h2>Find your community.</h2>
-        <p>Share an offer, team up for a purchase, or find a place to call home.</p>
+        <p>Split a local offer or team up for a group purchase.</p>
       </div>
       <div className="bt-way-grid">
         {[
@@ -397,16 +399,6 @@ export function TwoWays({ city }: { city: string }) {
             img: 'group-community',
             tone: 'ice',
             alt: 'A group of buyers meeting beside a compact SUV',
-          },
-          {
-            title: 'Room Sharing',
-            Icon: BedDouble,
-            body: 'Find compatible roommates and share living expenses.',
-            link: 'Explore Rooms',
-            to: '/rooms',
-            img: '/images/room-sharing-interior.webp',
-            tone: 'mint',
-            alt: 'A sunlit shared living room',
           },
           {
             title: 'Travel & Tourism',
@@ -432,7 +424,7 @@ export function TwoWays({ city }: { city: string }) {
                 <ArrowRight size={15} />
               </Link>
             </div>
-            <img
+            <ZoomImage
               src={img.startsWith('/') ? img : image(img)}
               srcSet={
                 img.startsWith('/')

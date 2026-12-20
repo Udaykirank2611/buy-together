@@ -1,10 +1,9 @@
 import { useState, type FormEvent } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, BedDouble, MapPinned, Search, ShoppingBag, UsersRound } from "lucide-react";
+import { ArrowRight, MapPinned, Search, ShoppingBag, UsersRound } from "lucide-react";
 import { useMarket } from "../data/store";
+import { availability } from "../data/domain";
 import { Link, useNavigate } from "../router";
-import { roomSearch } from "../rooms/api";
-import { roomQueryFromText, travelQuery } from "../rooms/search";
+import { travelQuery } from "../rooms/search";
 import { Dialog } from "./ui/Dialog";
 import "./marketplace-dialogs.css";
 
@@ -30,12 +29,6 @@ export function PostChoice({ close }: { close: () => void }) {
             title: "Start a buying group",
             text: "Bring together buyers looking for the same product.",
             to: "/dashboard/groups/new",
-          },
-          {
-            icon: BedDouble,
-            title: "Room Sharing",
-            text: "Offer a room or post a roommate requirement.",
-            to: "/rooms/new",
           },
           {
             icon: MapPinned,
@@ -66,17 +59,9 @@ export function MarketplaceSearch({
 }) {
   const [input, setInput] = useState(initial),
     [query, setQuery] = useState(initial.trim());
-  const { offers, groups, user } = useMarket();
+  const { offers, groups } = useMarket();
   const navigate = useNavigate();
-  const filters = roomQueryFromText(query),
-    travel = travelQuery(query);
-  const rooms = useQuery({
-    queryKey: ["rooms", "global-search", user?.id, filters],
-    queryFn: () => roomSearch(filters, 0, 4),
-    enabled: !!query && !travel,
-    staleTime: 30000,
-    retry: 1,
-  });
+  const travel = travelQuery(query);
   function submit(e: FormEvent) {
     e.preventDefault();
     if (travelQuery(input)) {
@@ -90,13 +75,11 @@ export function MarketplaceSearch({
   const shopping = (items: typeof offers | typeof groups) =>
     items
       .filter((x) => {
+        if ("expiresAt" in x && !availability(x)) return false;
         const text = [x.title, x.category, x.area, x.city, x.brand].join(" ").toLocaleLowerCase();
         return !["Closed", "Cancelled"].includes(x.status) && terms.every((t) => text.includes(t));
       })
       .slice(0, 4);
-  const allRooms = new URLSearchParams(
-    Object.fromEntries(Object.entries(filters).map(([k, v]) => [k, String(v)])),
-  );
   const groupsToRender = [
     {
       label: "Split offers",
@@ -116,19 +99,6 @@ export function MarketplaceSearch({
         area: [x.area, x.city].filter(Boolean).join(", "),
       })),
     },
-    ...(!travel
-      ? [
-          {
-            label: "Room Sharing",
-            to: "/rooms" + (allRooms.size ? "?" + allRooms : ""),
-            rows: (rooms.data || []).map((x) => ({
-              title: x.data.basic.title,
-              to: "/rooms/" + x.id,
-              area: [x.data.location.locality, x.data.location.city].filter(Boolean).join(", "),
-            })),
-          },
-        ]
-      : []),
   ];
   return (
     <Dialog
@@ -142,7 +112,7 @@ export function MarketplaceSearch({
         <input
           type="search"
           aria-label="Marketplace search query"
-          placeholder="Try a room near JNTU or a car model"
+          placeholder="Search offers and buying groups"
           value={input}
           onChange={(e) => setInput(e.target.value)}
           maxLength={160}
@@ -181,10 +151,6 @@ export function MarketplaceSearch({
                     </li>
                   ))}
                 </ul>
-              ) : g.label === "Room Sharing" && rooms.isPending ? (
-                <p>Searching rooms…</p>
-              ) : g.label === "Room Sharing" && rooms.isError ? (
-                <button onClick={() => void rooms.refetch()}>Retry room search</button>
               ) : (
                 <p>No matches.</p>
               )}
