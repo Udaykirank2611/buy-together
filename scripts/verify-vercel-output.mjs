@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { resolve, sep } from "node:path";
 
 // Runs only in deployment CI, never in the app's server/client import graph.
 const output = resolve(process.argv[2] || ".vercel/output");
@@ -36,7 +36,7 @@ for (const path of [
   const functionDir = resolve(output, "functions", `${destination}.func`);
   const functionConfigPath = resolve(functionDir, ".vc-config.json");
   if (
-    !functionDir.startsWith(resolve(output, "functions") + "/") ||
+    !functionDir.startsWith(resolve(output, "functions") + sep) ||
     !existsSync(functionConfigPath)
   )
     fail(`${path} points to a missing server function.`);
