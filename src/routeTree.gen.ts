@@ -22,6 +22,7 @@ import { Route as DashboardSplatRouteImport } from './routes/dashboard.$'
 import { Route as RoomsIndexRouteImport } from './routes/rooms.index'
 import { Route as RoomsSplatRouteImport } from './routes/rooms.$'
 import { Route as ApiPublicGroupsRouteImport } from './routes/api/public/groups'
+import { Route as ApiPublicListingPhotoRouteImport } from './routes/api/public/listing-photo'
 import { Route as ApiPublicOffersRouteImport } from './routes/api/public/offers'
 import { Route as ApiPublicRoomsRouteImport } from './routes/api/public/rooms'
 import { Route as ApiPublicVersionRouteImport } from './routes/api/public/version'
@@ -95,6 +96,11 @@ const ApiPublicGroupsRoute = ApiPublicGroupsRouteImport.update({
   path: '/api/public/groups',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicListingPhotoRoute = ApiPublicListingPhotoRouteImport.update({
+  id: '/api/public/listing-photo',
+  path: '/api/public/listing-photo',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicOffersRoute = ApiPublicOffersRouteImport.update({
   id: '/api/public/offers',
   path: '/api/public/offers',
@@ -146,6 +152,7 @@ export interface FileRoutesByFullPath {
   '/rooms/$': typeof RoomsSplatRoute
   '/rooms/': typeof RoomsIndexRoute
   '/api/public/groups': typeof ApiPublicGroupsRouteWithChildren
+  '/api/public/listing-photo': typeof ApiPublicListingPhotoRoute
   '/api/public/offers': typeof ApiPublicOffersRouteWithChildren
   '/api/public/rooms': typeof ApiPublicRoomsRouteWithChildren
   '/api/public/version': typeof ApiPublicVersionRoute
@@ -168,6 +175,7 @@ export interface FileRoutesByTo {
   '/rooms/$': typeof RoomsSplatRoute
   '/rooms': typeof RoomsIndexRoute
   '/api/public/groups': typeof ApiPublicGroupsRouteWithChildren
+  '/api/public/listing-photo': typeof ApiPublicListingPhotoRoute
   '/api/public/offers': typeof ApiPublicOffersRouteWithChildren
   '/api/public/rooms': typeof ApiPublicRoomsRouteWithChildren
   '/api/public/version': typeof ApiPublicVersionRoute
@@ -191,6 +199,7 @@ export interface FileRoutesById {
   '/rooms/$': typeof RoomsSplatRoute
   '/rooms/': typeof RoomsIndexRoute
   '/api/public/groups': typeof ApiPublicGroupsRouteWithChildren
+  '/api/public/listing-photo': typeof ApiPublicListingPhotoRoute
   '/api/public/offers': typeof ApiPublicOffersRouteWithChildren
   '/api/public/rooms': typeof ApiPublicRoomsRouteWithChildren
   '/api/public/version': typeof ApiPublicVersionRoute
@@ -215,6 +224,7 @@ export interface FileRouteTypes {
     | '/rooms/$'
     | '/rooms/'
     | '/api/public/groups'
+    | '/api/public/listing-photo'
     | '/api/public/offers'
     | '/api/public/rooms'
     | '/api/public/version'
@@ -237,6 +247,7 @@ export interface FileRouteTypes {
     | '/rooms/$'
     | '/rooms'
     | '/api/public/groups'
+    | '/api/public/listing-photo'
     | '/api/public/offers'
     | '/api/public/rooms'
     | '/api/public/version'
@@ -259,6 +270,7 @@ export interface FileRouteTypes {
     | '/rooms/$'
     | '/rooms/'
     | '/api/public/groups'
+    | '/api/public/listing-photo'
     | '/api/public/offers'
     | '/api/public/rooms'
     | '/api/public/version'
@@ -282,6 +294,7 @@ export interface RootRouteChildren {
   RoomsSplatRoute: typeof RoomsSplatRoute
   RoomsIndexRoute: typeof RoomsIndexRoute
   ApiPublicGroupsRoute: typeof ApiPublicGroupsRouteWithChildren
+  ApiPublicListingPhotoRoute: typeof ApiPublicListingPhotoRoute
   ApiPublicOffersRoute: typeof ApiPublicOffersRouteWithChildren
   ApiPublicRoomsRoute: typeof ApiPublicRoomsRouteWithChildren
   ApiPublicVersionRoute: typeof ApiPublicVersionRoute
@@ -379,6 +392,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/groups'
       fullPath: '/api/public/groups'
       preLoaderRoute: typeof ApiPublicGroupsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/listing-photo': {
+      id: '/api/public/listing-photo'
+      path: '/api/public/listing-photo'
+      fullPath: '/api/public/listing-photo'
+      preLoaderRoute: typeof ApiPublicListingPhotoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/offers': {
@@ -483,6 +503,7 @@ const rootRouteChildren: RootRouteChildren = {
   RoomsSplatRoute: RoomsSplatRoute,
   RoomsIndexRoute: RoomsIndexRoute,
   ApiPublicGroupsRoute: ApiPublicGroupsRouteWithChildren,
+  ApiPublicListingPhotoRoute: ApiPublicListingPhotoRoute,
   ApiPublicOffersRoute: ApiPublicOffersRouteWithChildren,
   ApiPublicRoomsRoute: ApiPublicRoomsRouteWithChildren,
   ApiPublicVersionRoute: ApiPublicVersionRoute,

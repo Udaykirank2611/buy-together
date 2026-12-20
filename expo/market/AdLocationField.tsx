@@ -9,7 +9,7 @@ import { colors, Icon, Text } from "./ui";
 
 export type AdLocation = { city: string; area: string; point: Point | null; source: "pin" | "place" | null };
 type Field = "city" | "area";
-type Props = { value: AdLocation; onChange: (value: AdLocation) => void };
+type Props = { value: AdLocation; onChange: (value: AdLocation) => void; areaLabel: string };
 
 function Suggestions({ field, query, city, select, keep }: {
   field: Field; query: string; city: string; select: (place: Place) => void; keep: () => void;
@@ -58,7 +58,7 @@ function Suggestions({ field, query, city, select, keep }: {
   </View>;
 }
 
-export function AdLocationField({ value, onChange }: Props) {
+export function AdLocationField({ value, onChange, areaLabel }: Props) {
   const { current, origin } = useDiscoveryLocation();
   const [focused, setFocused] = useState<Field | null>(null);
   const [editing, setEditing] = useState<Field | null>(null);
@@ -130,12 +130,9 @@ export function AdLocationField({ value, onChange }: Props) {
   }
 
   return <View style={s.section}>
-    <View style={s.field}>
-      <Text weight="heading" style={s.title}>Where should buyers meet?</Text>
-      <Text style={s.note}>Choose a suggestion or type your own public meeting place.</Text>
-    </View>
     {input("city", "City", "e.g. Hyderabad")}
-    {input("area", "Area or landmark", "Search a neighbourhood, store or stop")}
+    {input("area", areaLabel, "Search or enter your own landmark")}
+    <Text style={s.note}>Use a public store area or neighbourhood.</Text>
     <View style={s.field}>
       <Pressable accessibilityRole="button" accessibilityLabel={pinned ? "Move pin" : "Drop a pin"}
         onPress={openMap} style={s.mapButton}>
@@ -165,13 +162,12 @@ export function AdLocationField({ value, onChange }: Props) {
 const s = StyleSheet.create({
   section: { gap: 17 },
   field: { gap: 6 },
-  title: { fontSize: 19, letterSpacing: -0.6 },
   note: { color: colors.muted, fontSize: 13, lineHeight: 19 },
   label: { fontSize: 14 },
   box: { flexDirection: "row", alignItems: "center", gap: 9, minHeight: 48, paddingHorizontal: 12, backgroundColor: colors.bg,
     borderWidth: 1, borderColor: colors.line, borderRadius: 13 },
   focus: { borderColor: colors.blue, backgroundColor: colors.white },
-  input: { flex: 1, minWidth: 0, fontFamily: "medium", color: colors.ink, fontSize: 15, paddingVertical: 12, outlineWidth: 0 },
+  input: { flex: 1, minWidth: 0, fontFamily: "medium", color: colors.ink, fontSize: 16, paddingVertical: 12, outlineWidth: 0 },
   suggestions: { borderColor: colors.line, borderRadius: 14, borderWidth: 1, paddingHorizontal: 13 },
   option: { flexDirection: "row", alignItems: "center", gap: 9, minHeight: 47, paddingVertical: 10 },
   divider: { borderTopColor: colors.line, borderTopWidth: StyleSheet.hairlineWidth },
