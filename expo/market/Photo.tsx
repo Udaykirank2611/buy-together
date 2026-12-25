@@ -4,6 +4,7 @@ import { Image } from "expo-image";
 import { Icon } from "./ui";
 import { PhotoButton } from "./PhotoViewer";
 import type { Listing } from "./listings";
+import { listingPhotos } from "./gallery";
 
 const vehiclePhotos: Record<string, number> = {
   "/images/car.webp": require("../assets/car.webp"),
@@ -29,7 +30,9 @@ export function Photo({ uri, item, style, fallback, hero }: {
       {icon}
     </Pressable> : <View style={frame}>{icon}</View>;
   }
-  return <PhotoButton source={source} style={frame} title={item.title} badge={hero ? "hero" : "corner"}>
+  const gallery = item.type === "room" ? [] : listingPhotos(item.image);
+  const sources = gallery.length > 1 ? gallery.map(path => mediaOrigin + path) : undefined;
+  return <PhotoButton source={source} sources={sources} style={frame} title={item.title} badge={hero ? "hero" : "corner"}>
     <Image style={StyleSheet.absoluteFill} source={source} contentFit="cover" recyclingKey={uri} onError={() => setFailed(uri)} />
   </PhotoButton>;
 }

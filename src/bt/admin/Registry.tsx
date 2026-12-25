@@ -440,7 +440,7 @@ export function Registry({
               Interested buyers
             </button>
           )}
-          {section === 'offers' && market.offers.filter((o) => o.id === selected.id).map((o) => <ProductImage key={o.id} listing={o} className="aspect-[4/3] w-full overflow-hidden bg-muted [&_img]:h-full [&_img]:w-full [&_img]:object-contain" />)}
+          {section === 'offers' && market.offers.filter((o) => o.id === selected.id).map((o) => <ProductImage key={o.id} listing={o} gallery className="aspect-[4/3] w-full overflow-hidden bg-muted [&_img]:h-full [&_img]:w-full [&_img]:object-contain" />)}
           <dl className="ad-fields">
             {selected.fields.map(([k, v]) => (
               <div key={k}>

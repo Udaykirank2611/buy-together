@@ -78,7 +78,7 @@ function Review({ kind, draft: d, location, photo }: Props) {
     && item.category === d.category && item.title.trim().toLowerCase() === d.title.trim().toLowerCase()
     && ["Recruiting", "Ready for Quotations"].includes(item.status)).slice(0, 3);
   return <>
-    {!!d.image && photo}
+    {photo}
     <View style={s.field}>
       <Text weight="heading" style={s.name}>{d.title.trim()}</Text>
       <Text style={s.body}>{d.description.trim()}</Text>
@@ -107,7 +107,7 @@ export function AdSteps(props: Props) {
   const q = groupQuestions(d.category);
   const car = d.category === "Cars";
   const vehicle = isVehicleCategory(d.category);
-  type Name = Exclude<keyof Draft, "date">;
+  type Name = Exclude<keyof Draft, "date" | "extraImages">;
   const field = (key: Name, label: string, options: TextInputProps = {}) => (
     <Field key={key} label={label} value={d[key]} onChangeText={value => edit({ [key]: value })} {...options} />
   );

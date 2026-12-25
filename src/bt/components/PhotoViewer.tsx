@@ -1,4 +1,5 @@
-import { Minus, Plus, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Minus, Plus, X } from "lucide-react";
+import { listingPhotos } from "../data/gallery";
 import {
   useCallback,
   useEffect,
@@ -30,6 +31,14 @@ export default function PhotoViewer({
   const pointers = useRef(new Map<number, Point>());
   const [view, setView] = useState(initial);
   const [failed, setFailed] = useState(false);
+  const images = listingPhotos(src.split("?photo=")[0]);
+  const [index, setIndex] = useState(() => Math.max(0, images.indexOf(src)));
+  function movePhoto(direction: number) {
+    setIndex(i => (i + images.length + direction) % images.length);
+    setFailed(false);
+    setView(initial);
+    pointers.current.clear();
+  }
 
   // Zoom about the pointer or pinch midpoint, allowing drag only on axes that overflow.
   const adjust = useCallback((factor: number, from = origin, to = from) => {
@@ -138,6 +147,11 @@ export default function PhotoViewer({
     >
       <header>
         <strong>{alt}</strong>
+        {images.length > 1 && <>
+          <button type="button" aria-label="Previous photo" onClick={() => movePhoto(-1)}><ChevronLeft /></button>
+          <span aria-live="polite">{index + 1}/{images.length}</span>
+          <button type="button" aria-label="Next photo" onClick={() => movePhoto(1)}><ChevronRight /></button>
+        </>}
         <button type="button" aria-label="Close image" onClick={close}>
           <X />
         </button>
@@ -160,7 +174,7 @@ export default function PhotoViewer({
         ) : (
           <img
             ref={photo}
-            src={src}
+            src={images[index] ?? src}
             alt={alt}
             draggable={false}
             onError={() => setFailed(true)}

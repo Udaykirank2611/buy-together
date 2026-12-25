@@ -6,6 +6,8 @@ import {
   Bookmark,
   Check,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Clock3,
   Grid2X2,
   List,
@@ -30,13 +32,15 @@ import {
   useMarket,
 } from '../data'
 import type { Group, Kind, Listing, Offer } from '../data/types'
-import { groupQuestions, isVehicleCategory } from '../data/groupCategories'
+import { canPostCategory, groupQuestions, isVehicleCategory } from '../data/groupCategories'
 import { OfferInterestLink } from '../components/OfferInterestLink'
 import { VehicleInterestDialog } from './VehicleInterestDialog'
 import { remainingOfferPieces } from '../data/offerPieces'
 import { isOfferUnderReview, offerReviewLabel } from '../data/offerReview'
 import { ReviewImage } from '../components/ReviewImage'
 import { ZoomImage } from '../components/ZoomImage'
+import { listingPhotos } from '../data/gallery'
+import '../components/ad-photos.css'
 import { Empty, Field, Heading, niceDate, useNotice, useTask } from './ui'
 
 export const collection = (kind: Kind) =>
@@ -48,17 +52,24 @@ export const expired = (s: string) =>
 export const available = availability
 export function ProductImage({
   listing,
+  gallery = false,
   className = '',
   fallbackTo,
 }: {
   listing: Listing
+  gallery?: boolean
   className?: string
   fallbackTo?: string
 }) {
   const [failedImage, setFailedImage] = useState('')
+  const [index, setIndex] = useState(0)
   // Legacy split offers used category stock photos when an upload failed.
   // Never present those placeholders as the poster's actual product photo.
-  const image = 'expiresAt' in listing && listing.image.startsWith('/images/') ? '' : listing.image
+  const cover = 'expiresAt' in listing && listing.image.startsWith('/images/') ? '' : listing.image
+  const images = gallery ? (listing.photos ?? listingPhotos(cover)) : [cover]
+  const i = images[index] ? index : 0
+  const image = images[i] ?? ''
+  const alt = listing.title
   const fallback = (
     <div className="bt-image-fallback">
       <Package size={46} />
@@ -66,19 +77,28 @@ export function ProductImage({
     </div>
   )
   return (
-    <div className={'bt-product-image ' + className}>
+    <div className={'bt-product-image ' + className + (images.length > 1 ? ' bt-gallery' : '')}>
       {'imageReview' in listing && ['processing', 'rejected'].includes(String(listing.imageReview)) ? (
-        <ReviewImage image={listing.image} alt={listing.title} />
+        <ReviewImage image={image} alt={alt} />
       ) : image && failedImage !== image ? (
         <ZoomImage
           loading="lazy"
           src={image}
-          alt={listing.title}
+          alt={alt}
           onError={() => setFailedImage(image)}
         />
       ) : fallbackTo ? (
         <Link to={fallbackTo} aria-label={'View ' + listing.title}>{fallback}</Link>
       ) : fallback}
+      {images.length > 1 && <div className="bt-gallery-controls">
+        <button type="button" aria-label="Previous photo" onClick={() => setIndex((i + images.length - 1) % images.length)}>
+          <ChevronLeft size={20} />
+        </button>
+        <span aria-live="polite">{i + 1} / {images.length}</span>
+        <button type="button" aria-label="Next photo" onClick={() => setIndex((i + 1) % images.length)}>
+          <ChevronRight size={20} />
+        </button>
+      </div>}
     </div>
   )
 }
@@ -511,11 +531,11 @@ export function Marketplace({
                 : 'Find people planning the same purchase and compare seller quotations together.'
         }
         action={
-          view !== 'saved' && (isOffer || m.isAdmin || !isVehicleCategory(v('category'))) && (
+          view !== 'saved' && canPostCategory(v('category'), m.isAdmin) && (
             <Link
               className="bt-btn bt-primary"
               to={'/dashboard/' + collection(kind) + '/new' + (
-                !isOffer && v('category') ? '?category=' + encodeURIComponent(v('category')) : ''
+                v('category') ? '?category=' + encodeURIComponent(v('category')) : ''
               )}
             >
               <Plus size={17} />

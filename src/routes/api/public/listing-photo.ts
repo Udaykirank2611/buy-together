@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod/v4";
+import { galleryInput } from "@/bt/data/galleryInput";
 
 const headers = {
   "Access-Control-Allow-Origin": "*",
@@ -65,16 +66,21 @@ async function upload({ request }: { request: Request }) {
     return fail(415, "Send a JSON photo upload.");
   }
 
-  let data: z.infer<typeof photo>;
+  let data: z.infer<typeof photo> | z.infer<typeof galleryInput>;
   try {
     const body = await readPhoto(request);
     if (body === null) return fail(413, "Choose a photo up to 5 MB.");
-    data = photo.parse(JSON.parse(body));
+    data = z.union([photo, galleryInput]).parse(JSON.parse(body));
   } catch {
     return fail(400, "Choose a valid JPEG, PNG or WebP photo up to 5 MB.");
   }
 
   try {
+    if ("paths" in data) {
+      const { assembleGallery } = await import("@/bt/data/gallery.functions");
+      const { path } = await assembleGallery({ headers: { Authorization: authorization }, data });
+      return Response.json({ path }, { headers });
+    }
     // Server-side calls retain the original request for requireSupabaseAuth.
     // Only the existing moderation handler can register and store these bytes.
     const { approveImageUpload } = await import("@/bt/data/moderation.functions");
@@ -94,6 +100,8 @@ async function upload({ request }: { request: Request }) {
       case "Upload failed. Choose an image under 5 MB.":
         return fail(413, "Choose a photo up to 5 MB.");
       case "Upload failed. The image format is not valid.":
+      case "Choose your own uploaded photos.":
+      case "Choose photos uploaded for this type of ad.":
       case "Upload failed. This content is not allowed on Dealationship.":
       case "Please choose another photo for this upload.":
         return fail(422, message);

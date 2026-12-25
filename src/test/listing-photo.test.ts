@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Route } from "@/routes/api/public/listing-photo";
 
 const approve = vi.hoisted(() => vi.fn());
+const assemble = vi.hoisted(() => vi.fn());
+vi.mock("@/bt/data/gallery.functions", () => ({ assembleGallery: assemble }));
 const authenticate = vi.hoisted(() => vi.fn());
 const preview = vi.hoisted(() => vi.fn());
 vi.mock("@/bt/data/moderation.functions", () => ({ approveImageUpload: approve }));
@@ -38,6 +40,21 @@ function post(body = JSON.stringify(photo), overrides = {}) {
 describe("mobile listing photo upload", () => {
   beforeEach(() => {
     approve.mockReset();
+    assemble.mockReset();
+  });
+
+  it("assembles ordered, authenticated originals without accepting review decisions", async () => {
+    const owner = "01234567-1234-4321-a123-0123456789ab/";
+    const paths = [owner + crypto.randomUUID() + ".png", owner + crypto.randomUUID() + ".jpeg"];
+    const path = owner + "ad6a11e2-1234-4321-a123-0123456789ab.png";
+    assemble.mockResolvedValue({ path });
+    const data = { purpose: "split-offer", paths };
+    expect((await post(JSON.stringify({ ...data, decision: "approved" }))).status).toBe(400);
+    const response = await post(JSON.stringify(data));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ path });
+    expect(assemble).toHaveBeenCalledExactlyOnceWith({ headers: { Authorization: headers.Authorization }, data });
+    expect(approve).not.toHaveBeenCalled();
   });
 
   it("supports preview preflight and rejects missing credentials before processing the image", async () => {

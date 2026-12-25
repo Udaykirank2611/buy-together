@@ -354,7 +354,7 @@ export function Details({ kind }: { kind: Kind }) {
         </div>
       </div>
       <div className="bt-detail-top">
-        <ProductImage listing={item} className="bt-cover" />
+        <ProductImage listing={item} className="bt-cover" gallery />
         <aside className="bt-panel bt-join-panel">
           <span className="bt-kicker">
             {isOffer

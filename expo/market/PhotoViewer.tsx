@@ -10,10 +10,10 @@ import { scheduleOnRN } from "react-native-worklets";
 import { colors, Icon, Text } from "./ui";
 
 type Source = string | number;
-type PhotoProps = { source: Source; title: string; privatePhoto?: boolean };
+type PhotoProps = { source: Source; title: string; privatePhoto?: boolean; sources?: Source[] };
 const maxZoom = 5;
 
-export function PhotoButton({ source, title, privatePhoto, children, style, label, badge }: PhotoProps & {
+export function PhotoButton({ source, sources, title, privatePhoto, children, style, label, badge }: PhotoProps & {
   children: ReactNode; style: StyleProp<ViewStyle>; label?: string; badge?: "corner" | "hero";
 }) {
   const [open, setOpen] = useState(false);
@@ -26,11 +26,12 @@ export function PhotoButton({ source, title, privatePhoto, children, style, labe
         <Icon name="fullscreen" color={colors.white} size={badge === "hero" ? 22 : 18} />
       </View>}
     </Pressable>
-    {open && <PhotoViewer source={source} title={title} privatePhoto={privatePhoto} close={() => setOpen(false)} />}
+    {open && <PhotoViewer source={source} sources={sources} title={title} privatePhoto={privatePhoto} close={() => setOpen(false)} />}
   </>;
 }
 
-export function PhotoViewer({ source, title, privatePhoto, close }: PhotoProps & { close: () => void }) {
+export function PhotoViewer({ source, sources, title, privatePhoto, close }: PhotoProps & { close: () => void }) {
+  const [index, setIndex] = useState(() => Math.max(0, sources?.indexOf(source) ?? 0));
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
   const [percent, setPercent] = useState(100);
   const [frame, setFrame] = useState({ width: 0, height: 0 });
@@ -105,11 +106,27 @@ export function PhotoViewer({ source, title, privatePhoto, close }: PhotoProps &
     if (level !== previous) scheduleOnRN(setPercent, level);
   });
 
+  function movePhoto(direction: number) {
+    if (!sources?.length) return;
+    setIndex(i => (i + sources.length + direction) % sources.length);
+    setState("loading");
+    setRatio(1);
+    place(1, 0, 0);
+  }
   return <Modal visible animationType="fade" presentationStyle="fullScreen" onRequestClose={close}>
     <GestureHandlerRootView style={s.root}>
       <SafeAreaView style={s.root} accessibilityViewIsModal onAccessibilityEscape={close}>
         <View style={s.header}>
           <Text style={s.title} weight="bold" numberOfLines={2} accessibilityRole="header">{title}</Text>
+          {sources && sources.length > 1 && <View style={s.pages}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Previous photo" style={s.button} onPress={() => movePhoto(-1)}>
+              <Icon name="chevron_left" color={colors.white} />
+            </Pressable>
+            <Text weight="medium" style={s.white}>{index + 1}/{sources.length}</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="Next photo" style={s.button} onPress={() => movePhoto(1)}>
+              <Icon name="chevron_right" color={colors.white} />
+            </Pressable>
+          </View>}
           <Pressable accessibilityRole="button" accessibilityLabel="Close photo" onPress={close} style={[s.button, s.close]}>
             <Icon name="close" color={colors.white} />
           </Pressable>
@@ -123,7 +140,7 @@ export function PhotoViewer({ source, title, privatePhoto, close }: PhotoProps &
               }
             }}>
             <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, transform]}>
-              <Image source={source} style={StyleSheet.absoluteFill} contentFit="contain"
+              <Image key={index} source={sources?.[index] ?? source} style={StyleSheet.absoluteFill} contentFit="contain"
                 cachePolicy={privatePhoto ? "none" : "memory-disk"}
                 onLoad={event => {
                   const image = event.source;
@@ -164,6 +181,7 @@ const s = StyleSheet.create({
   heroBadge: { top: 13, right: 59, width: 38, height: 38 },
   root: { flex: 1, backgroundColor: "#090F1C" },
   header: { paddingHorizontal: 18, paddingVertical: 12, flexDirection: "row", alignItems: "center", gap: 14 },
+  pages: { flexDirection: "row", alignItems: "center" },
   title: { color: colors.white, flex: 1, fontSize: 16 },
   button: { width: 46, height: 46, alignItems: "center", justifyContent: "center" },
   close: { borderRadius: 23, backgroundColor: "#202B40" },

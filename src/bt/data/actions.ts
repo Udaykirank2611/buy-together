@@ -1,7 +1,7 @@
 import { activity, demoActor, demoAdmin, notify, now, uuid } from './demo'
 import { defaultImage } from './seed'
 import type { DemoStore } from './seed'
-import { assertJoin, quoteExpiry, validateListing } from './domain'
+import { assertJoin, quoteExpiry, validatePosting } from './domain'
 import { normalizeCarPhone, validatedCarFields } from './carFields'
 import { isVehicleCategory } from './groupCategories'
 import { remainingOfferPieces, validateOfferPieces } from './offerPieces'
@@ -121,7 +121,7 @@ export function publishListing(
   input: OfferInput | GroupInput,
 ) {
   const actor = demoActor(s)
-  validateListing(input)
+  validatePosting(input, demoAdmin(actor))
   const common = {
     image: defaultImage(input.category),
     brand: '',

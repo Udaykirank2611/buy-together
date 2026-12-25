@@ -2,14 +2,15 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Location from "expo-location";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { AppState, Platform } from "react-native";
-import { areaCentre, cityName, distanceKm, distanceLabel, isCityCentre, isPublicCentre, listingArea, point, type Point } from "./geo";
+import { deviceLocation, withTimeout, type Origin, type Issue } from "./deviceLocation";
+import { areaCentre, cityName, distanceKm, distanceLabel, isCityCentre, isPublicCentre, listingArea, nearbyCity, point, type Point } from "./geo";
+import { searchPlaces } from "./places";
 import type { Listing } from "./listings";
 
 const cityKey = "dealationship.discovery.city";
-type Issue = "denied" | "blocked" | "unavailable";
-type Origin = { position: Point; approximate: boolean };
 type DiscoveryLocation = {
   city: string;
+  detectedCity: string;
   current: boolean;
   origin: Origin | null;
   locating: boolean;
@@ -26,36 +27,20 @@ export function useDiscoveryLocation() {
   return location;
 }
 
-async function withTimeout<T>(operation: Promise<T>, ms: number) {
-  let timer: ReturnType<typeof setTimeout> | undefined;
+// Web and Android devices without foreground access can still estimate a public
+// listing area. Only use results for the same locality and city, never the first fuzzy match.
+async function publicArea(city: string, area: string) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 4000);
   try {
-    return await Promise.race([
-      operation,
-      new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), ms); }),
-    ]);
+    const rows = await searchPlaces(area || city, area ? city : "", controller.signal);
+    const centre = areaCentre(city);
+    return rows.find(place => place.city.toLowerCase() === city.toLowerCase() &&
+      (!area || place.area.toLowerCase() === area.toLowerCase()) &&
+      (!centre || distanceKm(centre, place.point) <= 75))?.point ?? null;
   } finally {
-    clearTimeout(timer);
+    clearTimeout(timeout);
   }
-}
-
-async function deviceLocation(explicit: boolean): Promise<Origin | Issue> {
-  let permission = await Location.getForegroundPermissionsAsync();
-  if (!permission.granted && permission.canAskAgain && (explicit || permission.status === "undetermined")) {
-    permission = await Location.requestForegroundPermissionsAsync();
-  }
-  if (!permission.granted) return permission.canAskAgain ? "denied" : "blocked";
-  if (!await Location.hasServicesEnabledAsync()) return "unavailable";
-  const options = { accuracy: Location.Accuracy.Balanced, mayShowUserSettingsDialog: false, maximumAge: 60_000 };
-  const result = await withTimeout(Location.getCurrentPositionAsync(options), 12_000);
-  if (!result) return "unavailable";
-  const { latitude, longitude, accuracy } = result.coords;
-  const position = point(latitude, longitude);
-  if (!position) return "unavailable";
-  return {
-    position,
-    approximate: accuracy == null || accuracy > 100 || permission.android?.accuracy === "coarse"
-      || permission.ios?.accuracy === "reduced",
-  };
 }
 
 // Cache only public place names. Serialize native geocoding across cards and detail screens.
@@ -67,14 +52,16 @@ function lookup(city: string, area: string) {
   const cached = places.get(key);
   if (cached) return cached;
   const request = lastLookup.then(async () => {
-    if (Platform.OS === "android" && !(await Location.getForegroundPermissionsAsync()).granted) return null;
-    const results = await withTimeout(Location.geocodeAsync(address), 5000);
+    if (Platform.OS === "web" || (Platform.OS === "android" && !(await Location.getForegroundPermissionsAsync()).granted)) {
+      return publicArea(city, area);
+    }
+    const results = await withTimeout(Location.geocodeAsync(address), 4500).catch(() => null);
     const centre = areaCentre(city);
     for (const result of results ?? []) {
       const found = point(result.latitude, result.longitude);
       if (found && (!centre || distanceKm(centre, found) <= 75)) return found;
     }
-    return null;
+    return publicArea(city, area);
   }).catch(() => null);
   places.set(key, request);
   lastLookup = request;
@@ -86,7 +73,7 @@ function lookup(city: string, area: string) {
 function useAreaPoint(city: string, area: string, enabled: boolean) {
   const [resolved, setResolved] = useState<{ city: string; area: string; position: Point | null } | null>(null);
   const fallback = areaCentre(city, area);
-  const needsLookup = enabled && city !== "" && (!!area || !fallback) && Platform.OS !== "web";
+  const needsLookup = enabled && city !== "" && (!fallback || (!!area && isCityCentre(city, fallback)));
   useEffect(() => {
     if (!needsLookup) return;
     let active = true;
@@ -103,6 +90,7 @@ function useAreaPoint(city: string, area: string, enabled: boolean) {
 
 export function LocationProvider({ children }: { children: ReactNode }) {
   const [city, setCity] = useState("");
+  const [detectedCity, setDetectedCity] = useState("");
   const [gps, setGps] = useState<Origin | null>(null);
   const [locating, setLocating] = useState(true);
   const [issue, setIssue] = useState<Issue | null>(null);
@@ -114,7 +102,8 @@ export function LocationProvider({ children }: { children: ReactNode }) {
   const choose = useCallback((name: string) => {
     ++request.current;
     automatic.current = false;
-    setCity(name);
+    setCity(cityName(name));
+    setDetectedCity("");
     setGps(null);
     setLocating(false);
     setIssue(null);
@@ -126,16 +115,26 @@ export function LocationProvider({ children }: { children: ReactNode }) {
     automatic.current = true;
     setLocating(true);
     setIssue(null);
-    const result = await deviceLocation(explicit).catch(() => "unavailable" as const);
+    const result = await deviceLocation(Location, Platform.OS, explicit).catch(() => "unavailable" as const);
     if (request.current !== id) return false;
     setLocating(false);
     if (typeof result === "string") {
       setIssue(result);
       setGps(null);
+      setDetectedCity("");
       return false;
     }
     setCity("");
     setGps(result);
+    setDetectedCity(nearbyCity(result.position));
+    if (Platform.OS !== "web") {
+      const { lat, lng } = result.position;
+      // Never persist GPS or delay distances while the platform resolves a city label.
+      void withTimeout(Location.reverseGeocodeAsync({ latitude: lat, longitude: lng }), 4500).then(rows => {
+        const name = rows?.[0]?.city;
+        if (request.current === id && name?.trim()) setDetectedCity(cityName(name));
+      }).catch(() => {});
+    }
     void AsyncStorage.removeItem(cityKey).catch(() => {});
     return true;
   }, []);
@@ -146,7 +145,7 @@ export function LocationProvider({ children }: { children: ReactNode }) {
       if (request.current !== id) return;
       if (saved === null) void locate(false);
       else {
-        setCity(saved);
+        setCity(cityName(saved));
         setLocating(false);
       }
     });
@@ -161,7 +160,7 @@ export function LocationProvider({ children }: { children: ReactNode }) {
   }, [locate, locating]);
 
   const origin = gps ?? (manual ? { position: manual, approximate: true } : null);
-  return <Context.Provider value={{ city, current: !!gps, origin, locating, issue, locate, choose }}>
+  return <Context.Provider value={{ city, detectedCity, current: !!gps, origin, locating, issue, locate, choose }}>
     {children}
   </Context.Provider>;
 }

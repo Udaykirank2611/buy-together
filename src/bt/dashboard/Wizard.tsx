@@ -1,12 +1,12 @@
 import { useState, type FormEvent } from 'react'
-import { ZoomImage } from '../components/ZoomImage'
+import { AdPhotos, publishPhotos } from '../components/AdPhotos'
+import { maxPhotos, photoPrefix } from '../data/gallery'
 import { Link, Navigate, useNavigate, useSearchParams } from '@/bt/router'
 import {
   ArrowLeft,
   ArrowRight,
   Check,
   CheckCircle2,
-  ImagePlus,
   Save,
 } from 'lucide-react'
 import {
@@ -24,8 +24,7 @@ import { lookupPublicArea } from '../services/geocoding'
 import { collection, detailLink } from './Marketplace'
 import { Busy, Field, Heading, useNotice, useTask } from './ui'
 import { pieceOfferTerms } from '../data/offerPieces'
-import { ReviewImage } from '../components/ReviewImage'
-import { groupQuestions, isVehicleCategory } from '../data/groupCategories'
+import { canPostCategory, groupQuestions } from '../data/groupCategories'
 
 const initial = {
   category: '',
@@ -58,8 +57,8 @@ const initial = {
   targetDiscount: '',
   flexible: 'Flexible',
 }
-type Draft = typeof initial
-type Name = keyof Draft
+type Draft = typeof initial & { photos?: string[] }
+type Name = keyof typeof initial
 function setGroupCategory(draft: Draft, category: string): Draft {
   if (draft.category === category) return draft
   return {
@@ -76,14 +75,19 @@ const today = () => {
   ].join('-')
 }
 const expiry = (day: string) => new Date(day + 'T23:59:59').toISOString()
-function readDraft(key: string, city: string) {
+function readDraft(key: string, city: string): Draft {
   try {
     const d = JSON.parse(localStorage.getItem(key) || 'null')
     if (d && typeof d === 'object') {
       const base = { ...initial, city }
       for (const k of Object.keys(base) as Name[])
         if (typeof d[k] === 'string') base[k] = d[k]
-      return base
+      const photos = Array.isArray(d.photos) ? d.photos : [base.image]
+      return {
+        ...base,
+        photos: photos.filter((image: unknown): image is string => typeof image === 'string' &&
+          (image.startsWith(photoPrefix) || image.startsWith('data:image/'))).slice(0, maxPhotos),
+      }
     }
   } catch {
     /* Draft can be discarded if storage was cleared. */
@@ -97,7 +101,7 @@ export function Wizard({ kind }: { kind: Kind }) {
     { busy, run } = useTask(),
     offer = kind === 'offer'
   const key = 'buytogether:draft:' + m.mode + ':' + m.user?.id + ':' + kind
-  const allowedCategories = categories.filter((c) => offer || m.isAdmin || !isVehicleCategory(c))
+  const allowedCategories = categories.filter((c) => canPostCategory(c, m.isAdmin))
   const [params] = useSearchParams()
   const [draft, setDraft] = useState<Draft>(() => {
       const stored = readDraft(key, m.user?.city || 'Hyderabad')
@@ -216,58 +220,15 @@ export function Wizard({ kind }: { kind: Kind }) {
       />
     </Field>
   )
-  async function upload(file?: File) {
-    if (!file) return
-    if (
-      !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) ||
-      file.size > 5 * 1024 * 1024
-    ) {
-      setUploadError('Choose a JPEG, PNG or WebP image under 5 MB.')
-      return
-    }
-    setUploading(true)
-    try {
-      setError('')
-      set('image', await api.upload(file, 'listing-images', offer ? 'split-offer' : 'standard'))
-      setUploadError('')
-      notify('Image added')
-    } catch (e) {
-      setUploadError(e instanceof Error ? e.message : 'Image upload failed.')
-    } finally {
-      setUploading(false)
-    }
-  }
+  const photos = draft.photos || []
   const image = (
-    <Field
-      label="Product image (optional)"
-      hint="JPEG, PNG or WebP. Maximum 5 MB."
-    >
-      {uploading && <p role="status">Processing image…</p>}
-      {uploadError && <p className="bt-error" role="alert">{uploadError} Choose the photo again before continuing.</p>}
-      {draft.image && (offer && draft.image.startsWith('/api/public/media/listing-images/') ? (
-        <ReviewImage image={draft.image} alt="Selected product" className="bt-upload-thumb" />
-      ) : (
-        <ZoomImage
-          className="bt-upload-thumb"
-          src={draft.image}
-          alt="Selected product"
-        />
-      ))}
-      <span className="bt-file">
-        <ImagePlus size={18} />
-        <input
-          aria-label="Upload product image"
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          disabled={uploading}
-          onChange={(e) => {
-            const file = e.currentTarget.files?.[0]
-            e.currentTarget.value = ''
-            void upload(file)
-          }}
-        />
-      </span>
-    </Field>
+    <AdPhotos images={photos} offer={offer} uploading={uploading} setUploading={setUploading}
+      error={uploadError} setError={value => { setUploadError(value); setError('') }} disabled={busy}
+      change={images => {
+        setDraft(current => ({ ...current, image: images[0] || '', photos: images }))
+        setError('')
+      }}
+    />
   )
   const matches =
     !offer && isLast
@@ -323,7 +284,8 @@ export function Wizard({ kind }: { kind: Kind }) {
         brand: d.brand.trim(),
         description: d.description.trim(),
         category: d.category,
-        image: d.image || (offer ? '' : defaultImage(d.category)),
+        image: (await publishPhotos(photos, offer)) || (offer ? '' : defaultImage(d.category)),
+        ...(m.mode === 'demo' && photos.length > 1 ? { photos } : {}),
         city: d.city,
         area: d.area.trim(),
         capacity: num('capacity'),
@@ -374,8 +336,8 @@ export function Wizard({ kind }: { kind: Kind }) {
     })
   }
   const requestedCategory = params.get('category') || ''
-  if (!offer && !m.isAdmin && isVehicleCategory(requestedCategory))
-    return <Navigate replace to={'/dashboard/groups?category=' + encodeURIComponent(requestedCategory)} />
+  if (!canPostCategory(requestedCategory, m.isAdmin))
+    return <Navigate replace to={'/dashboard/' + collection(kind) + '?category=' + encodeURIComponent(requestedCategory)} />
 
   if (created) {
     const status = offer ? m.offers.find((o) => o.id === created)?.status : undefined

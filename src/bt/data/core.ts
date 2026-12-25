@@ -19,7 +19,7 @@ import {
   moderateDemo,
   profileFields,
 } from './actions'
-import { quoteExpiry, validateListing } from './domain'
+import { quoteExpiry, validatePosting } from './domain'
 import { normalizeCarPhone } from './carFields'
 import { isVehicleCategory } from './groupCategories'
 import { validateOfferPieces } from './offerPieces'
@@ -127,15 +127,13 @@ export const api = {
       else s.saved.splice(i, 1)
     }),
   createOffer: (input: OfferInput) => {
-    validateListing(input)
+    validatePosting(input, snapshot().isAdmin)
     return change('create_offer', input, (s) =>
       publishListing(s, 'offer', input),
     )
   },
   createGroup: (input: GroupInput) => {
-    if (isVehicleCategory(input.category) && !snapshot().isAdmin)
-      throw new Error('Only administrators can create car and bike buying groups.')
-    validateListing(input)
+    validatePosting(input, snapshot().isAdmin)
     return change('create_group', input, (s) =>
       publishListing(s, 'group', input),
     )

@@ -190,7 +190,7 @@ export function Hero({ city, chooseCity }: { city: string; chooseCity: () => voi
         </div>
         <div className="bt-stage">
           <div className="bt-stage-photo">
-            <ZoomImage
+            <img
               src={image('hero')}
               srcSet="/images/hero-480.webp 480w, /images/hero-800.webp 800w, /images/hero.webp 1400w"
               sizes="(max-width: 700px) 90vw, (max-width: 1500px) 46vw, 680px"
@@ -424,7 +424,7 @@ export function TwoWays({ city }: { city: string }) {
                 <ArrowRight size={15} />
               </Link>
             </div>
-            <ZoomImage
+            <img
               src={img.startsWith('/') ? img : image(img)}
               srcSet={
                 img.startsWith('/')

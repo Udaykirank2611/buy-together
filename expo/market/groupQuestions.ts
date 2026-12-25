@@ -1,6 +1,10 @@
 // Keep the mobile prompts in sync with the website's groupCategories.ts.
 export function isVehicleCategory(category: string) {
-  return category === 'Cars' || category === 'Bikes and Scooters'
+  return category === 'Cars' || category === 'Bikes and Scooters' || category === 'Bikes'
+}
+
+export function postingCategories(categories: readonly string[], isAdmin: boolean) {
+  return categories.filter(category => isAdmin || !isVehicleCategory(category))
 }
 
 type GroupQuestions = {

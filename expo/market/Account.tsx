@@ -1,14 +1,15 @@
 import { useState } from "react";
 import {
   ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView,
-  StyleSheet, TextInput, View, type TextInputProps,
+  StyleSheet, TextInput, View, useWindowDimensions, type TextInputProps,
 } from "react-native";
 import { Image } from "expo-image";
-import Svg, { Path } from "react-native-svg";
+import Svg, { Circle, Ellipse, G, Path } from "react-native-svg";
 import { interests, locations, needsPhone, useSession, type Profile } from "./session";
 import { RoomsStatus } from "./RoomsLocked";
 import { colors, Icon, Text, Wordmark } from "./ui";
-import { PhotoButton } from "./PhotoViewer";
+import { useKeyboardInset } from "./useKeyboardInset";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 // Google blocks its sign-in page inside the preview frame, so the browser build cannot finish this flow.
 const previewOnly = Platform.OS === "web";
@@ -42,18 +43,73 @@ function SignOut() {
   );
 }
 
-function SignedOut() {
-  const { error, hasSession, retry, signIn, signingIn } = useSession();
+function WelcomeArt({ compact }: { compact: boolean }) {
   return (
-    <ScrollView contentContainerStyle={s.welcome}>
-      <Wordmark />
-      <View style={s.welcomeBody}>
+    <Svg width={compact ? 146 : 228} height={compact ? 88 : 138} viewBox="0 0 228 138" accessible={false}>
+      <Ellipse cx={114} cy={121} rx={78} ry={9} fill="#E6EDFF" />
+      <Circle cx={115} cy={66} r={62} fill="#F0F5FF" />
+      <G rotation={-10} origin="87,80">
+        <Path d="M67 53V36a18 18 0 0 1 36 0v17" stroke="#193DAB" strokeWidth={6} fill="none" />
+        <Path d="M47 43q0-6 6-6h67q6 0 6 6l6 67q0 8-8 8H48q-8 0-8-8Z" fill="#245AE7" />
+        <Path d="M47 43q0-6 6-6h8l-4 73q0 8 8 8H48q-8 0-8-8Z" fill="#1A48C7" />
+        <Path d="M68 51v5a17 17 0 0 0 34 0v-5" stroke="#FFF" strokeLinecap="round" strokeWidth={5} fill="none" />
+      </G>
+      <G rotation={10} origin="150,90">
+        <Path d="M132 68V56a14 14 0 0 1 28 0v12" stroke="#108370" strokeWidth={5} fill="none" />
+        <Path d="M115 66q0-6 6-6h51q6 0 6 6l5 46q0 7-7 7h-59q-7 0-7-7Z" fill="#67DFBA" />
+        <Path d="M171 60q7 0 7 6l5 46q0 7-7 7h-12q7 0 7-7l-5-52Z" fill="#32B996" />
+        <Path d="M134 101l21-24" stroke="#07594F" strokeLinecap="round" strokeWidth={4} />
+        <Circle cx={136} cy={80} r={4} fill="#07594F" />
+        <Circle cx={153} cy={98} r={4} fill="#07594F" />
+      </G>
+      <Path d="M166 10q1 14 14 15-13 1-14 15-1-14-14-15 13-1 14-15ZM25 63q1 9 10 10-9 1-10 10-1-9-10-10 9-1 10-10Z" fill="#FFAB54" />
+      <Circle cx={201} cy={85} r={4} fill="#809FFB" />
+      <Circle cx={36} cy={32} r={3} fill="#67DFBA" />
+    </Svg>
+  );
+}
+
+const benefits = [
+  { icon: "bookmark", label: "Save offers for later", color: colors.blue },
+  { icon: "group", label: "Split deals and join group buys", color: colors.green },
+  { icon: "chat_bubble", label: "Chat with buyers and sellers", color: "#7451BF" },
+];
+
+type AccountProps = { onBack?: () => void };
+
+function BackButton({ onBack }: AccountProps) {
+  if (!onBack) return null;
+  return <Pressable accessibilityRole="button" accessibilityLabel="Go back" style={s.back} onPress={onBack}>
+    <Icon name="arrow_back" />
+  </Pressable>;
+}
+
+function SignedOut({ onBack }: AccountProps) {
+  const { error, hasSession, retry, signIn, signingIn } = useSession();
+  const compact = useWindowDimensions().height < 735;
+  return (
+    <ScrollView contentContainerStyle={s.welcome} showsVerticalScrollIndicator={false}>
+      <View style={s.welcomeHeader}>
+        <View style={s.backSlot}><BackButton onBack={onBack} /></View>
+        <Wordmark />
+        <View style={s.backSlot} />
+      </View>
+      <View style={[s.welcomeBody, compact && s.compact]}>
         <View style={s.hero}>
-          <Icon name="account_circle" size={54} color={colors.blue} filled />
+          <WelcomeArt compact={compact} />
+          <Text accessibilityRole="header" weight="heading" style={s.welcomeTitle}>
+            {hasSession ? "Can’t open your account" : "Your deals in one place"}
+          </Text>
         </View>
-        <Text weight="heading" style={s.title}>{hasSession ? "Can’t open your account" : "Your account"}</Text>
         {!hasSession && (
-          <Text style={s.intro}>Sign in to join deals, save favourites and pick up your chats on any device.</Text>
+          <View style={s.benefits}>
+            {benefits.map(({ icon, label, color }) => (
+              <View key={icon} style={s.benefit}>
+                <View style={[s.benefitIcon, { backgroundColor: color + "12" }]}><Icon name={icon} color={color} filled size={19} /></View>
+                <Text weight="medium" style={s.benefitText}>{label}</Text>
+              </View>
+            ))}
+          </View>
         )}
         {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
         {hasSession ? (
@@ -64,21 +120,21 @@ function SignedOut() {
             <SignOut />
           </>
         ) : (
-          <>
+          <View style={s.signIn}>
             <Pressable
               accessibilityRole="button"
               accessibilityState={{ disabled: signingIn || previewOnly }}
               disabled={signingIn || previewOnly}
               onPress={() => void signIn()}
-              style={({ pressed }) => [s.google, pressed && { backgroundColor: colors.soft }, previewOnly && { opacity: 0.5 }]}
+              style={({ pressed }) => [s.google, pressed && { backgroundColor: colors.soft }, previewOnly && s.preview]}
             >
               {signingIn ? <ActivityIndicator color={colors.blue} /> : <GoogleMark />}
               <Text weight="bold" style={s.googleText}>{signingIn ? "Opening Google…" : "Continue with Google"}</Text>
             </Pressable>
-            {previewOnly && (
-              <Text style={s.intro}>Google sign-in works in the installed phone app, not in this preview.</Text>
-            )}
-          </>
+            <Text style={s.hint}>
+              {previewOnly ? "Open the installed app to sign in with Google." : "Already use Dealationship on the web? Choose the same Google account."}
+            </Text>
+          </View>
         )}
       </View>
       <RoomsStatus />
@@ -101,6 +157,8 @@ function Input({ label, ...props }: TextInputProps & { label: string }) {
 
 function EditProfile({ profile, close }: { profile: Profile; close: () => void }) {
   const { saveProfile, error: sessionError } = useSession();
+  const { bottom } = useSafeAreaInsets();
+  const keyboard = useKeyboardInset();
   const [draft, setDraft] = useState(profile);
   const [accepted, setAccepted] = useState(false);
   const [showTerms, setShowTerms] = useState(false);
@@ -131,7 +189,8 @@ function EditProfile({ profile, close }: { profile: Profile; close: () => void }
   }
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={s.fill}>
+    <KeyboardAvoidingView behavior={Platform.OS === "web" ? undefined : "padding"}
+      style={[s.fill, keyboard > 0 && { paddingBottom: Math.max(0, keyboard - bottom) }]}>
       <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
         <View style={s.header}>
           <Text weight="heading" style={s.title}>{profile.complete ? "Edit profile" : "Set up your profile"}</Text>
@@ -209,23 +268,27 @@ function EditProfile({ profile, close }: { profile: Profile; close: () => void }
   );
 }
 
-export function Account() {
+export function Account({ onBack }: AccountProps) {
   const { loading, profile, user, error } = useSession();
   const [editing, setEditing] = useState(false);
   const [failedPhoto, setFailedPhoto] = useState<string>();
   if (loading) return <ActivityIndicator style={s.fill} color={colors.blue} />;
-  if (!user || !profile) return <SignedOut />;
+  if (!user || !profile) return <SignedOut onBack={onBack} />;
   if (editing || !profile.complete) {
-    return <EditProfile key={user.id} profile={profile} close={() => setEditing(false)} />;
+    return <>
+      {onBack && <View style={s.profileBack}><BackButton onBack={onBack} /></View>}
+      <EditProfile key={user.id} profile={profile} close={() => setEditing(false)} />
+    </>;
   }
   return (
     <ScrollView contentContainerStyle={s.content}>
-      <Text weight="heading" style={s.title}>My account</Text>
+      <View style={s.row}>
+        <BackButton onBack={onBack} />
+        <Text weight="heading" style={s.title}>My account</Text>
+      </View>
       <View style={s.identity}>
         {profile.avatar && failedPhoto !== profile.avatar ? (
-          <PhotoButton source={profile.avatar} title={profile.name} style={s.avatar} privatePhoto>
-            <Image source={{ uri: profile.avatar }} style={s.avatar} onError={() => setFailedPhoto(profile.avatar)} />
-          </PhotoButton>
+          <Image source={{ uri: profile.avatar }} style={s.avatar} onError={() => setFailedPhoto(profile.avatar)} />
         ) : (
           <View style={s.avatar}>
             <Text weight="heading" style={s.initial}>{profile.name.slice(0, 1).toUpperCase()}</Text>
@@ -278,13 +341,25 @@ export function Account() {
 
 const s = StyleSheet.create({
   fill: { flex: 1 },
-  welcome: { flexGrow: 1, paddingHorizontal: 22, paddingVertical: 20 },
-  welcomeBody: { flex: 1, justifyContent: "center", alignItems: "center", gap: 15, paddingBottom: 46 },
-  hero: { width: 92, height: 92, borderRadius: 46, backgroundColor: colors.soft, justifyContent: "center", alignItems: "center" },
+  welcome: { flexGrow: 1, width: "100%", maxWidth: 490, alignSelf: "center", paddingHorizontal: 18, paddingBottom: 16 },
+  welcomeHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 64 },
+  backSlot: { width: 44 },
+  back: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.soft, alignItems: "center", justifyContent: "center" },
+  profileBack: { paddingTop: 6, paddingHorizontal: 18 },
+  welcomeBody: { flexGrow: 1, justifyContent: "center", alignItems: "center", gap: 24, paddingTop: 14, paddingBottom: 28 },
+  compact: { gap: 14, paddingTop: 2, paddingBottom: 16 },
+  hero: { gap: 12, alignItems: "center" },
+  welcomeTitle: { fontSize: 24, lineHeight: 31, letterSpacing: -0.8, color: colors.ink, textAlign: "center" },
+  benefits: { alignSelf: "stretch", paddingVertical: 14, paddingHorizontal: 16, borderRadius: 22, gap: 12, backgroundColor: "#F6F8FC" },
+  benefit: { flexDirection: "row", alignItems: "center", gap: 12 },
+  benefitIcon: { alignItems: "center", justifyContent: "center", width: 34, height: 34, borderRadius: 12 },
+  benefitText: { flex: 1, fontSize: 14.5, lineHeight: 21 },
+  signIn: { alignSelf: "stretch", alignItems: "center", gap: 10 },
+  hint: { color: colors.muted, fontSize: 13, lineHeight: 19, textAlign: "center", maxWidth: 316 },
   title: { fontSize: 26, letterSpacing: -0.8, color: colors.ink, flexShrink: 1 },
-  intro: { fontSize: 15, lineHeight: 23, textAlign: "center", color: colors.muted, maxWidth: 310 },
-  google: { alignSelf: "stretch", minHeight: 54, borderWidth: 1, borderColor: "#BAC6D8", backgroundColor: colors.white, borderRadius: 16, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 12, marginTop: 10 },
-  googleText: { color: colors.ink, fontSize: 16 },
+  google: { alignSelf: "stretch", minHeight: 54, paddingHorizontal: 12, paddingVertical: 12, borderWidth: 1.5, borderColor: "#A6B9DB", backgroundColor: colors.white, borderRadius: 16, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 12 },
+  googleText: { flexShrink: 1, textAlign: "center", color: colors.ink, fontSize: 16 },
+  preview: { borderColor: colors.line, backgroundColor: colors.bg },
   row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 40 },
   content: { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 40, gap: 20 },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },

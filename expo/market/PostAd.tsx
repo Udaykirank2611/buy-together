@@ -7,8 +7,8 @@ import type { AdLocation } from "./AdLocationField";
 import { useAdPhoto } from "./AdPhoto";
 import { AdSteps } from "./AdSteps";
 import { AdWizardLayout } from "./AdWizardLayout";
-import { adDetails, adPlace, newDraft, stages, validateStep, type AdKind, type Draft } from "./adPayload";
-import { isVehicleCategory } from "./groupQuestions";
+import { adDetails, adPlace, newDraft, photoPaths, stages, validateStep, type AdKind, type Draft } from "./adPayload";
+import { postingCategories } from "./groupQuestions";
 import { useDiscoveryLocation } from "./Location";
 import { useMarket } from "./Market";
 import { back, openListing } from "./navigation";
@@ -22,11 +22,14 @@ function restore(raw: string, kind: AdKind, userId: string): Form {
   const saved = JSON.parse(raw);
   const draft = newDraft(kind);
   for (const key of Object.keys(draft) as (keyof Draft)[]) {
-    if (key !== "date" && typeof saved.draft[key] === "string") draft[key] = saved.draft[key];
+    if (key !== "date" && key !== "extraImages" && typeof saved.draft[key] === "string") draft[key] = saved.draft[key];
   }
   const date = new Date(saved.draft.date);
   if (Number.isFinite(date.getTime())) draft.date = date;
-  if (!draft.image.startsWith("/api/public/media/listing-images/" + userId + "/")) draft.image = "";
+  // Earlier drafts stored only image. Validate the entire gallery before previewing anything.
+  draft.extraImages = saved.draft.extraImages ?? [];
+  if (!Array.isArray(draft.extraImages)) throw new Error("Invalid draft photos");
+  photoPaths(draft, userId);
   const { city, area, point, source } = saved.location;
   const attached = point && (source === "pin" || source === "place") && Number.isFinite(point.lat) && Number.isFinite(point.lng);
   return { draft, location: {
@@ -38,7 +41,9 @@ function restore(raw: string, kind: AdKind, userId: string): Form {
 export function PostAd({ kind }: { kind: AdKind }) {
   const { user, profile } = useSession();
   const userId = user?.id ?? "";
-  const { city } = useDiscoveryLocation();
+  const { city, detectedCity } = useDiscoveryLocation();
+  const suggestedCity = city || detectedCity || profile?.city || "";
+  const customLocation = useRef(false);
   const { items, refresh } = useMarket();
   const offer = kind === "offer";
   const key = "dealationship:draft:" + userId + ":" + kind;
@@ -46,7 +51,7 @@ export function PostAd({ kind }: { kind: AdKind }) {
   const [step, setStep] = useState(0);
   const [draft, setDraft] = useState(() => newDraft(kind));
   const [location, setLocation] = useState<AdLocation>(() => ({
-    city: city || profile?.city || "", area: "", point: null, source: null,
+    city: suggestedCity, area: "", point: null, source: null,
   }));
   const [ready, setReady] = useState(false);
   const [admin, setAdmin] = useState(false);
@@ -55,7 +60,7 @@ export function PostAd({ kind }: { kind: AdKind }) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const lock = useRef(false);
-  const categories = interests.filter(category => offer || admin || !isVehicleCategory(category));
+  const categories = postingCategories(interests, admin);
   const last = step === steps.length - 1;
   const nextLabel = !last ? "Continue" : offer && draft.image ? "Submit offer" : "Publish " + kind;
 
@@ -69,18 +74,26 @@ export function PostAd({ kind }: { kind: AdKind }) {
     clearFeedback();
   }
 
-  const photo = useAdPhoto(kind, userId, draft.image, image => edit({ image }));
+  const photo = useAdPhoto(kind, userId, draft, edit, busy);
+
+  // A GPS fix can arrive after opening the form. Only prefill the city and
+  // never overwrite a saved draft, a pin, or a manually edited location.
+  useEffect(() => {
+    if (!customLocation.current && suggestedCity) {
+      setLocation(previous => previous.city === suggestedCity ? previous : { ...previous, city: suggestedCity });
+    }
+  }, [suggestedCity]);
 
   useEffect(() => {
     let active = true;
-    if (!offer) {
-      void Promise.resolve(supabase.rpc("is_admin")).then(({ data }) => {
-        if (active) setAdmin(data === true);
-      }).catch(() => {});
-    }
+    // Fail closed while the role loads, including for previously saved split offers.
+    void Promise.resolve(supabase.rpc("is_admin")).then(({ data, error }) => {
+      if (active) setAdmin(!error && data === true);
+    }).catch(() => {});
     void AsyncStorage.getItem(key).then(raw => {
       if (!raw || !active) return;
       const saved = restore(raw, kind, userId);
+      customLocation.current = true;
       setDraft(saved.draft);
       setLocation(saved.location);
       setNotice("Draft restored");
@@ -88,7 +101,7 @@ export function PostAd({ kind }: { kind: AdKind }) {
       if (active) setNotice("Couldn’t open the saved draft.");
     }).finally(() => { if (active) setReady(true); });
     return () => { active = false; };
-  }, [key, kind, offer, userId]);
+  }, [key, kind, userId]);
 
   const previous = useCallback(() => {
     if (lock.current || photo.uploading) return;
@@ -124,7 +137,7 @@ export function PostAd({ kind }: { kind: AdKind }) {
     if (lock.current || photo.uploading) return;
     clearFeedback();
     try {
-      if (photo.error && (step === 1 || last)) throw new Error("Resolve the photo upload or continue without it.");
+      if (photo.error && (step === 1 || last)) throw new Error("Retry the photo upload or confirm which photos to keep.");
       validateStep(kind, step, draft, categories, location);
       if (!last) {
         setStep(step + 1);
@@ -133,6 +146,8 @@ export function PostAd({ kind }: { kind: AdKind }) {
       const payload = { ...adDetails(kind, draft, categories), ...adPlace(location) };
       lock.current = true;
       setBusy(true);
+      // Assemble after validation so a failed gallery can never publish a partial ad.
+      payload.image = await photo.coverForSubmission();
       const result = await supabase.rpc("market_action", { action: offer ? "create_offer" : "create_group", payload });
       if (result.error) {
         if (result.error.code === "P0001") throw new Error(result.error.message);
@@ -164,9 +179,9 @@ export function PostAd({ kind }: { kind: AdKind }) {
     const title = !offer ? "Your buying group is live" : live ? "Your split offer is live"
       : processing ? "Your split offer is processing" : "Your split offer was submitted";
     return <Empty icon={processing ? "pending" : "check_circle"} title={title}
-      message={processing ? "An administrator will review your photo before your offer appears."
+      message={processing ? "An administrator will review your photos before your offer appears."
         : live ? "Buyers can now find " + draft.title.trim() + " in " + location.area.trim() + ", " + location.city.trim() + "."
-          : "Your offer will appear after the photo is approved."}
+          : "Your offer will appear after photo approval."}
       action={item ? "View " + kind : "Done"} onPress={() => item ? openListing(item) : back()} />;
   }
 
@@ -175,7 +190,7 @@ export function PostAd({ kind }: { kind: AdKind }) {
       error={error} notice={notice} busy={busy} uploading={photo.uploading} nextLabel={nextLabel}
       previous={previous} goTo={index => { clearFeedback(); setStep(index); }} save={save} next={proceed}>
       <AdSteps stage={steps[step]} kind={kind} categories={categories} draft={draft} edit={edit}
-        location={location} setLocation={value => { clearFeedback(); setLocation(value); }} photo={photo.picker} />
+        location={location} setLocation={value => { customLocation.current = true; clearFeedback(); setLocation(value); }} photo={photo.picker} />
     </AdWizardLayout>
   );
 }

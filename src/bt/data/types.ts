@@ -20,6 +20,7 @@ export interface Profile {
   preferences: Record<string, unknown>
 }
 export interface Listing {
+  photos?: string[]
   id: string
   title: string
   brand: string

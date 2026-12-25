@@ -1,4 +1,4 @@
-import { areaCentre, cityName, distanceKm, point, supportedCities, type Point } from "./geo";
+import { areaCentre, cityName, distanceKm, nearbyCity, point, type Point } from "./geo";
 
 export type Place = { city: string; area: string; description: string; point: Point };
 type Feature = { properties?: Record<string, unknown>; geometry?: { coordinates?: number[] } };
@@ -13,11 +13,6 @@ async function request(path: string, signal: AbortSignal): Promise<Feature[]> {
 
 function text(value: unknown) {
   return typeof value === "string" ? value.trim() : "";
-}
-
-// Photon sometimes returns only a ward and a mandal, even in central Hyderabad.
-function nearbyCity(position: Point) {
-  return supportedCities.find(name => distanceKm(position, areaCentre(name)!) <= 25) ?? "";
 }
 
 function asPlace(feature: Feature, mode: "city" | "area" | "pin", hint = ""): Place | null {

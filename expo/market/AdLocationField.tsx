@@ -59,7 +59,7 @@ function Suggestions({ field, query, city, select, keep }: {
 }
 
 export function AdLocationField({ value, onChange, areaLabel }: Props) {
-  const { current, origin } = useDiscoveryLocation();
+  const { detectedCity } = useDiscoveryLocation();
   const [focused, setFocused] = useState<Field | null>(null);
   const [editing, setEditing] = useState<Field | null>(null);
   const [map, setMap] = useState<Viewport>();
@@ -91,7 +91,7 @@ export function AdLocationField({ value, onChange, areaLabel }: Props) {
 
   function openMap() {
     done();
-    const city = cityName(value.city);
+    const city = cityName(value.city) || detectedCity;
     const centre = cityPoint ?? areaCentre(city);
     const local = areaCentre(city, value.area);
     if (value.point) setMap({ centre: value.point, zoom: 16 });
@@ -153,7 +153,7 @@ export function AdLocationField({ value, onChange, areaLabel }: Props) {
         </Pressable>
       </View>}
     </View>
-    {map && <PinMap initial={map} current={current ? origin?.position : undefined}
+    {map && <PinMap initial={map}
       label={value.point ? [value.area, value.city].filter(Boolean).join(", ") : ""}
       confirm={confirm} cancel={() => setMap(undefined)} />}
   </View>;

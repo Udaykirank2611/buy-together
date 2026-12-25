@@ -4,9 +4,6 @@ import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, Icon, Text } from "./ui";
-import { PhotoButton } from "./PhotoViewer";
-
-const splitPhoto = require("../assets/split-community.webp");
 
 const steps = [
   { icon: "local_offer", title: "Pick an offer", detail: "Check the price per piece, pickup area and expiry date." },
@@ -19,19 +16,15 @@ export function SplitIntro() {
   const { bottom } = useSafeAreaInsets();
   const compact = useWindowDimensions().width < 360;
   return <>
-    <View style={s.hero}>
-      <PhotoButton source={splitPhoto} title="Split a deal" label="View split offer photo" style={s.image}>
-        <Image source={splitPhoto} contentFit="cover" contentPosition="top" style={StyleSheet.absoluteFill} />
-      </PhotoButton>
-      <LinearGradient pointerEvents="none" colors={["#FFB48E", "#FFB48E00"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={s.blend} />
-      <Pressable accessibilityRole="button" accessibilityLabel="How split offers work" style={s.explainer} onPress={() => setOpen(true)}>
-        <Text weight="heading" maxFontSizeMultiplier={1.2} style={[s.headline, compact && s.compact]}>Split a deal with someone nearby</Text>
-        <View style={s.learn}>
-          <Text weight="bold" style={s.learnText}>How it works</Text>
-          <Icon name="arrow_forward" color={colors.white} size={16} />
-        </View>
-      </Pressable>
-    </View>
+    <Pressable accessibilityRole="button" accessibilityLabel="How split offers work" style={s.hero} onPress={() => setOpen(true)}>
+      <Image source={require("../assets/split-community.webp")} contentFit="cover" contentPosition="top" style={s.image} />
+      <LinearGradient colors={["#FFB48E", "#FFB48E00"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={s.blend} />
+      <Text weight="heading" maxFontSizeMultiplier={1.2} style={[s.headline, compact && s.compact]}>Split a deal with someone nearby</Text>
+      <View style={s.learn}>
+        <Text weight="bold" style={s.learnText}>How it works</Text>
+        <Icon name="arrow_forward" color={colors.white} size={16} />
+      </View>
+    </Pressable>
     <Modal visible={open} animationType="fade" transparent onRequestClose={() => setOpen(false)}>
       <View style={s.overlay}>
         <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="Close" onPress={() => setOpen(false)} />
@@ -57,8 +50,7 @@ const s = StyleSheet.create({
   hero: { marginTop: 17, marginHorizontal: 18, padding: 18, gap: 14, minHeight: 175, justifyContent: "center", alignItems: "flex-start", borderRadius: 22, overflow: "hidden", backgroundColor: "#FFB48E" },
   image: { position: "absolute", right: 0, top: 0, bottom: 0, width: "52%" },
   blend: { position: "absolute", left: "47%", top: 0, bottom: 0, width: "13%" },
-  explainer: { width: "54%", alignItems: "flex-start", gap: 14 },
-  headline: { fontSize: 21, letterSpacing: -0.75, lineHeight: 26 },
+  headline: { width: "54%", fontSize: 21, letterSpacing: -0.75, lineHeight: 26 },
   compact: { fontSize: 17, lineHeight: 22 },
   learn: { backgroundColor: colors.ink, paddingVertical: 10, paddingHorizontal: 13, flexDirection: "row", gap: 7, alignItems: "center", borderRadius: 22 },
   learnText: { fontSize: 12.5, color: colors.white },

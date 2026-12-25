@@ -32,7 +32,6 @@ import {
 import type { Conversation, Market, Message, Offer } from '../data/types'
 import { ReportDialog } from './Details'
 import { detailLink, ProductImage } from './Marketplace'
-import { PhotoPreview } from '../components/ZoomImage'
 import { Dialog, Heading, Initials, niceDate, useNotice, useTask } from './ui'
 import './Messages.css'
 import { offerPiecePrice } from '../data/offerPieces'
@@ -77,14 +76,14 @@ function Avatar({ name, direct }: { name: string; direct: boolean }) {
 }
 
 function Attachment({ attachment }: { attachment: string }) {
-  const [opened, setOpened] = useState<{ url: string; trigger: HTMLButtonElement } | null>(null)
-  const url = opened?.url || ''
+  const [url, setUrl] = useState('')
   const { busy, run } = useTask()
   const isPhoto = /\.(?:png|jpe?g|webp)$/i.test(attachment) || url.startsWith('data:image/')
   useEffect(() => () => {
     if (url.startsWith('blob:')) URL.revokeObjectURL(url)
   }, [url])
-  return url && !isPhoto ? (
+  if (url && isPhoto) return <img src={url} alt="Chat attachment" style={{ maxWidth: '100%', maxHeight: 260, borderRadius: 12 }} />
+  return url ? (
     <a
       className="bt-attach"
       href={url}
@@ -100,8 +99,7 @@ function Attachment({ attachment }: { attachment: string }) {
         type="button"
         className="bt-attach"
         disabled={busy}
-        onClick={(event) => {
-          const trigger = event.currentTarget
+        onClick={() => {
           void run(async () => {
             const value = await api.attachmentUrl(attachment)
             if (
@@ -110,15 +108,12 @@ function Attachment({ attachment }: { attachment: string }) {
               )
             )
               throw new Error('Attachment unavailable.')
-            setOpened({ url: value, trigger })
+            setUrl(value)
           })
         }}
       >
         <Paperclip size={14} /> {busy ? 'Loading attachment…' : 'View attachment'}
       </button>
-      {opened && (
-        <PhotoPreview src={url} alt="Chat attachment" trigger={opened.trigger} close={() => setOpened(null)} />
-      )}
     </>
   )
 }

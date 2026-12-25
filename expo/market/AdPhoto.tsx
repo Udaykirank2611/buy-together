@@ -5,11 +5,11 @@ import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Keyboard, Platform, Pressable, StyleSheet, View } from "react-native";
 import { supabase } from "@/integrations/supabase/client";
 import { apiFetch, isBackendAvailable } from "@/lib/lovable-api";
-import type { AdKind } from "./adPayload";
+import { photoFields, photoPaths, uploadedImage, type AdKind, type DraftPhotos } from "./adPayload";
+import { maxPhotos, photoPrefix } from "./gallery";
 import { colors, Icon, Text } from "./ui";
 import { PhotoButton } from "./PhotoViewer";
 
-const prefix = "/api/public/media/listing-images/";
 const endpoint = "/api/public/listing-photo";
 const maxBytes = 5 * 1024 * 1024;
 
@@ -64,110 +64,216 @@ async function prepare(asset: Picker.ImagePickerAsset) {
   }
 }
 
-export function useAdPhoto(kind: AdKind, userId: string, image: string, change: (image: string) => void) {
-  const [preview, setPreview] = useState("");
-  const [uploading, setUploading] = useState(false);
-  const [error, setError] = useState("");
-  const selecting = useRef(false);
+function release(uri: string) {
+  if (Platform.OS === "web" && uri.startsWith("blob:")) URL.revokeObjectURL(uri);
+}
 
+function Preview({ kind, userId, image, local, index, single }: {
+  kind: AdKind; userId: string; image: string; local?: string; index: number; single: boolean;
+}) {
+  const [remote, setRemote] = useState("");
+  const [failed, setFailed] = useState(false);
+  const src = local || remote;
   useEffect(() => {
-    if (!image || preview || !image.startsWith(prefix + userId + "/")) return;
+    if (local) return;
     let active = true;
-    // Never put a signed URL or raw image data in a saved draft.
+    // Only the current owner can retrieve a short-lived preview of an unpublished split offer.
     if (kind === "offer") {
-      void photoRequest(userId, undefined, image.slice(prefix.length)).then(result => {
-        if (active && typeof result.url === "string") setPreview(result.url);
+      void photoRequest(userId, undefined, image.slice(photoPrefix.length)).then(result => {
+        if (active && typeof result.url === "string") setRemote(result.url);
       }).catch(() => {});
     } else {
       const base = process.env.EXPO_PUBLIC_LOVABLE_API_URL?.replace(/\/+$/, "");
-      if (base) setPreview(base + image);
+      if (base) setRemote(base + image);
     }
     return () => { active = false; };
-  }, [image, kind, preview, userId]);
+  }, [image, kind, local, userId]);
 
-  useEffect(() => () => {
-    if (Platform.OS === "web" && preview.startsWith("blob:")) URL.revokeObjectURL(preview);
-  }, [preview]);
+  if (!src || failed) return <View style={s.placeholder}>
+    <Icon name="image" color={colors.muted} />
+    <Text style={s.hint}>Photo {index + 1} attached</Text>
+  </View>;
+  const title = single ? "Product image" : "Product image " + (index + 1);
+  return <PhotoButton source={src} title={title} label={"View " + title.toLowerCase()} privatePhoto
+    style={StyleSheet.absoluteFill} badge="corner">
+    <Image source={{ uri: src }} contentFit={single ? "contain" : "cover"} cachePolicy="none"
+      onError={() => setFailed(true)} style={StyleSheet.absoluteFill} accessibilityLabel={title + " preview"} />
+  </PhotoButton>;
+}
+
+export function useAdPhoto(kind: AdKind, userId: string, draft: DraftPhotos,
+  change: (photos: DraftPhotos) => void, submitting: boolean) {
+  const images = draft.image ? [draft.image, ...draft.extraImages] : [];
+  const remaining = maxPhotos - images.length;
+  const purpose = kind === "offer" ? "split-offer" : "standard";
+  const [previews, setPreviews] = useState<Record<string, string>>({});
+  const [progress, setProgress] = useState("");
+  const [error, setError] = useState("");
+  const uploading = !!progress;
+  const disabled = submitting || uploading;
+  const selecting = useRef(false);
+  const mounted = useRef(true);
+  const blobs = useRef(new Set<string>());
+  const gallery = useRef<{ key: string; image: string } | null>(null);
+
+  useEffect(() => {
+    mounted.current = true;
+    const owned = blobs.current;
+    return () => {
+      mounted.current = false;
+      owned.forEach(release);
+      owned.clear();
+    };
+  }, []);
 
   async function select() {
-    if (selecting.current) return;
+    if (disabled || selecting.current || !remaining) return;
     Keyboard.dismiss();
     selecting.current = true;
+    let assets: Picker.ImagePickerAsset[] = [];
+    let attached = false;
     try {
       const result = await Picker.launchImageLibraryAsync({
-        mediaTypes: ["images"], allowsMultipleSelection: false, quality: 1, base64: Platform.OS === "web",
+        mediaTypes: ["images"], allowsMultipleSelection: remaining > 1, selectionLimit: remaining,
+        orderedSelection: true, quality: 1, base64: Platform.OS === "web",
       });
       if (result.canceled) return;
-      setUploading(true);
+      assets = result.assets;
+      if (!mounted.current || !assets.length) return;
+      // Some pickers, including browsers, don't enforce selectionLimit.
+      if (assets.length > remaining) throw new Error("You can add " + remaining + " more " + (remaining === 1 ? "photo." : "photos."));
       setError("");
-      const { base64, contentType, uri } = await prepare(result.assets[0]);
-      if (base64.length > Math.ceil(maxBytes / 3) * 4) throw new Error("Choose a photo up to 5 MB.");
-      const { path } = await photoRequest(userId, {
-        base64, contentType, purpose: kind === "offer" ? "split-offer" : "standard",
-      });
-      if (typeof path !== "string" || !path.startsWith(userId + "/")) throw new Error("Upload incomplete. Please choose the photo again.");
-      setPreview(uri);
-      change(prefix + path);
+      const additions: Record<string, string> = {};
+      // Prepare and upload one at a time to keep native image memory bounded.
+      for (const [i, asset] of assets.entries()) {
+        if (!mounted.current) return;
+        setProgress("Uploading " + (i + 1) + " of " + assets.length + "…");
+        const { base64, contentType, uri } = await prepare(asset);
+        if (base64.length > Math.ceil(maxBytes / 3) * 4) throw new Error("Choose a photo up to 5 MB.");
+        const { path } = await photoRequest(userId, { base64, contentType, purpose });
+        const image = uploadedImage(path, userId);
+        if (images.includes(image) || additions[image]) throw new Error("Choose different photos for this ad.");
+        additions[image] = uri;
+      }
+      if (!mounted.current) return;
+      // Commit this selection only once every upload succeeds. Never save local URLs in drafts.
+      const next = photoFields([...images, ...Object.keys(additions)]);
+      photoPaths(next, userId);
+      Object.values(additions).forEach(uri => blobs.current.add(uri));
+      setPreviews(current => ({ ...current, ...additions }));
+      change(next);
+      attached = true;
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : "";
-      setError(message && !/network request failed|failed to fetch|aborted|^call to/i.test(message)
-        ? message : "Couldn’t upload your photo. Check your connection and try again.");
+      const reason = message && !/network request failed|failed to fetch|aborted|^call to/i.test(message)
+        ? message : "Couldn’t upload. Check your connection and try again.";
+      setError((assets.length > 1 ? "No new photos added. " : "") + reason);
     } finally {
+      if (!attached) assets.forEach(asset => release(asset.uri));
       selecting.current = false;
-      setUploading(false);
+      setProgress("");
     }
   }
 
-  function remove() {
-    setPreview("");
-    setError("");
-    change("");
+  function remove(image: string) {
+    if (previews[image]) {
+      release(previews[image]);
+      blobs.current.delete(previews[image]);
+      setPreviews(current => {
+        const next = { ...current };
+        delete next[image];
+        return next;
+      });
+    }
+    change(photoFields(images.filter(path => path !== image)));
   }
 
-  const button = image ? "Replace photo" : "Upload product image";
+  async function coverForSubmission() {
+    const paths = photoPaths(draft, userId);
+    if (paths.length < 2) return draft.image;
+    const key = JSON.stringify({ purpose, paths });
+    if (gallery.current?.key === key) return gallery.current.image;
+    try {
+      const { path } = await photoRequest(userId, { purpose, paths });
+      const image = uploadedImage(path, userId, paths.length);
+      // Retry a failed listing write without copying the same gallery again.
+      gallery.current = { key, image };
+      return image;
+    } catch {
+      throw new Error("Couldn’t save these photos together. Your ad hasn’t been posted. Try again or edit the photos.");
+    }
+  }
+
+  const button = images.length ? "Add photos" : "Upload product image";
   const picker = (
     <View style={s.container}>
-      <Text weight="bold" style={s.label}>Product image (optional)</Text>
-      <View style={[s.box, !!image && s.filled]}>
-        {!!image && (preview ? (
-          <PhotoButton source={preview} title="Product image" label="View product image" privatePhoto style={s.image} badge="corner">
-            <Image source={{ uri: preview }} contentFit="contain" cachePolicy="none" style={StyleSheet.absoluteFill}
-              accessibilityLabel="Product image preview" />
-          </PhotoButton>
-        ) : <Text weight="medium" style={s.hint}>Photo attached to draft</Text>)}
-        <View style={s.actions}>
-          <Pressable accessibilityRole="button" accessibilityLabel={button} disabled={uploading} onPress={select} style={s.action}>
-            {uploading ? <ActivityIndicator color={colors.blue} /> : <Icon name="add_photo_alternate" color={colors.blue} size={22} />}
-            <Text weight="bold" style={s.primary}>{uploading ? "Processing image…" : button}</Text>
-          </Pressable>
-          {!!image && <Pressable accessibilityRole="button" accessibilityLabel="Remove photo"
-            disabled={uploading} onPress={remove} style={s.delete}><Icon name="delete" color={colors.red} size={20} /></Pressable>}
-        </View>
-        {!image && <Text style={s.hint}>JPEG, PNG or WebP · Up to 5 MB</Text>}
+      <View style={s.heading}>
+        <Text weight="bold" style={s.label}>Product photos (optional)</Text>
+        <Text weight="bold" style={s.count}>{images.length}/{maxPhotos}</Text>
       </View>
+      {images.length > 0 && <View style={s.grid}>
+        {images.map((image, index) => {
+          const single = images.length === 1;
+          return <View key={image} style={[s.tile, single && s.single]}>
+            <View style={[s.image, single && s.large]}>
+              <Preview {...{ userId, kind, image, index, single }} local={previews[image]} />
+              <Pressable accessibilityRole="button" accessibilityLabel={single ? "Remove photo" : "Remove photo " + (index + 1)}
+                disabled={disabled} onPress={() => remove(image)} hitSlop={4} style={s.remove}>
+                <Icon name="close" color={colors.white} size={19} />
+              </Pressable>
+            </View>
+            {index === 0 ? (
+              <View style={[s.caption, s.cover]}>
+                <Icon name="star" filled size={17} color={colors.blue} />
+                <Text weight="bold" style={s.primary}>Cover</Text>
+              </View>
+            ) : (
+              <Pressable accessibilityRole="button" accessibilityLabel={"Make photo " + (index + 1) + " the cover"}
+                disabled={disabled} onPress={() => change(photoFields([image, ...images.filter(path => path !== image)]))}
+                style={s.caption}>
+                <Text weight="bold" style={s.primary}>Set as cover</Text>
+              </Pressable>
+            )}
+          </View>;
+        })}
+      </View>}
+      {remaining > 0 && <Pressable accessibilityRole="button" accessibilityLabel={button} disabled={disabled}
+        onPress={select} style={s.box}>
+        <View style={s.action}>
+          {uploading ? <ActivityIndicator color={colors.blue} /> : <Icon name="add_photo_alternate" color={colors.blue} size={22} />}
+          <Text weight="bold" accessibilityLiveRegion="polite" style={s.primary}>{progress || button}</Text>
+        </View>
+        {!images.length && <Text style={s.hint}>Up to {maxPhotos} photos · 5 MB each</Text>}
+      </Pressable>}
       {!!error && <>
         <Text accessibilityRole="alert" style={s.error}>{error}</Text>
-        <Pressable accessibilityRole="button" onPress={() => setError("")} style={s.resolve}>
-          <Text weight="bold" style={s.primary}>{image ? "Keep previous photo" : "Continue without a photo"}</Text>
+        <Pressable accessibilityRole="button" onPress={() => { setError(""); change(photoFields(images)); }} style={s.resolve}>
+          <Text weight="bold" style={s.primary}>{images.length ? "Keep attached photos" : "Continue without a photo"}</Text>
         </Pressable>
       </>}
     </View>
   );
-  return { picker, uploading, error };
+  return { picker, uploading, error, coverForSubmission };
 }
 
 const s = StyleSheet.create({
-  container: { gap: 7 },
-  label: { fontSize: 14 },
-  box: { borderWidth: 1, borderStyle: "dashed", borderColor: "#9EB9F8", backgroundColor: "#F6F9FF",
-    borderRadius: 16, padding: 10, alignItems: "center", gap: 2, paddingBottom: 14 },
-  filled: { borderStyle: "solid", borderColor: colors.line, paddingBottom: 4 },
-  image: { height: 175, width: "100%", borderRadius: 12, overflow: "hidden" },
-  actions: { flexDirection: "row", alignItems: "center", gap: 10 },
-  action: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 44, flexShrink: 1 },
-  primary: { color: colors.blue, fontSize: 14, flexShrink: 1 },
-  delete: { minHeight: 44, width: 44, alignItems: "center", justifyContent: "center" },
-  hint: { fontSize: 13, color: colors.muted },
-  resolve: { minHeight: 38, justifyContent: "center" },
+  container: { gap: 10 },
+  heading: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  label: { fontSize: 14, flexShrink: 1 },
+  count: { fontSize: 13, color: colors.muted },
+  grid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 10 },
+  tile: { width: "48.5%", overflow: "hidden", borderRadius: 16, borderWidth: 1, borderColor: colors.line },
+  single: { width: "100%" },
+  image: { height: 128, width: "100%", backgroundColor: colors.bg },
+  large: { height: 174 },
+  placeholder: { flex: 1, gap: 4, justifyContent: "center", alignItems: "center", paddingHorizontal: 10 },
+  remove: { position: "absolute", top: 6, right: 6, width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: "#0D1E34C9" },
+  caption: { flexDirection: "row", gap: 5, minHeight: 44, alignItems: "center", justifyContent: "center", paddingHorizontal: 6 },
+  cover: { backgroundColor: colors.soft },
+  box: { borderWidth: 1, borderStyle: "dashed", borderColor: "#9EB9F8", backgroundColor: "#F6F9FF", borderRadius: 16, padding: 12, alignItems: "center", gap: 6 },
+  action: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 24 },
+  primary: { color: colors.blue, fontSize: 14, flexShrink: 1, textAlign: "center" },
+  hint: { fontSize: 13, color: colors.muted, textAlign: "center" },
+  resolve: { minHeight: 40, justifyContent: "center" },
   error: { fontSize: 13, color: colors.red },
 });

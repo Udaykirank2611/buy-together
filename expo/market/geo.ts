@@ -19,6 +19,11 @@ const neighbourhoods = new Map<string, Point>([
 ]);
 export const supportedCities = Array.from(centres.keys());
 
+// A coarse city label can be shown offline without uploading device coordinates.
+export function nearbyCity(position: Point) {
+  return supportedCities.find(name => distanceKm(position, centres.get(name)!) <= 25) ?? "";
+}
+
 export function cityName(city: string) {
   const name = city?.trim() || "";
   const lower = name.toLowerCase();

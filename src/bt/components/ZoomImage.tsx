@@ -53,7 +53,7 @@ export function ZoomImage({
       />
       {trigger && (
         <PhotoPreview
-          src={fullSize || trigger.src}
+          src={fullSize || src}
           alt={alt}
           trigger={trigger}
           close={() => setTrigger(null)}

@@ -30,7 +30,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Choose a product photo for your Dealationship listing.",
+          "photosPermission": "Choose product photos for your Dealationship listing.",
           "cameraPermission": false,
           "microphonePermission": false
         }

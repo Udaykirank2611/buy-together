@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { ZoomImage } from '../components/ZoomImage'
 import { Link } from '@/bt/router'
 import { motion } from 'framer-motion'
 import {
@@ -109,7 +108,7 @@ export function Guides() {
         className="bt-home-wrap bt-section bt-group-guide"
       >
         <div className="bt-guide-photo">
-          <ZoomImage
+          <img
             loading="lazy"
             src={image('group-editorial')}
             alt="White compact SUV in a blue showroom"

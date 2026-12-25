@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { ZoomImage } from "../components/ZoomImage";
 import { editCar, loadCarInterests, type CarInterest } from "@/bt/data/carManagement";
 import { carEditLimits } from "@/bt/data/carFields";
-import { upload } from "@/bt/data/uploads";
+import { AdPhotos, publishPhotos } from "../components/AdPhotos";
 import type { Group } from "../data/types";
 import { Dialog } from "./Dialogs";
 
@@ -27,29 +27,13 @@ export function CarEditor({
 }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [image, setImage] = useState<string | undefined>();
+  const [photos, setPhotos] = useState<string[]>([]);
+  const [uploadError, setUploadError] = useState("");
   const [uploading, setUploading] = useState(false);
-
-  async function pickImage(file?: File) {
-    if (!file) return;
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) {
-      setError("Choose a JPEG, PNG or WebP image under 5 MB.");
-      return;
-    }
-    setUploading(true);
-    setError("");
-    try {
-      setImage(await upload(file, "listing-images"));
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Upload failed.");
-    } finally {
-      setUploading(false);
-    }
-  }
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (saving) return;
+    if (saving || uploading || uploadError) return;
     const form = new FormData(event.currentTarget);
     const value = (key: string) => String(form.get(key) ?? "").trim();
     setSaving(true);
@@ -66,7 +50,7 @@ export function CarEditor({
         transmission: value("transmission"),
         area: value("area"),
         description: value("description"),
-        ...(image ? { image } : {}),
+        ...(photos.length ? { image: await publishPhotos(photos, false) } : {}),
       });
       onSaved();
     } catch (cause) {
@@ -86,23 +70,16 @@ export function CarEditor({
     >
       <form onSubmit={save} aria-busy={saving}>
         <div className="ad-form ad-car-edit-fields">
-          <label className="ad-wide">
-            Car photo
-            {(image || group.image) && (
-              <ZoomImage
-                src={image || group.image}
-                alt="Car"
-                style={{ width: 160, height: 100, objectFit: "cover", borderRadius: 8, display: "block" }}
-              />
+          <div className="ad-wide">
+            {!photos.length && group.image && (
+              <ZoomImage src={group.image} alt="Current car photo"
+                style={{ width: 160, height: 100, objectFit: "cover", borderRadius: 8, display: "block" }} />
             )}
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              disabled={saving || uploading}
-              onChange={(e) => void pickImage(e.target.files?.[0])}
-            />
-            <small>{uploading ? "Checking photo…" : "JPEG, PNG or WebP. Maximum 5 MB."}</small>
-          </label>
+            <small>Add photos to replace the current set. Leave empty to keep it.</small>
+            <AdPhotos images={photos} change={setPhotos} offer={false}
+              uploading={uploading} setUploading={setUploading} disabled={saving}
+              error={uploadError} setError={setUploadError} />
+          </div>
           {textFields.map(([key, label]) => (
             <label key={key} className={key === "title" ? "ad-wide" : undefined}>
               {label}
@@ -160,7 +137,7 @@ export function CarEditor({
           <button type="button" className="ad-btn" disabled={saving} onClick={onCancel}>
             Cancel
           </button>
-          <button type="submit" className="ad-btn ad-primary" disabled={saving || uploading}>
+          <button type="submit" className="ad-btn ad-primary" disabled={saving || uploading || !!uploadError}>
             {saving ? "Saving…" : "Save changes"}
           </button>
         </div>

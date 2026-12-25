@@ -1,4 +1,5 @@
 import { openSplitOffer } from './offerPieces'
+import { canPostCategory } from './groupCategories'
 import type {
   Group,
   MatchPreference,
@@ -243,6 +244,12 @@ export function matchListings<T extends Group | Offer>(
     (a, b) => b.score - a.score || b.listing.joined - a.listing.joined,
   )
 }
+export function validatePosting(input: OfferInput | GroupInput, isAdmin: boolean) {
+  if (!canPostCategory(input.category, isAdmin))
+    throw new Error('Only administrators can post car, bike or scooter listings.')
+  validateListing(input)
+}
+
 export function validateListing(input: OfferInput | GroupInput) {
   if (
     !input.title.trim() ||

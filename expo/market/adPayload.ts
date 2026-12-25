@@ -1,4 +1,5 @@
 import type { AdLocation } from "./AdLocationField";
+import { listingPhotos, maxPhotos, photoPrefix } from "./gallery";
 import { groupQuestions, isVehicleCategory } from "./groupQuestions";
 
 export type AdKind = "offer" | "group";
@@ -20,7 +21,7 @@ export function newDraft(kind: AdKind) {
   const date = new Date();
   date.setDate(date.getDate() + (kind === "offer" ? 7 : 30));
   return {
-    title: "", category: "", brand: "", description: "", image: "", date,
+    title: "", category: "", brand: "", description: "", image: "", extraImages: [] as string[], date,
     store: "", meetingArea: "", offerType: "Buy 1 Get 1", original: "", split: "", quantity: "2", owner: "1",
     variant: "", fuel: "Petrol", transmission: "Automatic", color: "", spec: "", condition: "New",
     radius: "10", flexible: "Flexible", budget: "", discount: "", buyers: "2",
@@ -62,16 +63,40 @@ function description(draft: Draft) {
   return text;
 }
 
-// The upload endpoint returns one server-assigned file beneath the owner's folder.
-// Local previews, external URLs and incomplete uploads cannot be published.
+export type DraftPhotos = Pick<Draft, "image" | "extraImages">;
+
+// Drafts hold original uploads only. The first entry is always the selected cover.
 const uuid = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
-const listingPhoto = new RegExp("^/api/public/media/listing-images/" + uuid + "/" + uuid + "\\.(jpeg|png|webp)$");
+const listingPhoto = new RegExp("^" + photoPrefix + uuid + "/" + uuid + "\\.(jpeg|png|webp)$");
+
+export function photoFields(images: string[]): DraftPhotos {
+  return { image: images[0] ?? "", extraImages: images.slice(1) };
+}
+
+export function photoPaths({ image, extraImages }: DraftPhotos, owner?: string) {
+  if (!image && !extraImages.length) return [];
+  const images = [image, ...extraImages];
+  if (images.length > maxPhotos || new Set(images).size !== images.length ||
+    images.some(value => typeof value !== "string" || !listingPhoto.test(value) || listingPhotos(value).length !== 1 ||
+      (owner !== undefined && !value.startsWith(photoPrefix + owner + "/")))) {
+    throw new Error("Choose your product images again or remove them.");
+  }
+  return images.map(value => value.slice(photoPrefix.length));
+}
+
+export function uploadedImage(path: unknown, owner: string, expectedCount = 1) {
+  if (typeof path !== "string" || !path.startsWith(owner + "/") ||
+    !listingPhoto.test(photoPrefix + path) || listingPhotos(photoPrefix + path).length !== expectedCount) {
+    throw new Error("Upload incomplete. Please choose the photo again.");
+  }
+  return photoPrefix + path;
+}
 
 function product(draft: Draft) {
   const title = draft.title.trim();
   if (!title) throw new Error("Enter a product name.");
   if (title.length > 180) throw new Error("Keep the product name within 180 characters.");
-  if (draft.image && !listingPhoto.test(draft.image)) throw new Error("Choose your product image again or remove it.");
+  photoPaths(draft);
   return { title, brand: draft.brand.trim(), image: draft.image };
 }
 

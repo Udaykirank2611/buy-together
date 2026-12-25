@@ -1,10 +1,12 @@
 import { Image } from "expo-image";
+import * as Location from "expo-location";
 import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Linking, Modal, Platform, Pressable, StyleSheet, View } from "react-native";
 import {
   GestureDetector, GestureHandlerRootView, useCompetingGestures, usePanGesture, usePinchGesture, useTapGesture,
 } from "react-native-gesture-handler";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { deviceLocation } from "./deviceLocation";
 import type { Point } from "./geo";
 import { offsetPoint, tileSize, visibleTiles, type Viewport } from "./mapTiles";
 import { reversePlace, type Place } from "./places";
@@ -24,14 +26,15 @@ const Tile = memo(function Tile({ path, left, top, report }: {
 
 type MapProps = {
   initial: Viewport;
-  current?: Point;
   label: string;
   cancel: () => void;
   confirm: (point: Point, place: Place | null) => void;
 };
 
-export function PinMap({ initial, current, label, cancel, confirm }: MapProps) {
+export function PinMap({ initial, label, cancel, confirm }: MapProps) {
   const [view, setView] = useState(initial);
+  const [locating, setLocating] = useState(false);
+  const [notice, setNotice] = useState("");
   const [bounds, setBounds] = useState({ width: 0, height: 0 });
   const [drag, setDrag] = useState<{ x: number; y: number } | null>(null);
   const [scale, setScale] = useState(1);
@@ -69,6 +72,22 @@ export function PinMap({ initial, current, label, cancel, confirm }: MapProps) {
     setView(previous => ({ ...previous, zoom: Math.max(minZoom, Math.min(maxZoom, previous.zoom + amount)) }));
   }
 
+  async function centreOnPhone() {
+    setLocating(true);
+    setNotice("");
+    const result = await deviceLocation(Location, Platform.OS, true).catch(() => "unavailable" as const);
+    setLocating(false);
+    if (typeof result === "string") {
+      setNotice(result === "blocked" || result === "denied"
+        ? "Allow location in settings or move the map to choose your spot."
+        : "Couldn’t get your position. Move the map or try again.");
+      return;
+    }
+    // A manual pan while the phone is locating takes priority over the delayed fix.
+    setView(previous => previous.centre === centre ? { centre: result.position, zoom: 16 } : previous);
+    if (result.approximate) setNotice("Approximate position. Adjust the pin before confirming.");
+  }
+
   const pan = usePanGesture({
     runOnJS: true, minDistance: 4, maxPointers: 1,
     onUpdate: event => setDrag({ x: event.translationX, y: event.translationY }),
@@ -90,7 +109,7 @@ export function PinMap({ initial, current, label, cancel, confirm }: MapProps) {
     },
   });
   const gestures = useCompetingGestures(pinch, pan, tap);
-  const ready = loaded && !busy && zoom >= 12;
+  const ready = loaded && !busy && !locating && zoom >= 12;
   const coordinates = centre.lat.toFixed(5) + ", " + centre.lng.toFixed(5);
   const title = useLabel ? label : place?.description || (resolving ? "Finding this area…" : "Selected point");
   return (
@@ -103,7 +122,8 @@ export function PinMap({ initial, current, label, cancel, confirm }: MapProps) {
             </Pressable>
             <Text weight="heading" style={s.title}>Drop a pin</Text>
           </View>
-          <View style={s.map} onLayout={({ nativeEvent: { layout } }) => setBounds({ width: layout.width, height: layout.height })}>
+          <View style={s.map} onTouchStart={() => setNotice("")}
+            onLayout={({ nativeEvent: { layout } }) => setBounds({ width: layout.width, height: layout.height })}>
             <GestureDetector gesture={gestures}>
               <View accessibilityLabel="Location map" style={StyleSheet.absoluteFill} collapsable={false}>
                 <View pointerEvents="none" style={[StyleSheet.absoluteFill, { transform: [{ scale }] }]}>
@@ -125,10 +145,10 @@ export function PinMap({ initial, current, label, cancel, confirm }: MapProps) {
               <Text weight="bold" style={s.link}>Map unavailable · Retry</Text>
             </Pressable>}
             <View style={s.controls}>
-              {current && <Pressable accessibilityLabel="Centre on my location" accessibilityRole="button" style={s.control}
-                onPress={() => setView({ centre: current, zoom: 16 })}>
-                <Icon name="my_location" color={colors.blue} />
-              </Pressable>}
+              <Pressable accessibilityLabel="Centre on my location" accessibilityRole="button" style={s.control}
+                disabled={locating} accessibilityState={{ busy: locating }} onPress={centreOnPhone}>
+                {locating ? <ActivityIndicator color={colors.blue} /> : <Icon name="my_location" color={colors.blue} />}
+              </Pressable>
               <Pressable accessibilityLabel="Zoom in" accessibilityRole="button" style={s.control}
                 onPress={() => zoomBy(1)} disabled={zoom === maxZoom}><Icon name="add" /></Pressable>
               <Pressable accessibilityLabel="Zoom out" accessibilityRole="button" style={s.control}
@@ -148,6 +168,7 @@ export function PinMap({ initial, current, label, cancel, confirm }: MapProps) {
               </View>
               {loaded === undefined && !busy && <ActivityIndicator color={colors.blue} />}
             </View>
+            {!!notice && <Text accessibilityLiveRegion="polite" style={s.note}>{notice}</Text>}
             <Text style={s.note}>Anyone viewing your ad can see this point. Choose a public meeting spot.</Text>
             <Pressable accessibilityRole="button" accessibilityLabel="Confirm pin" disabled={!ready}
               onPress={() => confirm(centre, place)} style={[s.confirm, !ready && { opacity: 0.5 }]}>

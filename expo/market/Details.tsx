@@ -9,6 +9,7 @@ import { RequestCard, useRequests } from "./RoomRequests";
 import { needsPhone, useSession } from "./session";
 import { colors, Empty, Icon, money, Text } from "./ui";
 import { Photo } from "./Photo";
+import { listingPhotos } from "./gallery";
 
 interface DetailsProps {
   item: Listing;
@@ -31,23 +32,24 @@ function shortDate(value: string) {
 function Photos({ item }: { item: Listing }) {
   const [width, setWidth] = useState(0);
   const [index, setIndex] = useState(0);
-  if (item.type === "room" ? !item.photos.length : !item.image) return null;
-  if (item.type !== "room" || item.photos.length < 2) {
-    return <Photo uri={item.type === "room" ? item.photos[0] : item.image} item={item} style={s.photo} />;
+  const photos = item.type === "room" ? item.photos : listingPhotos(item.image);
+  if (!photos.length) return null;
+  if (photos.length === 1) {
+    return <Photo uri={photos[0]} item={item} style={s.photo} />;
   }
   return (
     <View style={s.photo} onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}>
       {width > 0 && (
         <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false}
           onMomentumScrollEnd={({ nativeEvent }) => setIndex(Math.round(nativeEvent.contentOffset.x / width))}>
-          {item.photos.map((uri, i) => (
+          {photos.map((uri, i) => (
             <Photo key={i} uri={uri} item={item} style={{ width, height: "100%" }} />
           ))}
         </ScrollView>
       )}
       <View pointerEvents="none" style={s.count}>
         <Icon name="photo_library" size={15} color={colors.white} />
-        <Text weight="bold" style={s.countText}>{index + 1} / {item.photos.length}</Text>
+        <Text weight="bold" style={s.countText}>{index + 1} / {photos.length}</Text>
       </View>
     </View>
   );

@@ -1,5 +1,9 @@
 export function isVehicleCategory(category: string) {
-  return category === 'Cars' || category === 'Bikes and Scooters'
+  return category === 'Cars' || category === 'Bikes and Scooters' || category === 'Bikes'
+}
+
+export function canPostCategory(category: string, isAdmin: boolean) {
+  return isAdmin || !isVehicleCategory(category)
 }
 
 type GroupQuestions = {
