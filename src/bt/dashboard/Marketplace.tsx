@@ -34,6 +34,7 @@ import {
 import type { Group, Kind, Listing, Offer } from '../data/types'
 import { canPostCategory, groupQuestions, isVehicleCategory } from '../data/groupCategories'
 import { OfferInterestLink } from '../components/OfferInterestLink'
+import { MemberRating } from '../components/MemberRating'
 import { VehicleInterestDialog } from './VehicleInterestDialog'
 import { remainingOfferPieces } from '../data/offerPieces'
 import { isOfferUnderReview, offerReviewLabel } from '../data/offerReview'
@@ -169,6 +170,7 @@ export function ListingCard({
         <h3>
           <Link to={detailLink(kind, item.id)}>{item.title}</Link>
         </h3>
+        <MemberRating userId={item.ownerId} poster />
         {isOffer && offerReviewLabel(item) && <p className="bt-info" role="status">{offerReviewLabel(item)}{item.status === 'Rejected' && item.reviewReason ? ` — ${item.reviewReason}` : ''}</p>}
         {isOffer && savings ? (
           <>
@@ -518,6 +520,9 @@ export function Marketplace({
           : 'Explore buying groups'
   return (
     <>
+      {view === 'mine' && isOffer && (
+        <Link className="bt-back" to="/dashboard/my-offers">Back to split history</Link>
+      )}
       <Heading
         kicker="Your marketplace"
         title={title}

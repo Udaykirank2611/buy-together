@@ -20,7 +20,6 @@ import {
 } from 'lucide-react'
 import {
   availability,
-  calculateSavings,
   categories,
   cities,
   matchListings,
@@ -30,7 +29,8 @@ import {
 import type { Group, MatchPreference, Offer } from '../data/types'
 import { detailLink, ListingCard } from './Marketplace'
 import { Empty, Field, Heading, niceDate } from './ui'
-import { offerPiecePrice, remainingOfferPieces } from '../data/offerPieces'
+import { offerPiecePrice } from '../data/offerPieces'
+import { RecentSplits } from './MyOffers'
 const groupOf = (item: Offer | Group) => ('variant' in item ? 'group' : 'offer')
 function Section({
   title,
@@ -113,15 +113,6 @@ export function Overview() {
     .filter((a) => a.userId === user.id)
     .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
     .slice(0, 4)
-  const matchedOffers = m.offers.filter(
-    (o) =>
-      m.joinedOffers.includes(o.id) &&
-      o.status !== 'Cancelled' &&
-      remainingOfferPieces(o) === 0 &&
-      m.offerMembers.some(
-        (member) => member.offerId === o.id && member.userId !== user.id,
-      ),
-  )
   const stats = [
     {
       title: 'Estimated savings',
@@ -131,7 +122,7 @@ export function Overview() {
     },
     {
       title: 'Offers joined',
-      value: m.joinedOffers.length,
+      value: m.splitsError ? '—' : m.splits.filter((s) => s.role === 'joined').length,
       icon: Tag,
       color: 'blue',
     },
@@ -142,8 +133,8 @@ export function Overview() {
       color: 'violet',
     },
     {
-      title: 'Successful matches',
-      value: matchedOffers.length,
+      title: 'Completed splits',
+      value: m.splitsError ? '—' : m.splits.filter((s) => s.completedAt).length,
       icon: CircleCheck,
       color: 'amber',
     },
@@ -167,8 +158,7 @@ export function Overview() {
         ))}
       </div>
       <p className="bt-stat-note">
-        A successful match is a split offer you joined that filled all buyer
-        spots.
+        Estimated savings reflect your share of active splits.
       </p>
       <div className="bt-quick">
         <Link to="/dashboard/offers">
@@ -188,6 +178,7 @@ export function Overview() {
           Find matching buyers
         </Link>
       </div>
+      <RecentSplits />
       <Section title="Recommended for you" link="/dashboard/offers">
         {offerMatches.length ? (
           <div className="bt-grid">

@@ -28,6 +28,8 @@ export function changeMembership(
     group = kind === 'group',
     listing = (group ? s.groups : s.offers).find((l) => l.id === id)
   if (!listing) throw new Error('Listing no longer available.')
+  if (!group && (listing as Offer).completedAt)
+    throw new Error('This split is already completed.')
   const members = () =>
     group
       ? s.groupMembers.filter((m) => m.groupId === id).map((m) => m.userId)
@@ -142,6 +144,7 @@ export function publishListing(
       offerType: 'Bundle Offer',
       ...common,
       status: 'Open',
+      completedAt: null,
       claimedPieces: (input as OfferInput).ownerPieces ?? (input as OfferInput).quantity / input.capacity,
     } as Offer
     if (listing.claimedPieces === listing.quantity) listing.status = 'Full'
@@ -308,6 +311,7 @@ export function moderateDemo(
       action === 'suspendUser' ? 'suspended' : 'active'
   } else if (action === 'approveOffer' || action === 'closeOffer') {
     const o = lookup(s.offers)
+    if (o.completedAt) throw new Error('This split is already completed.')
     o.status =
       action === 'closeOffer'
         ? 'Closed'

@@ -1,3 +1,6 @@
+import type { SplitData } from '../../../expo/market/splitData'
+export type { SplitHistory, RatingSummary, SplitPartner } from '../../../expo/market/splitData'
+
 export type Kind = 'offer' | 'group'
 export type GroupStatus =
   | 'Recruiting'
@@ -37,6 +40,7 @@ export interface Listing {
   createdAt: string
 }
 export interface Offer extends Listing {
+  completedAt?: string | null
   store: string
   offerType: string
   originalPrice: number
@@ -129,7 +133,7 @@ export interface Activity {
   body: string
   createdAt: string
 }
-export interface Market {
+export interface Market extends SplitData {
   ready: boolean
   error: string
   mode: 'demo' | 'live'

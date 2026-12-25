@@ -1,15 +1,18 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
-  ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView,
+  ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView,
   StyleSheet, TextInput, View, useWindowDimensions, type TextInputProps,
 } from "react-native";
 import { Image } from "expo-image";
 import Svg, { Circle, Ellipse, G, Path } from "react-native-svg";
 import { interests, locations, needsPhone, useSession, type Profile } from "./session";
-import { RoomsStatus } from "./RoomsLocked";
 import { colors, Icon, Text, Wordmark } from "./ui";
 import { useKeyboardInset } from "./useKeyboardInset";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useMarket } from "./Market";
+import { MemberRating } from "./MemberRating";
+import { SplitDashboard } from "./SplitDashboard";
+import { GroupActivity } from "./GroupActivity";
 
 // Google blocks its sign-in page inside the preview frame, so the browser build cannot finish this flow.
 const previewOnly = Platform.OS === "web";
@@ -126,10 +129,15 @@ function SignedOut({ onBack }: AccountProps) {
               accessibilityState={{ disabled: signingIn || previewOnly }}
               disabled={signingIn || previewOnly}
               onPress={() => void signIn()}
-              style={({ pressed }) => [s.google, pressed && { backgroundColor: colors.soft }, previewOnly && s.preview]}
+              style={[s.google, previewOnly && s.preview]}
+              android_ripple={{ color: colors.soft }}
             >
-              {signingIn ? <ActivityIndicator color={colors.blue} /> : <GoogleMark />}
-              <Text weight="bold" style={s.googleText}>{signingIn ? "Opening Google…" : "Continue with Google"}</Text>
+              <View style={s.googleRow}>
+                {signingIn ? <ActivityIndicator color={colors.blue} /> : <GoogleMark />}
+                <Text weight="bold" numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2} style={s.googleText}>
+                  {signingIn ? "Opening Google…" : "Continue with Google"}
+                </Text>
+              </View>
             </Pressable>
             <Text style={s.hint}>
               {previewOnly ? "Open the installed app to sign in with Google." : "Already use Dealationship on the web? Choose the same Google account."}
@@ -137,7 +145,6 @@ function SignedOut({ onBack }: AccountProps) {
           </View>
         )}
       </View>
-      <RoomsStatus />
     </ScrollView>
   );
 }
@@ -270,8 +277,12 @@ function EditProfile({ profile, close }: { profile: Profile; close: () => void }
 
 export function Account({ onBack }: AccountProps) {
   const { loading, profile, user, error } = useSession();
+  const { refresh, refreshing } = useMarket();
   const [editing, setEditing] = useState(false);
   const [failedPhoto, setFailedPhoto] = useState<string>();
+  useEffect(() => {
+    if (user && profile?.complete) void refresh();
+  }, [user, profile?.complete, refresh]);
   if (loading) return <ActivityIndicator style={s.fill} color={colors.blue} />;
   if (!user || !profile) return <SignedOut onBack={onBack} />;
   if (editing || !profile.complete) {
@@ -281,10 +292,15 @@ export function Account({ onBack }: AccountProps) {
     </>;
   }
   return (
-    <ScrollView contentContainerStyle={s.content}>
-      <View style={s.row}>
+    <ScrollView contentContainerStyle={[s.content, s.account]}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.blue} />}>
+      <View style={s.header}>
         <BackButton onBack={onBack} />
-        <Text weight="heading" style={s.title}>My account</Text>
+        <Text accessibilityRole="header" weight="heading" style={[s.title, s.fill]}>My account</Text>
+        <Pressable accessibilityRole="button" style={s.edit} onPress={() => setEditing(true)}>
+          <Icon name="edit" color={colors.blue} size={17} />
+          <Text weight="bold" style={s.link}>Edit profile</Text>
+        </Pressable>
       </View>
       <View style={s.identity}>
         {profile.avatar && failedPhoto !== profile.avatar ? (
@@ -297,8 +313,12 @@ export function Account({ onBack }: AccountProps) {
         <View style={s.fill}>
           <Text weight="heading" style={s.name}>{profile.name}</Text>
           <Text numberOfLines={1} style={s.help}>{user.email}</Text>
+          <MemberRating id={user.id} />
         </View>
       </View>
+      <SplitDashboard />
+      <GroupActivity userId={user.id} />
+      <Text accessibilityRole="header" weight="heading" style={s.subtitle}>Personal details</Text>
       <View style={s.details}>
         <View style={s.row}>
           <Icon name="location_on" color={colors.blue} size={22} />
@@ -328,12 +348,7 @@ export function Account({ onBack }: AccountProps) {
           </View>
         ) : <Text style={s.help}>No interests selected</Text>}
       </View>
-      <Pressable accessibilityRole="button" style={s.primary} onPress={() => setEditing(true)}>
-        <Icon name="edit" color={colors.white} size={19} />
-        <Text weight="bold" style={s.primaryText}>Edit profile</Text>
-      </Pressable>
       {!!error && <Text accessibilityRole="alert" style={s.error}>{error}</Text>}
-      <RoomsStatus />
       <SignOut />
     </ScrollView>
   );
@@ -357,13 +372,17 @@ const s = StyleSheet.create({
   signIn: { alignSelf: "stretch", alignItems: "center", gap: 10 },
   hint: { color: colors.muted, fontSize: 13, lineHeight: 19, textAlign: "center", maxWidth: 316 },
   title: { fontSize: 26, letterSpacing: -0.8, color: colors.ink, flexShrink: 1 },
-  google: { alignSelf: "stretch", minHeight: 54, paddingHorizontal: 12, paddingVertical: 12, borderWidth: 1.5, borderColor: "#A6B9DB", backgroundColor: colors.white, borderRadius: 16, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 12 },
-  googleText: { flexShrink: 1, textAlign: "center", color: colors.ink, fontSize: 16 },
+  google: { alignSelf: "stretch", minHeight: 54, paddingHorizontal: 12, paddingVertical: 12, borderWidth: 1.5, borderColor: "#A6B9DB", backgroundColor: colors.white, borderRadius: 16, justifyContent: "center", overflow: "hidden" },
+  googleRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10 },
+  googleText: { flexShrink: 1, textAlign: "center", color: colors.ink, fontSize: 16, includeFontPadding: false },
   preview: { borderColor: colors.line, backgroundColor: colors.bg },
   row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 40 },
   content: { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 40, gap: 20 },
+  account: { width: "100%", maxWidth: 680, alignSelf: "center", paddingTop: 12, paddingHorizontal: 18, gap: 18 },
+  edit: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingHorizontal: 12, minHeight: 44, backgroundColor: colors.soft, borderRadius: 16 },
+  subtitle: { fontSize: 18, marginBottom: -8, letterSpacing: -0.4 },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
-  identity: { flexDirection: "row", alignItems: "center", gap: 16 },
+  identity: { flexDirection: "row", alignItems: "center", gap: 14, paddingBottom: 19, borderBottomWidth: 1, borderColor: colors.line },
   avatar: { width: 72, height: 72, borderRadius: 36, backgroundColor: colors.soft, alignItems: "center", justifyContent: "center" },
   initial: { color: colors.blue, fontSize: 30 },
   name: { color: colors.ink, fontSize: 20, letterSpacing: -0.4 },

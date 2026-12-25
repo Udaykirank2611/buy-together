@@ -8,6 +8,7 @@ import { useSession } from "./session";
 import { login, openListing } from "./navigation";
 import { Text, Icon, colors, money } from "./ui";
 import { Photo } from "./Photo";
+import { MemberRating } from "./MemberRating";
 
 function Bookmark({ item, overlay = false, report }: { item: Listing; overlay?: boolean; report: (value: string) => void }) {
   const { saved, toggleSave } = useMarket();
@@ -92,6 +93,7 @@ export function Spotlight({ items, report }: { items: Listing[]; report: (messag
               <View style={s.flex}>
                 <Text weight="heading" style={s.heroTitle} numberOfLines={1}>{item.title}</Text>
                 <Text weight="medium" numberOfLines={1} style={s.heroSubtitle}>{price(item)}</Text>
+                <MemberRating id={item.ownerId} label="Organizer" compact light />
               </View>
               <View style={s.roundArrow}><Icon name="arrow_forward" color="white" size={21} /></View>
             </Pressable>
@@ -128,6 +130,7 @@ export function ListingRow({ item, highlightOffer, report }: {
                 </View>}
               </View>
               <Distance item={item} />
+              <MemberRating id={item.ownerId} label="Seller" compact />
               <Text weight="bold" style={s.offerPrice}>{money(item.piecePrice)} <Text weight="medium" style={s.perPiece}>each</Text></Text>
               {saving > 0 && <Text weight="bold" style={s.savings}>Save {money(saving)} per piece</Text>}
             </Pressable>
@@ -180,7 +183,7 @@ export function ListingRow({ item, highlightOffer, report }: {
   return <View style={s.row}>
     <View style={s.open}>
       <Photo style={s.thumb} item={item} uri={item.image} fallback={() => openListing(item)} />
-      <Pressable accessibilityRole="button" style={({ pressed }) => [s.info, pressed && { opacity: 0.7 }]}
+      <Pressable accessibilityRole="button" style={s.info} android_ripple={{ color: colors.soft }}
         onPress={() => openListing(item)}>
         <Text weight="bold" numberOfLines={1} style={[s.type, item.type === "offer" && { color: colors.green }]}>
           {joined ? "Joined" : label(item)}{item.city ? "  ·  " + item.city : ""}
@@ -192,6 +195,7 @@ export function ListingRow({ item, highlightOffer, report }: {
           <Text numberOfLines={1} style={s.caption}>{activity(item)}</Text>
         </View>
         <Distance item={item} />
+        <MemberRating id={item.ownerId} label={item.type === "offer" ? "Seller" : "Organizer"} compact />
       </Pressable>
     </View>
     <Bookmark item={item} report={report} />

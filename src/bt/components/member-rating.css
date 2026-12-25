@@ -1,0 +1,33 @@
+.bt-member-rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font:
+    500 12px/1.5 "Inter Variable",
+    Inter,
+    system-ui,
+    sans-serif;
+  color: #52647b;
+  min-width: 0;
+  max-width: 100%;
+  vertical-align: middle;
+}
+.bt-member-rating > span:not(:last-child) {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.bt-member-rating > span:last-child {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  flex-shrink: 0;
+}
+.bt-member-rating b {
+  color: #17263d;
+  font-weight: 700;
+}
+.bt-listing-body .bt-member-rating,
+.bt-card-content .bt-member-rating {
+  margin-bottom: 10px;
+}

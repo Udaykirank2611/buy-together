@@ -1,6 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { GetGroupOutput, GetOfferOutput, GetRoomOutput } from "@/lib/api.gen";
 import { roomsEnabled } from "./features";
+import { loadHistory, loadRatings } from "./splitData";
 
 type ListingCoordinates = { lat: number | null; lng: number | null };
 type Group = GetGroupOutput & ListingCoordinates & { type: "group"; ownerId: string | null };
@@ -60,10 +61,11 @@ function roomFromRow(row: RoomRow): Room {
 
 // Use the same RLS-scoped client for guests and members. The public API shape
 // alone omits owner IDs needed for chat, membership and room request controls.
-async function groups() {
-  const { data, error } = await supabase.from("buying_groups")
+async function groups(ids?: string[]) {
+  const query = supabase.from("buying_groups")
     .select("id,ownerId,title,brand,category,image,description,city,area,lat,lng,variant,fuel,transmission,budget,targetDiscount,capacity,joined,status,createdAt")
-    .order("createdAt", { ascending: false }).order("id").limit(200);
+    .order("createdAt", { ascending: false }).order("id");
+  const { data, error } = await (ids ? query.in("id", ids) : query.limit(200));
   if (error) throw error;
   return data.map((row): Group => ({ ...row, type: "group" }));
 }
@@ -112,10 +114,25 @@ async function memberData(userId: string) {
 }
 
 export async function loadListings(userId?: string) {
+  const history = loadHistory(supabase, userId);
   const [groupResult, offerResult, roomResult, memberResult] = await Promise.allSettled([
     groups(), offers(userId), roomsEnabled ? rooms() : [], userId ? memberData(userId) : null,
   ]);
   const member = memberResult.status === "fulfilled" ? memberResult.value : null;
+  const visibleGroups = groupResult.status === "fulfilled" ? groupResult.value : [];
+  // Group creators are also members. Keep older posts and interests accessible
+  // from the account even when they have fallen off the discovery page.
+  let missingGroups = false;
+  if (member && groupResult.status === "fulfilled") {
+    const missing = new Set([...member.joined, ...member.saved].filter(key => key.startsWith("group:")));
+    for (const group of visibleGroups) missing.delete(listingKey(group));
+    const ids = [...missing].map(key => key.slice("group:".length));
+    try {
+      for (let i = 0; i < ids.length; i += 75) visibleGroups.push(...await groups(ids.slice(i, i + 75)));
+    } catch {
+      missingGroups = true;
+    }
+  }
   const allRooms = roomResult.status === "fulfilled" ? roomResult.value : [];
   const roomIds = new Set(allRooms.map(room => room.id));
   const offersForUser = offerResult.status === "fulfilled" ? offerResult.value.filter(item =>
@@ -123,16 +140,21 @@ export async function loadListings(userId?: string) {
   ) : [];
   const items: Listing[] = [
     ...offersForUser,
-    ...(groupResult.status === "fulfilled" ? groupResult.value : []),
+    ...visibleGroups,
     ...allRooms, ...(member?.savedRooms ?? []).filter(room => !roomIds.has(room.id)),
   ];
   const failed = [
     groupResult.status === "rejected" && "group buys",
+    missingGroups && "older group buys",
     offerResult.status === "rejected" && "split offers",
     roomResult.status === "rejected" && "rooms",
     memberResult.status === "rejected" && "your saved items and memberships",
   ].filter(Boolean);
+  const splitData = await history;
+  const partnerIds = splitData.splits.flatMap(row => row.partners.map(partner => partner.id));
   return {
+    ...splitData,
+    ...await loadRatings(supabase, [userId, ...items.map(item => item.ownerId), ...partnerIds]),
     items, saved: member?.saved ?? new Set<string>(), joined: member?.joined ?? new Set<string>(),
     memberReady: Boolean(member), error: failed.length ? "Couldn’t load " + failed.join(", ") + "." : "",
   };

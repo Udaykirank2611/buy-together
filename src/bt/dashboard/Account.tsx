@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react'
 import { api, categories, cities, useMarket } from '../data'
+import { MemberRating } from '../components/MemberRating'
 import { interestsRequirePhone, profileContactSchema } from '../auth/validation'
 import {
   Busy,
@@ -147,6 +148,7 @@ export function Profile() {
             <Initials name={p.name} />
           )}
           <h2>{p.name}</h2>
+          <MemberRating userId={p.id} />
           <span className="bt-row">
             <MapPin size={15} />
             {p.city}
@@ -162,11 +164,24 @@ export function Profile() {
               <dt>Member since</dt>
               <dd>{niceDate(p.createdAt)}</dd>
             </div>
-            <div>
-              <dt>Completed collaborations</dt>
-              <dd>{p.completed}</dd>
-            </div>
+            {!m.splitsError && (
+              <>
+                <div>
+                  <dt>Split offers posted</dt>
+                  <dd>{m.splits.filter((s) => s.role === 'posted').length}</dd>
+                </div>
+                <div>
+                  <dt>Split offers joined</dt>
+                  <dd>{m.splits.filter((s) => s.role === 'joined').length}</dd>
+                </div>
+                <div>
+                  <dt>Completed splits</dt>
+                  <dd>{m.splits.filter((s) => s.completedAt).length}</dd>
+                </div>
+              </>
+            )}
           </dl>
+          <Link className="bt-btn" to="/dashboard/my-offers">View split history</Link>
         </aside>
         <form
           className="bt-panel bt-account-form"

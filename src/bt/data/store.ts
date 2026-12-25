@@ -1,4 +1,6 @@
 import { makeSeed } from './seed'
+import { emptySplits, loadHistory, loadRatings } from '../../../expo/market/splitData'
+import { demoSplitData } from './splitDemo'
 import { useSyncExternalStore } from 'react'
 import type { Market, Notice } from './types'
 import { messageNoticeBody } from './chat'
@@ -11,6 +13,7 @@ const invalidConfiguration = false
 export const client = supabase as unknown as SupabaseClient
 export const isDemo = !client && !invalidConfiguration
 const empty: Market = {
+  ...emptySplits,
   ready: false,
   error: '',
   mode: isDemo ? 'demo' : 'live',
@@ -104,6 +107,7 @@ async function loadMarket() {
         offers = s.offers
       publish({
         ...empty,
+        ...demoSplitData(s, actor),
         ready: true,
         user,
         isAdmin,
@@ -199,15 +203,23 @@ async function loadMarket() {
         if (rows.length < pageSize) return result
       }
     }
-    const [offers, groups, dealers, quotes] = await Promise.all([
+    const [offers, groups, dealers, quotes, history] = await Promise.all([
       id ? query('offers') : query('offers', 'status', 'Open'),
       query('buying_groups'),
       query('dealerships'),
       id ? query('dealer_quotes') : [],
+      loadHistory(client, id),
     ])
-    const shared = { ...empty, ready: true, offers, groups, dealers, quotes }
+    const ratings = loadRatings(client, [
+      id,
+      ...offers.map(o => o.ownerId),
+      ...groups.map(g => g.ownerId),
+      ...history.splits.flatMap(row => row.partners.map(partner => partner.id)),
+    ])
+    const shared = { ...empty, ...history, ready: true, offers, groups, dealers, quotes }
     if (!id) {
-      if (ticket === sessionVersion) publish(shared)
+      const publicRatings = await ratings
+      if (ticket === sessionVersion) publish({ ...shared, ...publicRatings })
       return
     }
     const [
@@ -247,6 +259,7 @@ async function loadMarket() {
       roles.some((r) => r.role === 'admin') &&
       profiles.some((p) => p.id === id && p.status === 'active')
     const auditLogs = isAdmin ? await query('admin_audit_logs') : []
+    const summaries = await ratings
     const profile = profiles.find((p) => p.id === id)
     const pref = prefs[0] || {}
     const user =
@@ -261,6 +274,7 @@ async function loadMarket() {
     if (ticket === sessionVersion)
       publish({
         ...shared,
+        ...summaries,
         user,
         profiles: profiles.map((p) => ({
           ...p,

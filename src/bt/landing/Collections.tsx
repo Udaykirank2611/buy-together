@@ -27,6 +27,7 @@ import {
 import type { Group, Offer } from '../data'
 import { isVehicleCategory } from '../data/groupCategories'
 import { OfferInterestLink } from '../components/OfferInterestLink'
+import { MemberRating } from '../components/MemberRating'
 import { remainingOfferPieces } from '../data/offerPieces'
 import {
   catalog,
@@ -125,6 +126,7 @@ function OfferCard({ o }: { o: Offer }) {
         <h3>
           <Link to={to}>{o.title}</Link>
         </h3>
+        <MemberRating userId={o.ownerId} poster />
         <p className="bt-card-price">
           {money(s.unitPrice)} <small>/ piece</small>
         </p>
@@ -221,6 +223,7 @@ function GroupCard({ g }: { g: Group }) {
         <h3>
           <Link to={to}>{g.title}</Link>
         </h3>
+        <MemberRating userId={g.ownerId} poster />
         <p className="bt-variation">
           {[g.variant, g.fuel, g.transmission].filter(Boolean).join(' · ')}
         </p>

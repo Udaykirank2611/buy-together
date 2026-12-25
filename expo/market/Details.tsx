@@ -10,6 +10,7 @@ import { needsPhone, useSession } from "./session";
 import { colors, Empty, Icon, money, Text } from "./ui";
 import { Photo } from "./Photo";
 import { listingPhotos } from "./gallery";
+import { MemberRating } from "./MemberRating";
 
 interface DetailsProps {
   item: Listing;
@@ -19,6 +20,7 @@ interface DetailsProps {
   toggleSave: () => Promise<void>;
   refresh: () => Promise<void>;
   openChat: (id: string) => void;
+  manageSplit: () => void;
   login: () => void;
 }
 
@@ -144,7 +146,7 @@ function Facts({ item }: { item: Listing }) {
   );
 }
 
-export function Details({ item, saved, joined, back, toggleSave, refresh, openChat, login }: DetailsProps) {
+export function Details({ item, saved, joined, back, toggleSave, refresh, openChat, login, manageSplit }: DetailsProps) {
   const { user } = useSession();
   const [sheet, setSheet] = useState<"join" | "leave" | null>(null);
   const [busy, setBusy] = useState<"save" | "chat" | "refresh" | "update" | null>(null);
@@ -240,6 +242,7 @@ export function Details({ item, saved, joined, back, toggleSave, refresh, openCh
             {(owner || member) && <Text weight="bold" style={s.saving}>{owner ? "Your listing" : "Joined"}</Text>}
           </View>
           <Text weight="heading" style={s.title}>{item.title}</Text>
+          {!isRoom && <MemberRating id={item.ownerId} label={item.type === "offer" ? "Seller" : "Organizer"} />}
           {!!location && (
             <View style={s.row}>
               <Icon name="location_on" size={18} color={colors.muted} />
@@ -269,6 +272,13 @@ export function Details({ item, saved, joined, back, toggleSave, refresh, openCh
           )}
         </View>
         <Price item={item} />
+        {item.type === "offer" && member && (
+          <Pressable accessibilityRole="button" style={s.manage} onPress={manageSplit}>
+            <Icon name="receipt_long" color={colors.blue} size={21} />
+            <Text weight="bold" style={[s.distanceValue, s.flex]}>{owner ? "Manage split" : "View my reservation"}</Text>
+            <Icon name="chevron_right" color={colors.blue} size={21} />
+          </Pressable>
+        )}
         {isRoom && !!user && (
           <>
             {!!room.error && <Empty title={room.error} icon="cloud_off" action="Try again" onPress={room.load} />}
@@ -334,6 +344,7 @@ const s = StyleSheet.create({
   muted: { color: colors.muted, fontSize: 14, lineHeight: 21 },
   body: { color: colors.ink, fontSize: 15, lineHeight: 24 },
   price: { backgroundColor: colors.soft, borderRadius: 20, padding: 17, gap: 10 },
+  manage: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 50, borderRadius: 16, borderColor: colors.line, borderWidth: 1, paddingHorizontal: 14 },
   amount: { fontSize: 25, lineHeight: 34, color: colors.ink, letterSpacing: -0.5 },
   deposit: { color: colors.ink, fontSize: 17 },
   original: { color: colors.muted, fontSize: 14, textDecorationLine: "line-through", textAlign: "right" },

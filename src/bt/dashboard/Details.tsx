@@ -17,6 +17,8 @@ import { api, calculateSavings, money, quoteExpiry, useMarket } from '../data'
 import { groupQuestions, isVehicleCategory } from '../data/groupCategories'
 import type { Group, Kind, Quote } from '../data/types'
 import { OfferInterestLink } from '../components/OfferInterestLink'
+import { MemberRating } from '../components/MemberRating'
+import { SplitAction } from './SplitRating'
 import { VehicleInterestDialog } from './VehicleInterestDialog'
 import { offerPiecePrice, remainingOfferPieces } from '../data/offerPieces'
 import { offerReviewLabel } from '../data/offerReview'
@@ -248,6 +250,7 @@ export function Details({ kind }: { kind: Kind }) {
   }
   const mine = m.user?.id === item.ownerId,
     owner = m.profiles.find((p) => p.id === item.ownerId)
+  const split = isOffer ? m.splits.find((s) => s.id === id) : undefined
   const members = isOffer
     ? m.offerMembers.filter((x) => x.offerId === id).map((x) => x.userId)
     : m.groupMembers.filter((x) => x.groupId === id).map((x) => x.userId)
@@ -316,9 +319,10 @@ export function Details({ kind }: { kind: Kind }) {
           </span>
           <h1>{item.title}</h1>
           <div className="bt-row bt-wrap bt-muted">
-            <span className="bt-pill">{item.status}</span>
+            <span className="bt-pill">{split?.completedAt ? 'Completed' : item.status}</span>
             <MapPin size={15} />
             {[item.area, item.city].filter(Boolean).join(', ')}
+            <MemberRating userId={item.ownerId} poster />
             {m.mode === 'demo' && (
               <span className="bt-demo-label">Demo marketplace</span>
             )}
@@ -384,6 +388,7 @@ export function Details({ kind }: { kind: Kind }) {
               }}
             />
           </div>
+          {split && <SplitAction split={split} />}
           {isOffer && (
             <OfferInterestLink
               offer={item}
@@ -407,7 +412,7 @@ export function Details({ kind }: { kind: Kind }) {
               >
                 <MessageSquare size={16} /> Open discussion
               </button>
-              {!mine && (
+              {!mine && !split?.completedAt && (
                 <button className="bt-text" onClick={() => setLeave(true)}>
                   {isOffer ? 'Not interested' : 'Leave group'}
                 </button>
@@ -484,9 +489,6 @@ export function Details({ kind }: { kind: Kind }) {
               Joining expresses interest. Confirm the price, product and meeting
               place with the seller before making any payment.
             </p>
-            <p className="bt-muted">
-              Organized by {owner?.name || 'a community member'}
-            </p>
             {m.user && <button className="bt-text" onClick={() => setReport(true)}>
               <Flag size={14} /> Report this {kind}
             </button>}
@@ -515,9 +517,10 @@ export function Details({ kind }: { kind: Kind }) {
                         .filter(Boolean)
                         .join(' · ')}
                     </small>
+                    {(uid === item.ownerId || mine && isOffer) && <MemberRating userId={uid} />}
                   </div>
                   {isOffer && <span className="bt-pill">{m.offerMembers.find((member) => member.offerId === id && member.userId === uid)?.pieces ?? item.quantity / item.capacity} pieces</span>}
-                  {isOffer && mine && uid !== item.ownerId && <Button variant="outline" className="bt-btn bt-small" disabled={busy} onClick={() => setRemoveBuyer(uid)}>Remove buyer</Button>}
+                  {isOffer && mine && !split?.completedAt && uid !== item.ownerId && <Button variant="outline" className="bt-btn bt-small" disabled={busy} onClick={() => setRemoveBuyer(uid)}>Remove buyer</Button>}
                   {!isOffer && uid !== m.user?.id && !m.blockedUsers.includes(uid) && (
                     <button
                       className="bt-btn bt-small"
@@ -560,6 +563,12 @@ export function Details({ kind }: { kind: Kind }) {
       ) : (
         <section className="bt-panel">
           <h2>Listing updates</h2>
+          {split?.completedAt && (
+            <div className="bt-person">
+              <Check size={22} />
+              <div><strong>Split completed</strong><small>{niceDate(split.completedAt)}</small></div>
+            </div>
+          )}
           <div className="bt-person">
             <CalendarDays size={22} />
             <div>

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import {
   ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView,
-  StyleSheet, View, useWindowDimensions,
+  StyleSheet, TouchableOpacity, View, useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, Icon, Text } from "./ui";
@@ -43,11 +43,17 @@ export function AdWizardLayout({
     <KeyboardAvoidingView behavior={Platform.OS === "web" ? undefined : "padding"}
       style={[s.page, keyboard > 0 && { paddingBottom: Math.max(0, keyboard - bottom) }]}>
       <View style={s.header}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Go back" disabled={busy}
+        <Pressable accessibilityRole="button" accessibilityLabel="Go back" disabled={pending}
           onPress={() => act(previous)} style={s.back}>
           <Icon name="arrow_back" size={22} />
         </Pressable>
-        <Text accessibilityRole="header" weight="heading" numberOfLines={1} style={s.title}>{title}</Text>
+        <Text accessibilityRole="header" weight="heading" numberOfLines={2} maxFontSizeMultiplier={1.3}
+          style={[s.title, compact && s.compactTitle]}>{title}</Text>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Save draft" disabled={pending}
+          onPress={() => act(save)} style={[s.save, pending && s.dim]}>
+          {!compact && <Icon name="save" size={18} color={colors.blue} />}
+          <Text weight="bold" maxFontSizeMultiplier={1.2} style={[s.label, s.blue]}>Save draft</Text>
+        </TouchableOpacity>
       </View>
       <ScrollView key={step} style={s.scroll} contentContainerStyle={s.form} keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}>
@@ -74,8 +80,8 @@ export function AdWizardLayout({
         </View>
         {children}
       </ScrollView>
-      {/* Keep every action in the safe area even when the form or validation message is long. */}
-      <View style={[s.footer, compact && s.narrow]}>
+      {/* NativeWind drops Pressable style callbacks on device. Keep the layout in static styles. */}
+      <View style={s.footer}>
         {!!message && (
           <ScrollView key={message} style={s.feedback} keyboardShouldPersistTaps="handled">
             <Text accessibilityRole={error ? "alert" : undefined} accessibilityLiveRegion="polite"
@@ -83,25 +89,20 @@ export function AdWizardLayout({
           </ScrollView>
         )}
         <View style={s.actions}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Save draft" disabled={pending}
-            onPress={() => act(save)} style={({ pressed }) => [s.action, (pending || pressed) && s.dim]}>
-            {!compact && <Icon name="save" size={18} color={colors.blue} />}
-            <Text weight="bold" maxFontSizeMultiplier={1.2} style={[s.label, s.blue]}>Save draft</Text>
-          </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel={backLabel} disabled={busy}
-            onPress={() => act(previous)} style={({ pressed }) => [s.action, s.secondary, (busy || pressed) && s.dim]}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={backLabel} disabled={pending}
+            onPress={() => act(previous)} style={[s.action, s.secondary, pending && s.dim]}>
             <Text weight="bold" maxFontSizeMultiplier={1.2} style={s.label}>{backLabel}</Text>
-          </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel={nextLabel} disabled={pending}
+          </TouchableOpacity>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={nextLabel} disabled={pending}
             accessibilityState={{ busy: pending, disabled: pending }}
-            onPress={() => act(next)} style={({ pressed }) => [s.action, s.primary, pressed && s.dim]}>
+            onPress={() => act(next)} style={[s.action, s.primary]}>
             {pending ? <ActivityIndicator color={colors.white} accessibilityLabel={uploading ? "Uploading photo" : "Saving"} /> : (
               <>
                 <Text weight="bold" maxFontSizeMultiplier={1.2} style={[s.label, s.white]}>{nextLabel}</Text>
-                {!compact && <Icon name="arrow_forward" size={18} color={colors.white} />}
+                <Icon name="arrow_forward" size={18} color={colors.white} />
               </>
             )}
-          </Pressable>
+          </TouchableOpacity>
         </View>
       </View>
     </KeyboardAvoidingView>
@@ -110,9 +111,11 @@ export function AdWizardLayout({
 
 const s = StyleSheet.create({
   page: { flex: 1, minHeight: 0, width: "100%", maxWidth: 680, alignSelf: "center", backgroundColor: colors.white },
-  header: { flexShrink: 0, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 8 },
+  header: { flexShrink: 0, flexDirection: "row", alignItems: "center", gap: 9, paddingHorizontal: 16, paddingVertical: 8 },
   back: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.soft, alignItems: "center", justifyContent: "center" },
-  title: { flex: 1, fontSize: 20, letterSpacing: -0.65 },
+  title: { flex: 1, minWidth: 0, fontSize: 19, letterSpacing: -0.65 },
+  compactTitle: { fontSize: 16 },
+  save: { flexDirection: "row", gap: 5, minHeight: 44, alignItems: "center", justifyContent: "center" },
   scroll: { flex: 1, minHeight: 0 },
   form: { paddingHorizontal: 18, paddingTop: 6, paddingBottom: 24, gap: 16 },
   steps: { flexDirection: "row", borderRadius: 15, padding: 5, backgroundColor: "#F0F4F8" },
@@ -128,16 +131,15 @@ const s = StyleSheet.create({
   stage: { fontSize: 22, letterSpacing: -0.7 },
   footer: { flexShrink: 0, gap: 8, paddingVertical: 10, paddingHorizontal: 16,
     borderTopWidth: 1, borderColor: colors.line, backgroundColor: colors.white },
-  narrow: { paddingHorizontal: 12 },
   feedback: { maxHeight: 60, flexGrow: 0 },
   message: { fontSize: 13, lineHeight: 19 },
   error: { color: colors.red },
   green: { color: colors.green },
   actions: { flexDirection: "row", gap: 10 },
-  action: { minHeight: 48, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 5,
+  action: { minHeight: 50, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6,
     paddingVertical: 8, borderRadius: 14 },
-  secondary: { paddingHorizontal: 12, borderWidth: 1, borderColor: colors.line },
-  primary: { flex: 1, paddingHorizontal: 6, backgroundColor: colors.blue },
+  secondary: { flex: 1, borderWidth: 1, borderColor: colors.line },
+  primary: { flex: 2, paddingHorizontal: 6, backgroundColor: colors.blue },
   label: { fontSize: 14, flexShrink: 1, textAlign: "center" },
   white: { color: colors.white },
   blue: { color: colors.blue },

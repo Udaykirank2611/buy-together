@@ -62,7 +62,7 @@ export function PostAd({ kind }: { kind: AdKind }) {
   const lock = useRef(false);
   const categories = postingCategories(interests, admin);
   const last = step === steps.length - 1;
-  const nextLabel = !last ? "Continue" : offer && draft.image ? "Submit offer" : "Publish " + kind;
+  const nextLabel = !last ? "Next" : offer && draft.image ? "Submit offer" : "Publish " + kind;
 
   function clearFeedback() {
     setError("");
@@ -186,7 +186,7 @@ export function PostAd({ kind }: { kind: AdKind }) {
   }
 
   return (
-    <AdWizardLayout title={offer ? "Create a split offer" : "Start a buying group"} stages={steps} step={step}
+    <AdWizardLayout title={offer ? "New split offer" : "New group buy"} stages={steps} step={step}
       error={error} notice={notice} busy={busy} uploading={photo.uploading} nextLabel={nextLabel}
       previous={previous} goTo={index => { clearFeedback(); setStep(index); }} save={save} next={proceed}>
       <AdSteps stage={steps[step]} kind={kind} categories={categories} draft={draft} edit={edit}

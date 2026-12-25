@@ -52,7 +52,7 @@ const SessionContext = createContext<SessionContextValue | null>(null);
 const configured = Boolean(process.env.EXPO_PUBLIC_SUPABASE_URL && process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY);
 const unavailable = "Sign-in is unavailable on this build. Please try again later.";
 
-function profilePhoto(photo: unknown) {
+export function profilePhoto(photo: unknown) {
   if (typeof photo !== "string") return "";
   if (photo.startsWith("https://")) return photo;
   const origin = process.env.EXPO_PUBLIC_LOVABLE_API_URL?.replace(/\/+$/, "");

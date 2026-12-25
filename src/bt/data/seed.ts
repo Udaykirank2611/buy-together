@@ -333,6 +333,7 @@ const groupProducts = [
   ],
 ] as const
 export interface DemoStore {
+  ratings?: { offerId: string; author: string; recipient: string; stars: number }[]
   profiles: Profile[]
   offers: Offer[]
   groups: Group[]

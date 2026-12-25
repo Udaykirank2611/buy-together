@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { AppState } from "react-native";
 import { changeSave, listingKey, loadListings, type Listing } from "./listings";
 import { useSession } from "./session";
+import { emptySplits } from "./splitData";
 
 type Feed = Awaited<ReturnType<typeof loadListings>>;
 type Market = Feed & {
@@ -13,6 +14,7 @@ type Market = Feed & {
 
 const MarketContext = createContext<Market | null>(null);
 const empty: Feed = {
+  ...emptySplits,
   items: [], saved: new Set(), joined: new Set(), memberReady: false, error: "",
 };
 

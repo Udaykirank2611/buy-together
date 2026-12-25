@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { FlatList, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { FlatList, Pressable, StyleSheet, TextInput, TouchableOpacity, View } from "react-native";
 import { ListingRow, Spotlight } from "./Cards";
 import { useDiscoveryLocation } from "./Location";
 import { LocationPicker } from "./LocationPicker";
@@ -78,12 +78,11 @@ export function Browse({ section, explore }: { section: Section; explore: () => 
           <Icon name="cancel" color={colors.muted} size={19} />
         </Pressable>}
       </View>
-      {home && <Pressable accessibilityRole="button" accessibilityLabel="Post ad"
-        onPress={() => postAd(split ? "offer" : "group")}
-        style={({ pressed }) => [s.post, pressed && { opacity: 0.75 }]}>
+      {home && <TouchableOpacity accessibilityRole="button" accessibilityLabel="Post ad"
+        onPress={() => postAd(split ? "offer" : "group")} style={s.post}>
         <Icon name="add" color={colors.blue} size={20} />
         <Text weight="bold" maxFontSizeMultiplier={1.25} style={s.postText}>Post ad</Text>
-      </Pressable>}
+      </TouchableOpacity>}
     </View>
     <View style={s.filters} accessibilityRole="tablist">
       {sections[section].map(({ label, icon }, i) => (

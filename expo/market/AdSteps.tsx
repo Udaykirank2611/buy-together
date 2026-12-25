@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Keyboard, Pressable, StyleSheet, TextInput, View, type TextInputProps } from "react-native";
+import { Keyboard, Pressable, StyleSheet, TextInput, View, useWindowDimensions, type TextInputProps } from "react-native";
 import { DateField } from "@/components/native/DateField";
 import { AdLocationField, type AdLocation } from "./AdLocationField";
 import { type AdKind, type Draft, offerTypes, radiusOptions } from "./adPayload";
@@ -103,6 +103,8 @@ function Review({ kind, draft: d, location, photo }: Props) {
 
 export function AdSteps(props: Props) {
   const { stage, kind, categories, draft: d, edit, location, setLocation, photo } = props;
+  const { width, fontScale } = useWindowDimensions();
+  const singleColumn = Math.min(width, 680) < 344 * fontScale;
   const offer = kind === "offer";
   const q = groupQuestions(d.category);
   const car = d.category === "Cars";
@@ -130,7 +132,7 @@ export function AdSteps(props: Props) {
           {categories.map(category => {
             const selected = d.category === category;
             return <Pressable accessibilityRole="button" accessibilityLabel={category} accessibilityState={{ selected }}
-              key={category} style={[s.category, selected && s.chosen]}
+              key={category} style={[s.category, singleColumn && s.fullWidth, selected && s.chosen]}
               onPress={() => {
                 if (!selected) edit({ category, variant: "", color: "", spec: "", fuel: "Petrol", transmission: "Automatic", condition: "New" });
               }}>
@@ -197,6 +199,7 @@ const s = StyleSheet.create({
   long: { minHeight: 110, textAlignVertical: "top", lineHeight: 22 },
   question: { fontSize: 16 },
   categories: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
+  fullWidth: { flexBasis: "100%" },
   category: { flexDirection: "row", alignItems: "center", flexGrow: 1, flexBasis: "45%", minHeight: 57, borderRadius: 14,
     borderWidth: 1, borderColor: colors.line, gap: 8, paddingHorizontal: 10, paddingVertical: 9 },
   chosen: { borderColor: colors.blue, backgroundColor: colors.soft },

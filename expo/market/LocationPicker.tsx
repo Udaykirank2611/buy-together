@@ -1,11 +1,12 @@
 import { useState } from "react";
 import {
   ActivityIndicator, Keyboard, KeyboardAvoidingView, Linking, Modal, Platform, Pressable,
-  ScrollView, StyleSheet, TextInput, View, useWindowDimensions,
+  ScrollView, StyleSheet, TextInput, TouchableOpacity, View, useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { cityName } from "./geo";
 import { useDiscoveryLocation } from "./Location";
+import { locations } from "./session";
 import { useKeyboardInset } from "./useKeyboardInset";
 import { colors, Icon, Text } from "./ui";
 
@@ -26,10 +27,10 @@ export function LocationPicker({ cities }: { cities: string[] }) {
     : city || (issue ? "Choose city" : "All cities");
 
   return <>
-    <Pressable accessibilityRole="button" accessibilityLabel={"Change location, " + label}
+    <TouchableOpacity accessibilityRole="button" accessibilityLabel={"Change location, " + label}
       accessibilityState={{ expanded: open, busy: locating }}
       onPress={() => { Keyboard.dismiss(); setOpen(true); }}
-      style={({ pressed }) => [s.trigger, pressed && s.pressed]}>
+      style={s.trigger}>
       <View style={[s.pill, compact && s.smallPill]}>
         {locating ? <ActivityIndicator size="small" color={colors.blue} /> :
           <Icon name={current ? "my_location" : "location_on"} size={compact ? 15 : 17} color={colors.blue} filled />}
@@ -37,7 +38,7 @@ export function LocationPicker({ cities }: { cities: string[] }) {
           style={[s.city, compact && s.smallCity]}>{label}</Text>
         {!compact && <Icon name="expand_more" size={16} color={colors.muted} />}
       </View>
-    </Pressable>
+    </TouchableOpacity>
     {open && <LocationSheet cities={cities} close={() => setOpen(false)} />}
   </>;
 }
@@ -47,6 +48,8 @@ function LocationSheet({ cities, close }: { cities: string[]; close: () => void 
   const [query, setQuery] = useState("");
   const [settingsFailed, setSettingsFailed] = useState(false);
   const { bottom, top } = useSafeAreaInsets();
+  const { width, fontScale } = useWindowDimensions();
+  const compact = width < 360 || fontScale > 1.2;
   const keyboard = useKeyboardInset();
   const term = cityName(query).toLowerCase();
   const results = term ? cities.filter(option => option.toLowerCase().includes(term)) : ["", ...cities];
@@ -73,7 +76,7 @@ function LocationSheet({ cities, close }: { cities: string[]; close: () => void 
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined}
         style={[s.shade, { paddingTop: top + 12 }, keyboard > 0 && { paddingBottom: keyboard }]}>
         <Pressable accessible={false} onPress={close} style={StyleSheet.absoluteFill} />
-        <View accessibilityViewIsModal style={s.sheet}>
+        <View accessibilityViewIsModal style={[s.sheet, compact && s.compact]}>
           <View style={s.handle} />
           <View style={s.header}>
             <Text accessibilityRole="header" weight="heading" style={s.title}>Choose location</Text>
@@ -93,9 +96,9 @@ function LocationSheet({ cities, close }: { cities: string[]; close: () => void 
             contentContainerStyle={{ paddingBottom: bottom + 18 }}
             keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}>
             {!term && <>
-              <Pressable accessibilityRole="button" accessibilityLabel={action}
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel={action}
                 accessibilityState={{ selected: current, busy: locating, disabled: locating }} disabled={locating}
-                onPress={useCurrent} style={({ pressed }) => [s.action, pressed && s.pressed]}>
+                onPress={useCurrent} style={s.action}>
                 <View style={s.compass}>
                   {locating ? <ActivityIndicator color={colors.blue} /> :
                     <Icon name={needsSettings ? "settings" : "my_location"} color={colors.blue} size={22} />}
@@ -106,22 +109,28 @@ function LocationSheet({ cities, close }: { cities: string[]; close: () => void 
                     {settingsFailed ? "Open phone settings and allow location access." : hint}
                   </Text>
                 </View>
-                <Icon name={current ? "refresh" : "chevron_right"} color={colors.blue} size={20} />
-              </Pressable>
-              <Text weight="bold" style={s.section}>Choose a city</Text>
+                {!compact && <Icon name={current ? "refresh" : "chevron_right"} color={colors.blue} size={20} />}
+              </TouchableOpacity>
+              <Text accessibilityRole="header" weight="bold" style={s.section}>Choose a city</Text>
             </>}
             {results.map(option => {
               const selected = !current && option === city;
+              const state = Object.hasOwn(locations, option) ? locations[option] : undefined;
               return (
-                <Pressable key={option || "all"} accessibilityRole="button" accessibilityState={{ selected }}
-                  style={({ pressed }) => [s.option, selected && s.highlight, pressed && s.pressed]}
+                <TouchableOpacity key={option || "all"} accessibilityRole="button" accessibilityState={{ selected }}
+                  accessibilityLabel={option || "All cities"} style={[s.option, selected && s.highlight]}
                   onPress={() => { Keyboard.dismiss(); choose(option); close(); }}>
-                  <Icon name={option ? "location_on" : "public"} size={20} color={selected ? colors.blue : colors.muted} filled={selected} />
-                  <Text weight={selected ? "bold" : "medium"} numberOfLines={2} style={[s.optionText, selected && s.selected]}>
-                    {option || "All cities"}
-                  </Text>
-                  {selected && <Icon name="check_circle" filled color={colors.blue} size={20} />}
-                </Pressable>
+                  <View style={s.marker}>
+                    <Icon name={option ? "location_on" : "public"} size={20} color={selected ? colors.blue : colors.muted} filled={selected} />
+                  </View>
+                  <View style={s.optionBody}>
+                    <Text weight={selected ? "bold" : "medium"} numberOfLines={2} style={[s.optionText, selected && s.selected]}>
+                      {option || "All cities"}
+                    </Text>
+                    {selected ? <Icon name="check_circle" filled color={colors.blue} size={21} />
+                      : !compact && state && state !== option && <Text numberOfLines={1} style={s.state}>{state}</Text>}
+                  </View>
+                </TouchableOpacity>
               );
             })}
             <Text style={s.note}>
@@ -145,6 +154,7 @@ const s = StyleSheet.create({
     backgroundColor: colors.white, width: "100%", maxWidth: 620, height: "94%", maxHeight: 680,
     paddingHorizontal: 20, borderTopLeftRadius: 26, borderTopRightRadius: 26,
   },
+  compact: { paddingHorizontal: 14 },
   handle: { alignSelf: "center", height: 4, width: 38, borderRadius: 4, marginVertical: 10, backgroundColor: "#D7DFEA" },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 10 },
   title: { fontSize: 21, letterSpacing: -0.8, flexShrink: 1 },
@@ -154,17 +164,19 @@ const s = StyleSheet.create({
     borderColor: colors.line, backgroundColor: colors.bg, borderRadius: 15, marginBottom: 12 },
   input: { flex: 1, minHeight: 46, paddingVertical: 10, fontSize: 16, fontFamily: "medium", outlineWidth: 0, color: colors.ink },
   list: { flex: 1 },
-  action: { flexDirection: "row", alignItems: "center", gap: 11, backgroundColor: colors.soft,
-    paddingHorizontal: 12, paddingVertical: 13, borderRadius: 16 },
-  compass: { borderRadius: 12, width: 39, height: 39, backgroundColor: colors.white, alignItems: "center", justifyContent: "center" },
-  copy: { flex: 1, gap: 2 },
+  action: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: colors.soft,
+    paddingHorizontal: 12, paddingVertical: 14, borderRadius: 16 },
+  compass: { flexShrink: 0, borderRadius: 18, width: 36, height: 36, backgroundColor: colors.white, alignItems: "center", justifyContent: "center" },
+  copy: { flex: 1, minWidth: 0, gap: 3 },
   actionText: { color: colors.blue, fontSize: 15 },
   description: { color: "#435D83", fontSize: 12, lineHeight: 17 },
-  pressed: { opacity: 0.65 },
-  section: { marginTop: 18, marginBottom: 6, fontSize: 15 },
-  option: { minHeight: 48, flexDirection: "row", gap: 11, alignItems: "center", paddingVertical: 10, paddingHorizontal: 12, borderRadius: 14 },
+  section: { marginTop: 20, marginBottom: 6, fontSize: 16 },
+  option: { minHeight: 50, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, borderRadius: 14 },
+  marker: { width: 26, alignItems: "center" },
+  optionBody: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 10 },
   optionText: { flex: 1, fontSize: 15 },
-  highlight: { backgroundColor: "#F2F6FF" },
+  state: { color: colors.muted, fontSize: 13 },
+  highlight: { backgroundColor: colors.soft },
   selected: { color: colors.blue },
   note: { color: colors.muted, fontSize: 12, lineHeight: 17, marginTop: 12, marginHorizontal: 3 },
 });

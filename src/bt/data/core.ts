@@ -1,4 +1,5 @@
 import { client, isDemo, refresh, snapshot } from './store'
+import { completeDemoSplit, rateDemoSplit } from './splitDemo'
 import {
   transact,
   setDemoSession,
@@ -92,6 +93,12 @@ const openConversation = (kind: Kind | 'direct', targetId: string) =>
   )
 
 export const api = {
+  completeSplit: (id: string) =>
+    change('complete_split', { id }, (s, actor) => completeDemoSplit(s, actor, id)),
+  rateSplit: (id: string, partnerId: string, stars: number) =>
+    change('rate_split', { id, partnerId, stars }, (s, actor) =>
+      rateDemoSplit(s, actor, id, partnerId, stars),
+    ),
   joinOffer: async (id: string, pieces: number) => {
     validateOfferPieces(pieces, 100000)
     return change('join', { kind: 'offer', id, pieces }, (s) =>

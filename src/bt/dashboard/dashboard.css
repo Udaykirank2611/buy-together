@@ -1,5 +1,6 @@
 @import './marketplace.css';
 @import './account.css';
+@import './splits.css';
 
 .bt-guest-header {
   background: white;
@@ -874,6 +875,34 @@
     }
     .bt-main {
       padding-inline: 15px;
+    }
+  }
+  @media (max-width: 440px) {
+    & .bt-mobile-brand .bt-brand {
+      font-size: 16px;
+      gap: 4px;
+      letter-spacing: -0.075em;
+    }
+    & .bt-mobile-brand .bt-brand svg {
+      width: 22px;
+    }
+    & .bt-city {
+      gap: 3px;
+    }
+    & .bt-city span {
+      max-width: 68px;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+  }
+  @media (max-width: 375px) {
+    & .bt-workbar .bt-city {
+      min-width: 34px;
+    }
+    & .bt-workbar .bt-city span,
+    & .bt-workbar .bt-city svg:last-child {
+      display: none;
     }
   }
 }

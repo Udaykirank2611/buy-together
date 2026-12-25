@@ -1,37 +1,8 @@
 import { supabase } from "@/integrations/supabase/client";
 import { roomsEnabled } from "./features";
+import { describeChat, type Conversation, type Chat, type ChatMessage } from "./chatSummary";
 
-export type ChatMessage = {
-  id: string;
-  body: string;
-  senderId: string;
-  createdAt: string;
-  attachment: string;
-  sender: { name: string } | null;
-};
-
-type Member = { userId: string; lastRead: string; profile: { name: string } | null };
-
-type Conversation = {
-  id: string;
-  title: string;
-  createdAt: string;
-  kind: "group" | "direct" | "offer" | "room";
-  offerId: string | null;
-  mine: Pick<Member, "userId" | "lastRead">[];
-  others: Member[];
-  messages: ChatMessage[];
-};
-
-export type Chat = Conversation & {
-  name: string;
-  subtitle: string;
-  updated: string;
-  unread: boolean;
-  peer?: Member;
-  closed: boolean;
-  hiddenSenders: string[];
-};
+export type { Chat, ChatMessage } from "./chatSummary";
 
 const messageFields = "id,body,senderId,createdAt,attachment,sender:profiles(name)";
 export const pageSize = 50;
@@ -88,25 +59,6 @@ export async function attachmentUrl(path: string) {
   return data.signedUrl;
 }
 
-function describe(row: Conversation, userId: string, hiddenSenders: string[]): Chat | null {
-  const self = row.mine.find((member) => member.userId === userId);
-  if (!self) return null;
-  const privateChat = row.kind === "direct" || row.kind === "room";
-  const peer = privateChat ? row.others[0] : undefined;
-  const latest = row.messages[0];
-  const subject = row.kind === "room" ? "Room sharing" : row.kind === "offer" ? "Split offer" : "Group buy";
-  const subtitle = privateChat
-    ? row.kind === "direct" && !row.offerId ? "Private chat" : row.title
-    : subject + " · Member discussion";
-  return {
-    ...row, peer, subtitle, hiddenSenders,
-    name: privateChat ? peer?.profile?.name || "Marketplace member" : row.title,
-    updated: latest?.createdAt || row.createdAt,
-    unread: !!latest && latest.senderId !== userId && Date.parse(latest.createdAt) > Date.parse(self.lastRead),
-    closed: Boolean(privateChat && (!peer || hiddenSenders.includes(peer.userId))),
-  };
-}
-
 export async function loadChats(userId: string, id?: string): Promise<Chat[]> {
   const blocks = await supabase.from("user_blocks").select("targetId").eq("userId", userId);
   if (blocks.error) throw blocks.error;
@@ -115,11 +67,11 @@ export async function loadChats(userId: string, id?: string): Promise<Chat[]> {
   let query = supabase.from("conversations")
     .select(`id,title,kind,createdAt,offerId,
       mine:conversation_members!inner(userId,lastRead),
-      others:conversation_members(userId,lastRead,profile:profiles(name)),
+      others:conversation_members(userId,lastRead,profile:profiles(name,avatar)),
       messages(${messageFields})`)
     .eq("mine.userId", userId)
     .neq("others.userId", userId)
-    .limit(1, { referencedTable: "others" })
+    .limit(2, { referencedTable: "others" })
     .order("createdAt", { referencedTable: "messages", ascending: false })
     .order("id", { referencedTable: "messages", ascending: false })
     .limit(id ? pageSize : 1, { referencedTable: "messages" });
@@ -128,7 +80,7 @@ export async function loadChats(userId: string, id?: string): Promise<Chat[]> {
   if (hidden.length) query = query.not("messages.senderId", "in", "(" + hidden.join(",") + ")");
   const { data, error } = await query.overrideTypes<Conversation[], { merge: false }>();
   if (error) throw error;
-  const results = data.map((row) => describe(row, userId, hidden)).filter((row): row is Chat => row !== null);
+  const results = data.map((row) => describeChat(row, userId, hidden)).filter((row): row is Chat => row !== null);
   if (id && results[0]?.kind === "room") {
     const context = await supabase.rpc("room_chat_context", { thread_id: id });
     if (context.error) throw context.error;

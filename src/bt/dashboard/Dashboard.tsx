@@ -42,6 +42,7 @@ import { Details } from './Details'
 import { OfferChatEntry } from './OfferChatEntry'
 import { Wizard } from './Wizard'
 import { Overview, Matches } from './Overview'
+import { MyOffers } from './MyOffers'
 import { Messages, unreadMessages } from './Messages'
 import { Notifications, Profile, Settings } from './Account'
 import { Dialog, Empty, Feedback, Field, Initials, useTask } from './ui'
@@ -233,7 +234,7 @@ function Workspace() {
             {trail[1] && (
               <>
                 <ChevronRight size={13} />
-                {trail[1] === 'new' ? 'Create' : 'Details'}
+                {trail[1] === 'new' ? 'Create' : trail[1] === 'listings' ? 'Active listings' : 'Details'}
               </>
             )}
           </div>
@@ -256,9 +257,9 @@ function Workspace() {
           <button className="bt-small-global-search" aria-label="Search Dealationship" onClick={()=>setGlobalSearch('')}><Search size={18}/></button>
           <button className="bt-global-post" aria-label="Create a post" onClick={()=>setPostOpen(true)}><Plus size={17}/><span>Create post</span></button>
           <Link className="bt-bell" to="/dashboard/saved" aria-label="View saved items" title="Saved items"><Bookmark size={19} /></Link>
-          <button className="bt-city" onClick={navCity}>
+          <button className="bt-city" onClick={navCity} aria-label={'Change city, currently ' + u.city}>
             <MapPin size={15} />
-            {u.city}
+            <span>{u.city}</span>
             <ChevronDown size={13} />
           </button>
           <Link
@@ -292,8 +293,9 @@ function Workspace() {
             />
             {catalogRoutes(loc.pathname)}
             <Route path="offers/:id/chat" element={<OfferChatEntry />} />
+            <Route path="my-offers" element={<MyOffers />} />
             <Route
-              path="my-offers"
+              path="my-offers/listings"
               element={<Marketplace kind="offer" view="mine" key="my-offers" />}
             />
             <Route

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator, FlatList, Keyboard, KeyboardAvoidingView, Linking, Platform,
-  Pressable, StyleSheet, TextInput, View,
+  Pressable, StyleSheet, TextInput, TouchableOpacity, View,
 } from "react-native";
 import { Image } from "expo-image";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -9,6 +9,7 @@ import {
   attachmentUrl, earlierMessages, messageText, pageSize, sendText, type Chat, type ChatMessage,
 } from "./chatApi";
 import { useChatFeed } from "./useChatFeed";
+import { profilePhoto } from "./session";
 import { colors, Empty, Icon, Loading, Text } from "./ui";
 import { useKeyboardInset } from "./useKeyboardInset";
 
@@ -24,12 +25,18 @@ function dayLabel(timestamp: string, compact = false) {
 }
 
 function Portrait({ chat, small }: { chat: Chat; small?: boolean }) {
+  const [failed, setFailed] = useState("");
+  const avatar = chat.closed ? "" : profilePhoto(chat.displayMember?.profile?.avatar);
   const initials = chat.name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
   const offer = chat.kind === "offer";
   return (
     <View style={[s.portrait, small && s.smallPortrait, offer && s.offerPortrait]}>
-      {chat.kind === "direct" ? (
-        <Text weight="bold" style={{ color: colors.blue, fontSize: small ? 15 : 17 }}>{initials}</Text>
+      {avatar && avatar !== failed ? (
+        <Image source={{ uri: avatar }} style={StyleSheet.absoluteFill} contentFit="cover"
+          recyclingKey={avatar} onError={() => setFailed(avatar)} />
+      ) : chat.displayMember ? (
+        <Text weight="bold" numberOfLines={1} maxFontSizeMultiplier={1.15}
+          style={{ color: colors.blue, fontSize: small ? 15 : 18 }}>{initials}</Text>
       ) : (
         <Icon name={offer ? "local_offer" : "group"} color={offer ? colors.green : colors.blue} size={small ? 21 : 25} />
       )}
@@ -92,9 +99,9 @@ export function Chats({ userId, openChat }: InboxProps) {
               ? (latest.senderId === userId ? "You: " : "") + (messageText(chat, latest) || "Attachment")
               : "No messages yet";
             return (
-              <Pressable
+              <TouchableOpacity
                 accessibilityRole="button" onPress={() => { Keyboard.dismiss(); openChat(chat.id); }}
-                style={({ pressed }) => [s.row, pressed && s.pressed]}
+                style={s.row}
               >
                 <Portrait chat={chat} />
                 <View style={s.rowBody}>
@@ -110,7 +117,7 @@ export function Chats({ userId, openChat }: InboxProps) {
                     {chat.unread && <View accessible accessibilityLabel="Unread" style={s.dot} />}
                   </View>
                 </View>
-              </Pressable>
+              </TouchableOpacity>
             );
           }}
         />
@@ -349,16 +356,15 @@ const s = StyleSheet.create({
   center: { flex: 1, minHeight: 0, alignItems: "center", justifyContent: "center", paddingHorizontal: 24, gap: 10 },
   emptyText: { fontSize: 15, lineHeight: 22, textAlign: "center", color: colors.muted, maxWidth: 300 },
   list: { flexGrow: 1, paddingBottom: 12 },
-  row: { flexDirection: "row", gap: 12, paddingHorizontal: 18, alignItems: "center" },
-  pressed: { backgroundColor: colors.bg },
-  portrait: { alignItems: "center", justifyContent: "center", width: 48, height: 48, borderRadius: 24, backgroundColor: colors.soft },
+  row: { flexDirection: "row", alignItems: "center", gap: 13, paddingHorizontal: 16 },
+  portrait: { flexShrink: 0, alignItems: "center", justifyContent: "center", width: 54, height: 54, borderRadius: 27, overflow: "hidden", backgroundColor: colors.soft },
   offerPortrait: { backgroundColor: "#E0F6EE" },
   smallPortrait: { width: 38, height: 38, borderRadius: 19 },
-  rowBody: { flex: 1, minWidth: 0, paddingVertical: 15, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line, gap: 3 },
+  rowBody: { flex: 1, minWidth: 0, paddingVertical: 13, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line, gap: 2 },
   line: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
   title: { fontSize: 16, lineHeight: 22, color: colors.ink, flexShrink: 1, letterSpacing: -0.2 },
   timestamp: { fontSize: 11.5, color: colors.muted, maxWidth: "43%" },
-  subject: { fontSize: 12, lineHeight: 17, color: colors.blue },
+  subject: { fontSize: 13, lineHeight: 18, color: colors.blue },
   preview: { fontSize: 14, lineHeight: 20, color: colors.muted, flexShrink: 1 },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.blue },
   thread: { backgroundColor: colors.bg },
