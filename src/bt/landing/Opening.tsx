@@ -146,10 +146,9 @@ export function Navigation() {
   )
 }
 export function Hero({ city, chooseCity }: { city: string; chooseCity: () => void }) {
-  const { mode, offers, groups } = useMarket()
-  const o =
-      offers.find((o) => availability(o) && o.title.includes('Nike') && o.city === city) ||
-      offers.find((o) => availability(o) && o.city === city),
+  const { mode, offers, groups, user } = useMarket()
+  const localOffers = offers.filter((o) => o.ownerId !== user?.id && o.city === city && availability(o))
+  const o = localOffers.find((o) => o.title.includes('Nike')) || localOffers[0],
     g = groups.find((g) => g.category === 'Cars' && g.city === city)
   return (
     <section className="bt-hero" aria-labelledby="hero-title">

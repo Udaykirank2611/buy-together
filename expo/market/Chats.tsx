@@ -4,6 +4,7 @@ import {
   Pressable, StyleSheet, TextInput, TouchableOpacity, View,
 } from "react-native";
 import { Image } from "expo-image";
+import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   attachmentUrl, earlierMessages, messageText, pageSize, sendText, type Chat, type ChatMessage,
@@ -24,12 +25,13 @@ function dayLabel(timestamp: string, compact = false) {
   return date.format(value) + (value.getFullYear() === new Date().getFullYear() ? "" : " " + value.getFullYear());
 }
 
-function Portrait({ chat, small }: { chat: Chat; small?: boolean }) {
+function Portrait({ chat, small, openChat }: { chat: Chat; small?: boolean; openChat?: () => void }) {
   const [failed, setFailed] = useState("");
   const avatar = chat.closed ? "" : profilePhoto(chat.displayMember?.profile?.avatar);
-  const initials = chat.name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
+  const initials = (chat.displayMember?.profile?.name.trim() || "Marketplace member")
+    .split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
   const offer = chat.kind === "offer";
-  return (
+  const picture = (
     <View style={[s.portrait, small && s.smallPortrait, offer && s.offerPortrait]}>
       {avatar && avatar !== failed ? (
         <Image source={{ uri: avatar }} style={StyleSheet.absoluteFill} contentFit="cover"
@@ -41,6 +43,19 @@ function Portrait({ chat, small }: { chat: Chat; small?: boolean }) {
         <Icon name={offer ? "local_offer" : "group"} color={offer ? colors.green : colors.blue} size={small ? 21 : 25} />
       )}
     </View>
+  );
+  const listing = chat.listing;
+  if (!listing && !openChat) return picture;
+  return (
+    <TouchableOpacity accessibilityRole="button" hitSlop={small ? 3 : 0}
+      accessibilityLabel={(listing ? "View listing: " : "Open chat: ") + chat.name}
+      onPress={() => {
+        Keyboard.dismiss();
+        if (listing) router.push({ pathname: "/listing", params: listing });
+        else openChat?.();
+      }}>
+      {picture}
+    </TouchableOpacity>
   );
 }
 
@@ -99,12 +114,10 @@ export function Chats({ userId, openChat }: InboxProps) {
               ? (latest.senderId === userId ? "You: " : "") + (messageText(chat, latest) || "Attachment")
               : "No messages yet";
             return (
-              <TouchableOpacity
-                accessibilityRole="button" onPress={() => { Keyboard.dismiss(); openChat(chat.id); }}
-                style={s.row}
-              >
-                <Portrait chat={chat} />
-                <View style={s.rowBody}>
+              <View style={s.row}>
+                <Portrait chat={chat} openChat={() => openChat(chat.id)} />
+                <TouchableOpacity accessibilityRole="button" style={s.rowBody}
+                  onPress={() => { Keyboard.dismiss(); openChat(chat.id); }}>
                   <View style={s.line}>
                     <Text numberOfLines={1} weight="bold" style={s.title}>{chat.name}</Text>
                     <Text numberOfLines={1} weight={chat.unread ? "bold" : "medium"} style={[s.timestamp, chat.unread && { color: colors.blue }]}>{dayLabel(chat.updated, true)}</Text>
@@ -116,8 +129,8 @@ export function Chats({ userId, openChat }: InboxProps) {
                     </Text>
                     {chat.unread && <View accessible accessibilityLabel="Unread" style={s.dot} />}
                   </View>
-                </View>
-              </TouchableOpacity>
+                </TouchableOpacity>
+              </View>
             );
           }}
         />

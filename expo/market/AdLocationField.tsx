@@ -1,69 +1,29 @@
-import { useEffect, useState } from "react";
-import { ActivityIndicator, Keyboard, Linking, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { useState } from "react";
+import { Keyboard, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { applyPin, pinFields, type AdLocation } from "./adPin";
 import { areaCentre, cityName, type Point } from "./geo";
 import { useDiscoveryLocation } from "./Location";
 import type { Viewport } from "./mapTiles";
 import { PinMap } from "./PinMap";
-import { searchPlaces, type Place } from "./places";
+import type { Place } from "./places";
+import { PlaceSuggestions } from "./PlaceSuggestions";
 import { colors, Icon, Text } from "./ui";
 
-export type AdLocation = { city: string; area: string; point: Point | null; source: "pin" | "place" | null };
+export type { AdLocation } from "./adPin";
 type Field = "city" | "area";
-type Props = { value: AdLocation; onChange: (value: AdLocation) => void; areaLabel: string };
+type Props = {
+  value: AdLocation; onChange: (value: AdLocation) => void; areaLabel: string;
+  store: string; meetingArea: string; onStoreChange?: (fields: { store: string; meetingArea: string }) => void;
+};
 
-function Suggestions({ field, query, city, select, keep }: {
-  field: Field; query: string; city: string; select: (place: Place) => void; keep: () => void;
-}) {
-  const [places, setPlaces] = useState<Place[]>();
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    const controller = new AbortController();
-    const timer = setTimeout(async () => {
-      try {
-        const results = await searchPlaces(query, city, controller.signal, field);
-        if (!controller.signal.aborted) setPlaces(results.slice(0, 4));
-      } catch {
-        if (!controller.signal.aborted) setFailed(true);
-      } finally {
-        clearTimeout(timeout);
-      }
-    }, 500);
-    const timeout = setTimeout(() => {
-      controller.abort();
-      setFailed(true);
-    }, 6500);
-    return () => { clearTimeout(timer); clearTimeout(timeout); controller.abort(); };
-  }, [field, query, city]);
-
-  return <View style={s.suggestions}>
-    <Pressable accessibilityRole="button" onPress={keep} style={s.option}>
-      <Icon name="edit" size={18} color={colors.blue} />
-      <Text weight="bold" numberOfLines={2} style={s.link}>Use “{query}” as entered</Text>
-      {!places && !failed && <ActivityIndicator size="small" color={colors.blue} />}
-    </Pressable>
-    {places?.map(place => (
-      <Pressable key={place.description} accessibilityRole="button" accessibilityLabel={place.description}
-        onPress={() => select(place)} style={[s.option, s.divider]}>
-        <Icon name="location_on" size={20} color={colors.muted} />
-        <Text weight="medium" style={s.place}>{place.description}</Text>
-      </Pressable>
-    ))}
-    {(failed || places?.length === 0) && <Text style={s.status}>
-      {failed ? "Search is unavailable. You can still use your text." : "No matches. Your text is fine."}
-    </Text>}
-    {!!places?.length && <Pressable accessibilityRole="link"
-      onPress={() => void Linking.openURL("https://www.openstreetmap.org/copyright").catch(() => {})}>
-      <Text style={s.credit}>Photon · © OpenStreetMap contributors</Text>
-    </Pressable>}
-  </View>;
-}
-
-export function AdLocationField({ value, onChange, areaLabel }: Props) {
+export function AdLocationField({ value, onChange, areaLabel, store, meetingArea, onStoreChange }: Props) {
   const { detectedCity } = useDiscoveryLocation();
   const [focused, setFocused] = useState<Field | null>(null);
   const [editing, setEditing] = useState<Field | null>(null);
   const [map, setMap] = useState<Viewport>();
   const [cityPoint, setCityPoint] = useState<Point>();
+  const [suggestion, setSuggestion] = useState<Place>();
+  const [notice, setNotice] = useState("");
   const pinned = value.source === "pin";
 
   function done() {
@@ -73,19 +33,34 @@ export function AdLocationField({ value, onChange, areaLabel }: Props) {
 
   function type(field: Field, text: string) {
     setEditing(field);
+    setSuggestion(undefined);
+    setNotice("");
     if (field === "city") setCityPoint(undefined);
     // Text edits invalidate search results. An explicit pin can have a custom label.
-    onChange({ ...value, [field]: text, ...(pinned ? {} : { point: null, source: null }) });
+    onChange({ ...value, [field]: text, suggested: { ...value.suggested, [field]: undefined },
+      ...(pinned ? {} : { point: null, source: null }) });
+  }
+
+  function selectAddress(place: Place, source: "pin" | "place", replace = false) {
+    const applied = applyPin(value, { store, meetingArea }, place, source, replace);
+    const proposed = pinFields(place);
+    const different = (proposed.city && proposed.city !== applied.location.city)
+      || (proposed.area && proposed.area !== applied.location.area)
+      || (onStoreChange && proposed.store && proposed.store !== applied.store);
+    setNotice(proposed.area ? "" : "Add the locality below to help people find you.");
+    setSuggestion(different ? place : undefined);
+    onChange(applied.location);
+    onStoreChange?.({ store: applied.store, meetingArea: applied.meetingArea });
   }
 
   function select(field: Field, place: Place) {
     done();
     if (field === "city") {
       setCityPoint(place.point);
-      onChange({ ...value, city: place.city, source: null, point: null });
+      onChange({ ...value, city: place.city, source: null, point: null, suggested: { ...value.suggested, city: place.city } });
     } else {
       setCityPoint(undefined);
-      onChange({ city: place.city, area: place.area, source: "place", point: place.point });
+      selectAddress(place, "place");
     }
   }
 
@@ -94,19 +69,21 @@ export function AdLocationField({ value, onChange, areaLabel }: Props) {
     const city = cityName(value.city) || detectedCity;
     const centre = cityPoint ?? areaCentre(city);
     const local = areaCentre(city, value.area);
-    if (value.point) setMap({ centre: value.point, zoom: 16 });
+    if (value.point) setMap({ centre: value.point, zoom: 17 });
     else if (local && local !== areaCentre(city)) setMap({ centre: local, zoom: 15 });
-    else if (centre) setMap({ centre, zoom: 12 });
+    else if (centre) setMap({ centre, zoom: 14 });
     else setMap({ centre: { lat: 22.5, lng: 79 }, zoom: 4 });
   }
 
   function confirm(point: Point, place: Place | null) {
     setMap(undefined);
     setCityPoint(undefined);
-    onChange({
-      city: place?.city || value.city, area: place?.area || value.area,
-      source: "pin", point,
-    });
+    if (place) selectAddress(place, "pin");
+    else {
+      setSuggestion(undefined);
+      setNotice("Pin saved. Check the address below and fill any missing details.");
+      onChange({ ...value, source: "pin", point });
+    }
   }
 
   function input(field: Field, label: string, placeholder: string) {
@@ -124,15 +101,12 @@ export function AdLocationField({ value, onChange, areaLabel }: Props) {
         {!!value[field] && <Pressable accessibilityLabel={"Clear " + label.toLowerCase()} accessibilityRole="button"
           hitSlop={8} onPress={() => type(field, "")}><Icon name="cancel" size={18} color={colors.muted} /></Pressable>}
       </View>
-      {searching && <Suggestions key={field + query} field={field} query={query}
+      {searching && <PlaceSuggestions key={field + query} field={field} query={query}
         city={field === "area" ? value.city : ""} select={place => select(field, place)} keep={done} />}
     </View>;
   }
 
   return <View style={s.section}>
-    {input("city", "City", "e.g. Hyderabad")}
-    {input("area", areaLabel, "Search or enter your own landmark")}
-    <Text style={s.note}>Use a public store area or neighbourhood.</Text>
     <View style={s.field}>
       <Pressable accessibilityRole="button" accessibilityLabel={pinned ? "Move pin" : "Drop a pin"}
         onPress={openMap} style={s.mapButton}>
@@ -140,21 +114,28 @@ export function AdLocationField({ value, onChange, areaLabel }: Props) {
         <View style={s.mapText}>
           <Text weight="bold" style={s.mapTitle}>{pinned ? "Move pin" : "Drop a pin"}</Text>
           <Text style={s.note}>{pinned && value.point ? value.point.lat.toFixed(5) + ", " + value.point.lng.toFixed(5)
-            : "Optional · Mark the exact spot"}</Text>
+            : onStoreChange ? "Find a shop and fill in the address" : "Fill in the area from the map"}</Text>
         </View>
         <Icon name="chevron_right" color={colors.blue} />
       </Pressable>
       {value.point && <View style={s.selection}>
         <Text style={[s.note, { flex: 1 }]}>{pinned ? "Editing the labels won’t move your public pin." : "Map location attached."}</Text>
         <Pressable accessibilityRole="button" onPress={() => {
-          done(); onChange({ ...value, source: null, point: null });
+          done(); setNotice(""); setSuggestion(undefined); onChange({ ...value, source: null, point: null });
         }} hitSlop={7}>
           <Text weight="bold" style={s.mapTitle}>{pinned ? "Remove pin" : "Use text only"}</Text>
         </Pressable>
       </View>}
+      {!!notice && <Text accessibilityLiveRegion="polite" style={s.note}>{notice}</Text>}
+      {suggestion && value.source && <Pressable accessibilityRole="button"
+        onPress={() => selectAddress(suggestion, value.source || "pin", true)} style={s.replace}>
+        <Text style={s.note}>We kept your text. The map found {suggestion.description}.</Text>
+        <Text weight="bold" style={s.mapTitle}>Use map details</Text>
+      </Pressable>}
     </View>
-    {map && <PinMap initial={map}
-      label={value.point ? [value.area, value.city].filter(Boolean).join(", ") : ""}
+    {input("city", "City", "e.g. Hyderabad")}
+    {input("area", areaLabel, "Search or enter a public place")}
+    {map && <PinMap initial={map} city={value.city} showShops={!!onStoreChange}
       confirm={confirm} cancel={() => setMap(undefined)} />}
   </View>;
 }
@@ -168,16 +149,10 @@ const s = StyleSheet.create({
     borderWidth: 1, borderColor: colors.line, borderRadius: 13 },
   focus: { borderColor: colors.blue, backgroundColor: colors.white },
   input: { flex: 1, minWidth: 0, fontFamily: "medium", color: colors.ink, fontSize: 16, paddingVertical: 12, outlineWidth: 0 },
-  suggestions: { borderColor: colors.line, borderRadius: 14, borderWidth: 1, paddingHorizontal: 13 },
-  option: { flexDirection: "row", alignItems: "center", gap: 9, minHeight: 47, paddingVertical: 10 },
-  divider: { borderTopColor: colors.line, borderTopWidth: StyleSheet.hairlineWidth },
-  link: { fontSize: 14, flex: 1, color: colors.blue },
-  place: { fontSize: 14, flex: 1, lineHeight: 20 },
-  status: { color: colors.muted, fontSize: 13, paddingBottom: 12 },
-  credit: { color: colors.muted, fontSize: 11, textAlign: "right", paddingVertical: 8 },
   mapButton: { flexDirection: "row", alignItems: "center", gap: 11, backgroundColor: colors.soft, padding: 13, borderRadius: 17 },
   mapIcon: { backgroundColor: colors.white, width: 43, height: 43, alignItems: "center", justifyContent: "center", borderRadius: 14 },
   mapText: { flex: 1, gap: 2 },
   mapTitle: { color: colors.blue, fontSize: 14 },
+  replace: { borderRadius: 14, padding: 12, gap: 7, backgroundColor: colors.bg },
   selection: { flexDirection: "row", gap: 12, alignItems: "center", minHeight: 44, paddingHorizontal: 2 },
 });

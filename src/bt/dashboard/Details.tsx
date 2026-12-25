@@ -19,6 +19,7 @@ import type { Group, Kind, Quote } from '../data/types'
 import { OfferInterestLink } from '../components/OfferInterestLink'
 import { MemberRating } from '../components/MemberRating'
 import { SplitAction } from './SplitRating'
+import { DeleteSplit } from './DeleteSplit'
 import { VehicleInterestDialog } from './VehicleInterestDialog'
 import { offerPiecePrice, remainingOfferPieces } from '../data/offerPieces'
 import { offerReviewLabel } from '../data/offerReview'
@@ -221,9 +222,11 @@ export function Details({ kind }: { kind: Kind }) {
     [removeBuyer, setRemoveBuyer] = useState(''),
     [leave, setLeave] = useState(false)
   const item = (kind === 'offer' ? m.offers : m.groups).find((x) => x.id === id)
-  // Keep private management and existing conversations accessible to participants.
+  // Keep private management and existing conversations accessible to participants,
+  // including an existing direct chat whose offer filled before the buyer joined.
+  const inConversation = kind === 'offer' && m.conversations.some(c => c.offerId === id)
   if (!item || ('expiresAt' in item && !available(item) &&
-    !(m.user && (item.ownerId === m.user.id || m.joinedOffers.includes(id) || m.isAdmin))))
+    !(m.user && (item.ownerId === m.user.id || m.joinedOffers.includes(id) || m.isAdmin || inConversation))))
     return (
       <Empty
         title="Listing unavailable"
@@ -389,6 +392,9 @@ export function Details({ kind }: { kind: Kind }) {
             />
           </div>
           {split && <SplitAction split={split} />}
+          {mine && isOffer && !item.completedAt && (
+            <DeleteSplit id={item.id} title={item.title} onDeleted={() => navigate('/dashboard/my-offers')} />
+          )}
           {isOffer && (
             <OfferInterestLink
               offer={item}

@@ -7,6 +7,7 @@ const owner = '10000000-0000-4000-8000-000000000001'
 const buyer = '10000000-0000-4000-8000-000000000002'
 const outsider = '10000000-0000-4000-8000-000000000003'
 const ratingsMigration = readFileSync('features/split-offers/db/20261225044939_split_ratings.sql', 'utf8')
+const deleteMigration = readFileSync('features/split-offers/db/20261225154814_owner_delete_split.sql', 'utf8')
 const migration = readFileSync('supabase/migrations/20261127140254_9641c512-fe72-422f-af3e-fe5b935da070.sql', 'utf8')
 const approvalMigration = readFileSync('supabase/migrations/20261127141350_55f98dda-1b6d-4288-9812-3f80e0c3d69d.sql', 'utf8')
 let db: PGlite
@@ -36,6 +37,15 @@ async function enableRatings() {
       add column city text, add column "imageReview" text default '';
   `)
   await db.exec(ratingsMigration)
+  await db.exec(`
+    alter table offers enable row level security;
+    grant select on offers to anon, authenticated;
+    create policy offer_read on offers for select using (true);
+    create table notices(recipient uuid, title text);
+    create or replace function deliver_notice(who uuid,heading text,detail text,route text)
+      returns void language sql as $$insert into public.notices values(who,heading)$$;
+  `)
+  await db.exec(deleteMigration)
   await db.exec('set role authenticated')
 }
 async function history() {
@@ -85,6 +95,33 @@ describe('live offer migration rules in isolated PostgreSQL', () => {
   }, 20000)
   afterEach(async () => { await db.close() })
 
+  it('lets only the poster remove a split, preserves messages and prevents reopening', async () => {
+    await enableRatings()
+    await actor(buyer)
+    await action('join', { kind: 'offer', id, pieces: 1 })
+    const thread = await action('open_offer_chat', { id })
+    await expect(action('delete_split', { id, ownerId: owner })).rejects.toThrow('Only the person')
+    expect(await history()).toHaveLength(1)
+    await actor(owner)
+    await action('delete_split', { id })
+    expect(await history()).toEqual([])
+    await expect(action('delete_split', { id })).rejects.toThrow('unavailable')
+    await expect(action('complete_split', { id })).rejects.toThrow('open or full')
+    await actor(buyer)
+    expect(await history()).toEqual([])
+    for (const name of ['join', 'save', 'open_offer_chat', 'open_thread']) {
+      await expect(action(name, { kind: 'offer', id, pieces: 1 })).rejects.toThrow('unavailable')
+    }
+    expect((await db.query('select id from offers')).rows).toEqual([])
+    await expect(db.query("select split_private.dispatch_before_owner_delete('join', '{}'::jsonb)")).rejects.toThrow('permission denied')
+    await db.exec('reset role; set role anon')
+    expect((await db.query('select id from offers')).rows).toEqual([])
+    await db.exec('reset role')
+    expect((await db.query('select id from conversations where id=$1', [thread])).rows).toEqual([{ id: thread }])
+    expect((await db.query("select recipient from notices where title='Split offer removed'")).rows).toEqual([{ recipient: buyer }])
+    await expect(db.exec("update offers set status='Open'")).rejects.toThrow('removed_splits_stay_cancelled')
+  })
+
   it('restricts completion to the owner with a buyer and freezes membership at completion', async () => {
     await enableRatings()
     await expect(action('complete_split', { id })).rejects.toThrow('buyer must join')
@@ -95,6 +132,7 @@ describe('live offer migration rules in isolated PostgreSQL', () => {
     await actor(owner)
     expect((await history())[0]).toMatchObject({ role: 'posted', pieces: 2, canComplete: true, completedAt: null })
     await action('complete_split', { id })
+    await expect(action('delete_split', { id })).rejects.toThrow('Completed purchases')
     await expect(action('complete_split', { id })).rejects.toThrow('already completed')
     await expect(action('remove_offer_member', { id, userId: buyer })).rejects.toThrow('already completed')
     await actor(buyer)

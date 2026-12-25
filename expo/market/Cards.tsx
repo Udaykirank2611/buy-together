@@ -50,6 +50,12 @@ function price(item: Listing) {
 }
 
 function activity(item: Listing) {
+  if (item.type === "offer") {
+    if (item.completedAt) return "Completed";
+    if (item.status === "Closed") return "Closed";
+    if (Date.parse(item.expiresAt) <= Date.now()) return "Expired";
+    if (item.status === "Full") return "Fully reserved";
+  }
   if (!available(item)) return "Unavailable";
   if (item.type === "room") return [item.locality, item.city].filter(Boolean).join(", ");
   if (item.type === "group") return item.joined + " of " + item.capacity + " buyers";
@@ -129,6 +135,9 @@ export function ListingRow({ item, highlightOffer, report }: {
                   <Text numberOfLines={1} style={s.caption}>{location}</Text>
                 </View>}
               </View>
+              {!!(item.store || item.brand) && <Text numberOfLines={1} style={s.caption}>
+                {[item.store, item.brand !== item.store && item.brand].filter(Boolean).join(" · ")}
+              </Text>}
               <Distance item={item} />
               <MemberRating id={item.ownerId} label="Seller" compact />
               <Text weight="bold" style={s.offerPrice}>{money(item.piecePrice)} <Text weight="medium" style={s.perPiece}>each</Text></Text>

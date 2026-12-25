@@ -119,9 +119,24 @@ it("keeps a full split distinct from a completed transaction for a buyer", async
   const { buyer, offer } = setup();
   await open(buyer.id, "/dashboard/my-offers?tab=joined");
   expect(await screen.findByText(offer.title)).toBeVisible();
+  expect(screen.queryByText("Delete split offer")).toBeNull();
   expect(screen.getByRole("button", { name: "Completed (0)" })).toBeVisible();
   expect(screen.queryByRole("button", { name: /Mark as completed|Rate this split/ })).toBeNull();
   fireEvent.click(screen.getByText("View offer"));
   expect(await screen.findByText("Not interested")).toBeVisible();
   expect(screen.queryByRole("button", { name: /Mark as completed|Rate this split/ })).toBeNull();
+});
+
+it("confirms owner deletion and tells the other buyer that the reservation was cancelled", async () => {
+  const { owner, buyer, offer, next } = setup();
+  await open(owner.id, "/dashboard/my-offers?tab=posted");
+  const row = (await screen.findByText(offer.title)).closest("article")!;
+  fireEvent.click(within(row).getByText("Delete split offer"));
+  fireEvent.click(await screen.findByText("Cancel"));
+  expect(screen.getByText(offer.title)).toBeVisible();
+  fireEvent.click(within(row).getByText("Delete split offer"));
+  fireEvent.click(await screen.findByText("Delete offer"));
+  await waitFor(() => expect(screen.queryByText(offer.title)).toBeNull());
+  expect(screen.getByText(next.title)).toBeVisible();
+  expect(storedDemo().notifications[0]).toMatchObject({ userId: buyer.id, title: "Split offer removed" });
 });

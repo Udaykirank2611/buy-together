@@ -92,10 +92,11 @@ export function Overview() {
       (o.originalPrice - offerPiecePrice(o)) * (m.offerMembers.find((member) => member.offerId === o.id && member.userId === user.id)?.pieces ?? o.quantity / o.capacity),
     0,
   )
+  const discoveryOffers = m.offers.filter((o) => o.ownerId !== user.id)
   const pref = { city: user.city, interests: user.interests },
-    offerMatches = matchListings(m.offers, pref),
+    offerMatches = matchListings(discoveryOffers, pref),
     groupMatches = matchListings(m.groups, pref)
-  const nearby = m.offers.filter((o) => o.city === user.city && availability(o))
+  const nearby = discoveryOffers.filter((o) => o.city === user.city && availability(o))
   const openOffers = offers.filter((o) => availability(o))
 
   const mentioned = m.conversationMembers

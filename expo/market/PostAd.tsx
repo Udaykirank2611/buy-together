@@ -30,11 +30,12 @@ function restore(raw: string, kind: AdKind, userId: string): Form {
   draft.extraImages = saved.draft.extraImages ?? [];
   if (!Array.isArray(draft.extraImages)) throw new Error("Invalid draft photos");
   photoPaths(draft, userId);
-  const { city, area, point, source } = saved.location;
+  const { city, area, point, source, suggested } = saved.location;
   const attached = point && (source === "pin" || source === "place") && Number.isFinite(point.lat) && Number.isFinite(point.lng);
   return { draft, location: {
     city: typeof city === "string" ? city : "", area: typeof area === "string" ? area : "",
     point: attached ? { lat: point.lat, lng: point.lng } : null, source: attached ? source : null,
+    suggested: suggested && typeof suggested === "object" ? suggested : undefined,
   } };
 }
 
@@ -51,7 +52,7 @@ export function PostAd({ kind }: { kind: AdKind }) {
   const [step, setStep] = useState(0);
   const [draft, setDraft] = useState(() => newDraft(kind));
   const [location, setLocation] = useState<AdLocation>(() => ({
-    city: suggestedCity, area: "", point: null, source: null,
+    city: suggestedCity, area: "", point: null, source: null, suggested: { city: suggestedCity },
   }));
   const [ready, setReady] = useState(false);
   const [admin, setAdmin] = useState(false);
@@ -80,7 +81,8 @@ export function PostAd({ kind }: { kind: AdKind }) {
   // never overwrite a saved draft, a pin, or a manually edited location.
   useEffect(() => {
     if (!customLocation.current && suggestedCity) {
-      setLocation(previous => previous.city === suggestedCity ? previous : { ...previous, city: suggestedCity });
+      setLocation(previous => previous.city === suggestedCity ? previous
+        : { ...previous, city: suggestedCity, suggested: { city: suggestedCity } });
     }
   }, [suggestedCity]);
 

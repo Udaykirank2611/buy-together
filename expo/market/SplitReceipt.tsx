@@ -3,6 +3,8 @@ import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, TouchableOpa
 import { Image } from "expo-image";
 import { useMarket } from "./Market";
 import { MemberRating } from "./MemberRating";
+import { DeleteSplit } from "./DeleteSplit";
+import { back as leaveListing } from "./navigation";
 import { profilePhoto } from "./session";
 import { completeSplit, rateSplit, type SplitHistory, type SplitPartner } from "./splits";
 import { needsRating, sharePrice, splitDate, splitStatus } from "./splitDisplay";
@@ -133,6 +135,9 @@ export function SplitReceipt({ split, back, viewListing }: {
               submit={(stars) => void save(() => rateSplit(split.id, partner.id, stars))} />
           ))}
         </View>
+        {posted && !completed && !confirm && (
+          <DeleteSplit id={split.id} title={split.title} disabled={busy} onDeleted={leaveListing} />
+        )}
         {completed && <TouchableOpacity accessibilityRole="button" disabled={busy} style={s.inline} onPress={back}>
           <Text weight="bold" style={s.link}>{needsRating(split) ? "Rate later" : "Done"}</Text>
         </TouchableOpacity>}

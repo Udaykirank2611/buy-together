@@ -18,9 +18,13 @@ function SplitRow({ split }: { split: SplitHistory }) {
   const accent = split.completedAt ? colors.green : ["Open", "Full"].includes(status) ? colors.blue : colors.muted;
   const partner = split.partners[0]?.name || "Community member";
   const action = needsRating(split) ? "Rate this split" : split.canComplete ? "Mark as completed" : "";
+  const open = (history = false) => router.push({
+    pathname: "/listing", params: { kind: "offer", id: split.id, ...(history ? { history: "1" } : {}) },
+  });
   return (
-    <TouchableOpacity accessibilityRole="button" style={s.card}
-      onPress={() => router.push({ pathname: "/listing", params: { kind: "offer", id: split.id, history: "1" } })}>
+    <View style={s.card}>
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel={"View offer " + split.title}
+        style={s.details} onPress={() => open()}>
       <View style={s.row}>
         <Text style={[s.caption, s.flex]}>{posted ? "Posted" : "Joined"} · {splitDate(split.completedAt ?? split.createdAt)}</Text>
         <Text weight="bold" style={[s.caption, { color: accent }]}>{status}</Text>
@@ -35,8 +39,11 @@ function SplitRow({ split }: { split: SplitHistory }) {
         </View>
         <Icon name="chevron_right" size={22} color={colors.muted} />
       </View>
-      {!!action && <Text weight="bold" style={s.link}>{action}</Text>}
-    </TouchableOpacity>
+      </TouchableOpacity>
+      {!!action && <TouchableOpacity accessibilityRole="button" style={s.action} onPress={() => open(true)}>
+        <Text weight="bold" style={s.link}>{action}</Text>
+      </TouchableOpacity>}
+    </View>
   );
 }
 
@@ -113,7 +120,9 @@ const s = StyleSheet.create({
   count: { fontSize: 22, lineHeight: 29, color: colors.blue },
   white: { color: colors.white },
   caption: { color: "#516380", fontSize: 12 },
-  card: { gap: 7, paddingHorizontal: 14, paddingVertical: 13, borderRadius: 18, borderWidth: 1, borderColor: colors.line },
+  card: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 18, borderWidth: 1, borderColor: colors.line },
+  details: { gap: 7, paddingVertical: 3 },
+  action: { justifyContent: "center", minHeight: 40, marginBottom: -5 },
   title: { fontSize: 16, letterSpacing: -0.3 },
   meta: { color: colors.muted, fontSize: 13, lineHeight: 20, marginTop: 2 },
   link: { color: colors.blue, fontSize: 13 },

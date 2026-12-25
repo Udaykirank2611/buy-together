@@ -100,9 +100,13 @@ function product(draft: Draft) {
   return { title, brand: draft.brand.trim(), image: draft.image };
 }
 
-function offerTerms(draft: Draft) {
+function storeName(draft: Draft) {
   const store = draft.store.trim();
   if (!store) throw new Error("Enter the name of the store offering this deal.");
+  return store;
+}
+
+function offerTerms(draft: Draft) {
   if (!offerTypes.includes(draft.offerType)) throw new Error("Choose an offer type.");
   const originalPrice = amount(draft.original, "the original price");
   const pricePerPiece = amount(draft.split, "the split price");
@@ -112,7 +116,7 @@ function offerTerms(draft: Draft) {
   const totalPrice = Math.round(pricePerPiece * 100) * quantity / 100;
   if (totalPrice >= 1e12) throw new Error("The total is too high. Check the split price and quantity.");
   return {
-    store, offerType: draft.offerType, originalPrice, pricePerPiece, ownerPieces,
+    offerType: draft.offerType, originalPrice, pricePerPiece, ownerPieces,
     quantity, totalPrice, capacity: quantity, minParticipants: 1, expiresAt: new Date(endOfDay(draft.date)).toISOString(),
   };
 }
@@ -147,7 +151,7 @@ function radius(draft: Draft) {
 
 export function adDetails(kind: AdKind, draft: Draft, categories: readonly string[]) {
   const base = { category: category(draft, categories), ...product(draft), description: description(draft) };
-  if (kind === "offer") return { ...base, ...offerTerms(draft), meetingArea: draft.meetingArea.trim() };
+  if (kind === "offer") return { ...base, store: storeName(draft), ...offerTerms(draft), meetingArea: draft.meetingArea.trim() };
   return { ...base, ...groupProduct(draft), ...preferences(draft), radius: radius(draft) };
 }
 
@@ -181,6 +185,7 @@ export function validateStep(kind: AdKind, stepIndex: number, draft: Draft, cate
       break;
     case "Location":
       adPlace(location);
+      if (kind === "offer") storeName(draft);
       if (kind === "group") radius(draft);
       break;
     case "Buying preferences":

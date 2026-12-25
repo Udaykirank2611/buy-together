@@ -103,3 +103,49 @@ test("short, aborted and invalid lookups skip the network and service errors pro
   await assert.rejects(searchPlaces("Pune", "", signal), /unavailable/);
   assert.equal(requests.length, 1);
 });
+
+test("a nearby mapped shop fills its name and neighbourhood without moving the public pin", async t => {
+  mockPhoton(t, [
+    feature({ type: "house", name: "Private home", locality: "Bazar" }, [78.48672, 17.385]),
+    feature({ type: "house", name: "City Boutique", osm_key: "shop", osm_value: "clothes", locality: "Bazar" }, [78.4868, 17.385]),
+  ]);
+  const result = await reversePlace(pin, signal);
+  assert.equal(result?.store, "City Boutique");
+  assert.equal(result?.area, "Bazar");
+  assert.deepEqual(result?.point, pin);
+  assert.ok(!JSON.stringify(result).includes("Private home"));
+});
+
+test("ambiguous shops are offered for selection, never guessed or filled from distant places", async t => {
+  const business = { type: "house", osm_key: "shop", osm_value: "clothes", locality: "Sultan Bazar" };
+  mockPhoton(t, [
+    feature({ ...business, name: "Far Away" }, [78.4907, 17.385]),
+    feature({ ...business, name: "Nearby" }, [78.4874, 17.385]),
+    feature({ ...business, name: "One" }, [78.48675, 17.385]),
+    feature({ ...business, name: "Two" }, [78.48678, 17.385]),
+  ]);
+  const result = await reversePlace(pin, signal);
+  assert.equal(result?.store, undefined);
+  assert.deepEqual(result?.nearby?.map(shop => shop.store), ["One", "Two", "Nearby"]);
+});
+
+test("shop search includes mapped retail venues in the house layer but never private residences", async t => {
+  const requests = mockPhoton(t, [
+    feature({ type: "house", osm_key: "building", name: "Private home", locality: "Kondapur" }),
+    feature({ type: "house", osm_key: "shop", osm_value: "clothes", name: "Urban Denim", locality: "Kondapur" }),
+  ]);
+  const places = await searchPlaces("Urban", "Hyderabad", signal, "area");
+  assert.ok(requests[0].searchParams.getAll("layer").includes("house"));
+  assert.equal(places.length, 1);
+  assert.equal(places[0].store, "Urban Denim");
+  assert.equal(places[0].area, "Kondapur");
+});
+
+test("a map outage can use the phone geocoder for labels without exposing a house number", async t => {
+  mockPhoton(t, [], 503);
+  const result = await reversePlace(pin, signal, async () => ({
+    city: "Hyderabad", district: "Sultan Bazar", isoCountryCode: "IN", streetNumber: "22", name: "Residence",
+  }));
+  assert.deepEqual(result, { area: "Sultan Bazar", city: "Hyderabad", description: "Sultan Bazar, Hyderabad", point: pin });
+  assert.equal(await reversePlace(pin, signal), null);
+});

@@ -5,7 +5,7 @@ import { loadHistory, loadRatings } from "./splitData";
 
 type ListingCoordinates = { lat: number | null; lng: number | null };
 type Group = GetGroupOutput & ListingCoordinates & { type: "group"; ownerId: string | null };
-type Offer = GetOfferOutput & ListingCoordinates & { type: "offer"; ownerId: string | null; joined: number; capacity: number };
+type Offer = GetOfferOutput & ListingCoordinates & { type: "offer"; ownerId: string | null; joined: number; capacity: number; completedAt?: string | null };
 type Room = GetRoomOutput & { type: "room"; ownerId: string | null; status: string; expiresAt: string | null };
 export type Listing = Group | Offer | Room;
 export const listingKey = (item: Listing) => item.type + ":" + item.id;
@@ -70,15 +70,23 @@ async function groups(ids?: string[]) {
   return data.map((row): Group => ({ ...row, type: "group" }));
 }
 
-async function offers(userId?: string) {
+async function offers(userId?: string, ids?: string[]) {
   const query = supabase.from("offers")
-    .select("id,ownerId,title,brand,category,image,description,city,area,lat,lng,meetingArea,store,offerType,originalPrice,totalPrice,quantity,claimedPieces,joined,capacity,status,expiresAt,createdAt");
+    .select("id,ownerId,title,brand,category,image,description,city,area,lat,lng,meetingArea,store,offerType,originalPrice,totalPrice,quantity,claimedPieces,joined,capacity,status,expiresAt,createdAt,completedAt");
   // Participants can still return to an existing discussion after reserving the final piece.
-  const visible = userId ? query.in("status", ["Open", "Full"]) : query.eq("status", "Open");
-  const { data, error } = await visible.gt("expiresAt", new Date().toISOString())
-    .order("createdAt", { ascending: false }).order("id").limit(200);
+  const visible = ids ? query.in("id", ids) :
+    (userId ? query.in("status", ["Open", "Full"]) : query.eq("status", "Open")).gt("expiresAt", new Date().toISOString());
+  const { data, error } = await visible.order("createdAt", { ascending: false }).order("id").limit(200);
   if (error) throw error;
   return data.map(offerFromRow);
+}
+
+// Chat links may point outside discovery's date, capacity and 200-row window.
+// Use the session-scoped client so removed ads and private receipts stay protected.
+export async function linkedListing(kind: string, id: string, userId?: string): Promise<Listing | undefined> {
+  if (!id || !["offer", "group"].includes(kind)) return;
+  const rows = kind === "group" ? await groups([id]) : await offers(userId, [id]);
+  return rows.find(row => row.id === id && (userId || available(row)));
 }
 
 async function rooms() {
@@ -138,6 +146,21 @@ export async function loadListings(userId?: string) {
   const offersForUser = offerResult.status === "fulfilled" ? offerResult.value.filter(item =>
     available(item) || (userId && (item.ownerId === userId || member?.joined.has(listingKey(item))))
   ) : [];
+  const splitData = await history;
+  let missingOffers = false;
+  if (userId && splitData.splits.length) {
+    const present = new Set(offersForUser.map(o => o.id));
+    const ids = splitData.splits.filter(s => !present.has(s.id)).map(s => s.id);
+    try {
+      for (let i = 0; i < ids.length; i += 75) {
+        const batch = ids.slice(i, i + 75);
+        const older = await offers(userId, batch);
+        offersForUser.push(...older.filter(o => batch.includes(o.id)));
+      }
+    } catch {
+      missingOffers = true;
+    }
+  }
   const items: Listing[] = [
     ...offersForUser,
     ...visibleGroups,
@@ -147,10 +170,10 @@ export async function loadListings(userId?: string) {
     groupResult.status === "rejected" && "group buys",
     missingGroups && "older group buys",
     offerResult.status === "rejected" && "split offers",
+    missingOffers && "older split offers",
     roomResult.status === "rejected" && "rooms",
     memberResult.status === "rejected" && "your saved items and memberships",
   ].filter(Boolean);
-  const splitData = await history;
   const partnerIds = splitData.splits.flatMap(row => row.partners.map(partner => partner.id));
   return {
     ...splitData,

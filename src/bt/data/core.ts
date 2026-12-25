@@ -1,5 +1,5 @@
 import { client, isDemo, refresh, snapshot } from './store'
-import { completeDemoSplit, rateDemoSplit } from './splitDemo'
+import { completeDemoSplit, deleteDemoSplit, rateDemoSplit } from './splitDemo'
 import {
   transact,
   setDemoSession,
@@ -93,6 +93,8 @@ const openConversation = (kind: Kind | 'direct', targetId: string) =>
   )
 
 export const api = {
+  deleteSplit: (id: string) =>
+    change('delete_split', { id }, (s, actor) => deleteDemoSplit(s, actor, id)),
   completeSplit: (id: string) =>
     change('complete_split', { id }, (s, actor) => completeDemoSplit(s, actor, id)),
   rateSplit: (id: string, partnerId: string, stars: number) =>

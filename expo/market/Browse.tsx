@@ -1,10 +1,13 @@
 import { useState } from "react";
-import { FlatList, Pressable, StyleSheet, TextInput, TouchableOpacity, View } from "react-native";
+import { FlatList, Pressable, StyleSheet, TextInput, TouchableOpacity, View, useWindowDimensions } from "react-native";
 import { ListingRow, Spotlight } from "./Cards";
 import { useDiscoveryLocation } from "./Location";
 import { LocationPicker } from "./LocationPicker";
 import { cityName, supportedCities } from "./geo";
 import { useMarket } from "./Market";
+import { useSession } from "./session";
+import { OfferFilters } from "./OfferFilters";
+import { emptyFilters, fields, isOtherPoster, selectOffers, visibleJoinedOffer } from "./offerFacets";
 import { postAd } from "./navigation";
 import { available, listingKey, type Listing } from "./listings";
 import { vehicleType } from "./features";
@@ -34,9 +37,12 @@ function contains(item: Listing, query: string) {
 
 export function Browse({ section, explore }: { section: Section; explore: () => void }) {
   const { items, saved, joined, loading, refreshing, refresh, error } = useMarket();
+  const { user, profile } = useSession();
+  const { width, fontScale } = useWindowDimensions();
   const { city, choose } = useDiscoveryLocation();
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState(0);
+  const [choices, setChoices] = useState(emptyFilters);
   const [notice, setNotice] = useState("");
   const query = search.trim().toLowerCase();
   const vehicles = section === "Vehicles";
@@ -45,16 +51,24 @@ export function Browse({ section, explore }: { section: Section; explore: () => 
   const collection = section === "Saved";
   const category = sections[section][filter];
   const eligible = items.filter(item => {
-    if (collection) return (item.type !== "offer" || available(item)) && (filter ? joined : saved).has(listingKey(item));
+    if (collection) {
+      if (!(filter ? joined : saved).has(listingKey(item))) return false;
+      if (item.type !== "offer") return true;
+      return filter ? visibleJoinedOffer(item.status, item.ownerId, user?.id) : available(item);
+    }
+    if (item.type === "offer" && !isOtherPoster(item.ownerId, user?.id)) return false;
     return matches(item, section, filter) && available(item);
   });
   const cities = [...new Set([...supportedCities, city, ...items.map(item => cityName(item.city))].filter(Boolean))].sort();
-  const results = eligible.filter(item => (!city || city === cityName(item.city)) && (!query || contains(item, query)));
+  const matching = eligible.filter(item => (!city || city === cityName(item.city)) && (!query || contains(item, query)));
+  const offers = split ? matching.filter(item => item.type === "offer") : [];
+  const refined = split && fields.some(field => choices[field].length);
+  const results = refined ? selectOffers(offers, choices) : matching;
   const feature = vehicles && !query && results.length > 2
     ? results.filter(item => item.type !== "room" && item.image).slice(0, Math.min(3, results.length - 1))
     : [];
   const rows = results.filter(item => !feature.includes(item));
-  const filtered = !!query || !!city;
+  const filtered = !!query || !!city || refined;
   const noResults = filtered ? "No matches" : collection ? filter ? "No deals joined yet" : "No saved items yet"
     : "No " + category.label.toLowerCase() + " available";
   const message = filtered ? "Try a different search or change your filters."
@@ -72,7 +86,8 @@ export function Browse({ section, explore }: { section: Section; explore: () => 
         <TextInput
           value={search} onChangeText={setSearch}
           accessibilityLabel={"Search " + category.label.toLowerCase()} autoCorrect={false} returnKeyType="search"
-          placeholder={vehicles ? "Search brand, model or city" : collection ? "Search your collection" : "Search " + category.label.toLowerCase()}
+          placeholder={home && width < 360 * fontScale ? split ? "Search offers" : "Search groups"
+            : vehicles ? "Search brand, model or city" : collection ? "Search your collection" : "Search " + category.label.toLowerCase()}
           placeholderTextColor={colors.muted} style={s.input} />
         {search.length > 0 && <Pressable accessibilityLabel="Clear search" hitSlop={8} accessibilityRole="button" onPress={() => setSearch("")}>
           <Icon name="cancel" color={colors.muted} size={19} />
@@ -104,20 +119,24 @@ export function Browse({ section, explore }: { section: Section; explore: () => 
       refreshing={refreshing} onRefresh={refresh} keyboardShouldPersistTaps="handled"
       data={rows} keyExtractor={listingKey} contentContainerStyle={s.content} showsVerticalScrollIndicator={false}
       ListHeaderComponent={<>
-        {split && !query && <SplitIntro />}
+        {split && !query && !refined && <SplitIntro />}
         {feature.length > 0 && <Spotlight items={feature} report={setNotice} />}
-        {rows.length > 0 && <View style={[s.row, s.subhead]}>
+        {(rows.length > 0 || split) && <View style={[s.row, s.subhead]}>
           <Text weight="heading" style={s.sectionTitle}>{query ? "Search results" : collection ? filter ? "Joined deals" : "Saved items"
             : split ? "Latest split offers" : home ? "Open group buys" : (feature.length ? "More " : "Available ") + category.label.toLowerCase()}</Text>
           <Text weight="medium" style={s.muted}>{rows.length} {rows.length === 1 ? "listing" : "listings"}</Text>
         </View>}
+        {split && <OfferFilters offers={offers} interests={profile?.interests ?? []} value={choices} onChange={setChoices} />}
       </>}
       renderItem={({ item }) => <ListingRow item={item} highlightOffer={split} report={setNotice} />}
       ListEmptyComponent={error ? <Empty icon="cloud_off" title="Couldn’t refresh listings" action="Try again" onPress={refresh} />
         : <Empty icon={filtered ? "search_off" : category.icon}
           title={noResults} message={message}
           action={filtered ? "Clear filters" : collection ? "Explore deals" : "Refresh"}
-          onPress={filtered ? () => { setSearch(""); if (city) choose(""); } : collection ? explore : refresh} />}
+          onPress={filtered ? () => {
+            if (refined) setChoices(emptyFilters);
+            else { setSearch(""); if (city) choose(""); }
+          } : collection ? explore : refresh} />}
     />}
   </View>;
 }
@@ -140,6 +159,6 @@ const s = StyleSheet.create({
   warningText: { color: colors.red, fontSize: 13 },
   content: { flexGrow: 1, paddingBottom: 18 },
   subhead: { paddingHorizontal: 18, marginTop: 20 },
-  sectionTitle: { fontSize: 19, letterSpacing: -0.7 },
+  sectionTitle: { fontSize: 19, letterSpacing: -0.7, flexShrink: 1 },
   muted: { color: colors.muted, fontSize: 13 },
 });

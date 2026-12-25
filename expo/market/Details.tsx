@@ -11,9 +11,14 @@ import { colors, Empty, Icon, money, Text } from "./ui";
 import { Photo } from "./Photo";
 import { listingPhotos } from "./gallery";
 import { MemberRating } from "./MemberRating";
+import { DeleteSplit } from "./DeleteSplit";
+import type { SplitHistory } from "./splitData";
+import { needsRating, splitStatus } from "./splitDisplay";
 
 interface DetailsProps {
   item: Listing;
+  split?: SplitHistory;
+  deleted: () => void;
   back: () => void;
   saved: boolean;
   joined: boolean;
@@ -146,7 +151,7 @@ function Facts({ item }: { item: Listing }) {
   );
 }
 
-export function Details({ item, saved, joined, back, toggleSave, refresh, openChat, login, manageSplit }: DetailsProps) {
+export function Details({ item, saved, joined, back, toggleSave, refresh, openChat, login, manageSplit, split, deleted }: DetailsProps) {
   const { user } = useSession();
   const [sheet, setSheet] = useState<"join" | "leave" | null>(null);
   const [busy, setBusy] = useState<"save" | "chat" | "refresh" | "update" | null>(null);
@@ -154,7 +159,9 @@ export function Details({ item, saved, joined, back, toggleSave, refresh, openCh
   const lock = useRef(false);
   const isRoom = item.type === "room";
   const owner = !!user && user.id === item.ownerId;
-  const member = !isRoom && (owner || joined);
+  const member = !isRoom && (owner || joined || !!split);
+  const completed = item.type === "offer" && !!(split?.completedAt || item.completedAt);
+  const reviewOnly = item.type === "offer" && ["Processing", "Rejected"].includes(item.status);
   const room = useRequests(isRoom ? user?.id : undefined);
   const received = room.requests?.received.filter((r) => r.listing_id === item.id) ?? [];
   const sent = room.requests?.sent.find((r) => r.listing_id === item.id && ["pending", "accepted"].includes(r.status));
@@ -168,7 +175,7 @@ export function Details({ item, saved, joined, back, toggleSave, refresh, openCh
     : needsPhone([item.category]) ? "Interested" : "Join group";
   const cta = member ? "Open discussion" : !canJoin ? (checking ? "Checking requests…" : "Unavailable")
     : !user ? "Sign in to continue" : joinLabel;
-  const hideCta = isRoom && (owner || !!sent || !!room.error);
+  const hideCta = reviewOnly || isRoom && (owner || !!sent || !!room.error);
 
   async function run(kind: NonNullable<typeof busy>, task: () => Promise<void>) {
     if (lock.current) return;
@@ -240,6 +247,9 @@ export function Details({ item, saved, joined, back, toggleSave, refresh, openCh
               {isRoom ? (item.kind === "need_room" ? "Looking for a room" : item.roomType || heading) : item.category}
             </Text>
             {(owner || member) && <Text weight="bold" style={s.saving}>{owner ? "Your listing" : "Joined"}</Text>}
+            {item.type === "offer" && (split || !canJoin) && (
+              <Text weight="bold" style={s.small}>{split ? splitStatus(split) : completed ? "Completed" : item.status}</Text>
+            )}
           </View>
           <Text weight="heading" style={s.title}>{item.title}</Text>
           {!isRoom && <MemberRating id={item.ownerId} label={item.type === "offer" ? "Seller" : "Organizer"} />}
@@ -275,7 +285,10 @@ export function Details({ item, saved, joined, back, toggleSave, refresh, openCh
         {item.type === "offer" && member && (
           <Pressable accessibilityRole="button" style={s.manage} onPress={manageSplit}>
             <Icon name="receipt_long" color={colors.blue} size={21} />
-            <Text weight="bold" style={[s.distanceValue, s.flex]}>{owner ? "Manage split" : "View my reservation"}</Text>
+            <Text weight="bold" style={[s.distanceValue, s.flex]}>
+              {completed ? split && needsRating(split) ? "Rate this split" : "View split receipt" :
+                owner ? "Manage split" : "View my reservation"}
+            </Text>
             <Icon name="chevron_right" color={colors.blue} size={21} />
           </Pressable>
         )}
@@ -294,7 +307,10 @@ export function Details({ item, saved, joined, back, toggleSave, refresh, openCh
           </>
         )}
         <Facts item={item} />
-        {member && !owner && (
+        {owner && item.type === "offer" && !completed && (
+          <DeleteSplit id={item.id} title={item.title} disabled={!!busy} onDeleted={deleted} />
+        )}
+        {member && !owner && !completed && (
           <Pressable accessibilityRole="button" disabled={!!busy} style={s.leave} onPress={() => setSheet("leave")}>
             <Text weight="medium" style={{ color: colors.red }}>{item.type === "offer" ? "Release reservation" : "Leave group"}</Text>
           </Pressable>

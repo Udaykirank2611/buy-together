@@ -911,3 +911,11 @@
     transform: rotate(360deg);
   }
 }
+.bt-text.bt-delete-split {
+  color: #b32636;
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+}

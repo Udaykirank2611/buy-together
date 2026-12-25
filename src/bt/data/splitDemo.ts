@@ -42,6 +42,21 @@ export function demoSplitData(s: DemoStore, actor: string) {
   return { ratings, splits }
 }
 
+export function deleteDemoSplit(s: DemoStore, actor: string, id: string) {
+  const offer = s.offers.find(o => o.id === id)
+  if (!offer || offer.ownerId !== actor) throw new Error('Only the person who posted this split can delete it.')
+  if (offer.completedAt) throw new Error('Completed purchases and ratings stay in your history.')
+  for (const p of s.offerMembers) {
+    if (p.offerId === id && p.userId !== actor) {
+      notify(s, p.userId, 'Split offer removed', offer.title + ' was removed by the organizer. Your reservation is cancelled.', '/dashboard/my-offers')
+    }
+  }
+  s.offers = s.offers.filter(o => o.id !== id)
+  s.offerMembers = s.offerMembers.filter(m => m.offerId !== id)
+  s.saved = s.saved.filter(saved => saved.kind !== 'offer' || saved.targetId !== id)
+  activity(s, actor, 'Deleted ' + offer.title)
+}
+
 export function completeDemoSplit(s: DemoStore, actor: string, id: string) {
   const split = demoSplitData(s, actor).splits.find(item => item.id === id)
   const offer = s.offers.find(o => o.id === id)

@@ -1,6 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import { roomsEnabled } from "./features";
-import { describeChat, type Conversation, type Chat, type ChatMessage } from "./chatSummary";
+import { describeChat, offerReference, type Conversation, type Chat, type ChatMessage } from "./chatSummary";
 
 export type { Chat, ChatMessage } from "./chatSummary";
 
@@ -31,14 +31,12 @@ export function markRead(id: string) {
   return action("thread_read", { id });
 }
 
-// The website embeds a listing reference in direct messages for older clients.
-const reference = /(?:^|\n\n)\u2063Offer: \/dashboard\/offers\/[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i;
 const literal = "\u2063Plain text";
 
 export function messageText(chat: Chat, message: ChatMessage) {
   if (message.body.endsWith(literal)) return message.body.slice(0, -literal.length);
   if (chat.kind !== "direct") return message.body;
-  return message.body.replace(reference, "") || (message.attachment ? "" : "Shared an offer");
+  return message.body.replace(offerReference, "") || (message.attachment ? "" : "Shared an offer");
 }
 
 export function sendText(chat: Chat, draft: string) {
@@ -46,7 +44,7 @@ export function sendText(chat: Chat, draft: string) {
   if (!body) throw new Error("Write a message first.");
   if (chat.kind === "direct" && chat.offerId) {
     body += "\n\n\u2063Offer: /dashboard/offers/" + chat.offerId;
-  } else if (reference.test(body) || body.endsWith(literal)) {
+  } else if (offerReference.test(body) || body.endsWith(literal)) {
     body += literal;
   }
   if (body.length > 5000) throw new Error("Please shorten your message and try again.");
@@ -65,7 +63,7 @@ export async function loadChats(userId: string, id?: string): Promise<Chat[]> {
   const hidden = blocks.data.map((row) => String(row.targetId));
   // The embedded limit is per conversation, so a busy group cannot crowd out quiet chats.
   let query = supabase.from("conversations")
-    .select(`id,title,kind,createdAt,offerId,
+    .select(`id,title,kind,createdAt,offerId,targetId,
       mine:conversation_members!inner(userId,lastRead),
       others:conversation_members(userId,lastRead,profile:profiles(name,avatar)),
       messages(${messageFields})`)

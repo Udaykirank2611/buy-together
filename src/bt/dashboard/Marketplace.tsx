@@ -314,7 +314,8 @@ export function Marketplace({
     savedTab = params.get('tab') === 'groups' ? 'group' : 'offer'
   const activeKind = view === 'saved' ? savedTab : kind,
     offers = activeKind === 'offer'
-  const visibleOffers = m.offers.filter((item) => available(item) ||
+  const visibleOffers = m.offers.filter((item) =>
+    (available(item) && (view !== 'browse' || item.ownerId !== m.user?.id)) ||
     (view === 'mine' && item.ownerId === m.user?.id && isOfferUnderReview(item)))
   const allItems: (Offer | Group)[] = offers ? visibleOffers : m.groups
   const originIds = offers ? m.joinedOffers : m.joinedGroups,

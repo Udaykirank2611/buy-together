@@ -92,7 +92,11 @@ test("split-offer steps accept unfinished later fields and revalidate before pub
   assert.throws(() => validateStep("offer", 1, draft, categories, blank), /describe/i);
   draft.description = "Two large hoodies";
   validateStep("offer", 1, draft, categories, blank);
-  assert.throws(() => validateStep("offer", 2, draft, categories, blank), /store/);
+  assert.throws(() => validateStep("offer", 2, draft, categories, blank), /price/);
+  const awaitingPin = { ...offer, store: "" };
+  validateStep("offer", 2, awaitingPin, categories, blank);
+  assert.throws(() => validateStep("offer", 3, awaitingPin, categories, manual), /store/);
+  assert.throws(() => validateStep("offer", 4, awaitingPin, categories, manual), /store/);
   validateStep("offer", 2, offer, categories, blank);
   assert.throws(() => validateStep("offer", 3, offer, categories, blank), /neighbourhood/);
   validateStep("offer", 3, offer, categories, manual);

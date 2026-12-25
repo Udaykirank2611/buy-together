@@ -11,6 +11,7 @@ import {
 } from "../../../expo/market/splitDisplay";
 import { detailLink, ProductImage } from "./Marketplace";
 import { SplitAction, SplitDialog } from "./SplitRating";
+import { DeleteSplit } from "./DeleteSplit";
 import { Empty, Heading, niceDate } from "./ui";
 
 const tabs = [
@@ -68,6 +69,9 @@ function SplitRows({ rows, open }: { rows: SplitHistory[]; open?: (id: string) =
                 <Link className="bt-text" to={detailLink("offer", split.id)}>
                   View offer <ArrowRight size={14} />
                 </Link>
+              )}
+              {open && split.role === "posted" && !split.completedAt && (
+                <DeleteSplit id={split.id} title={split.title} />
               )}
             </div>
           </article>

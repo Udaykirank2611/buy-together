@@ -1,11 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocalSearchParams } from "expo-router";
 import { Page, back, login, openChat } from "@/market/navigation";
 import { Details } from "@/market/Details";
 import { SplitReceipt } from "@/market/SplitReceipt";
 import { roomsEnabled } from "@/market/features";
 import { RoomsLocked } from "@/market/RoomsLocked";
-import { listingKey } from "@/market/listings";
+import { linkedListing, listingKey, type Listing } from "@/market/listings";
 import { useMarket } from "@/market/Market";
 import { useSession } from "@/market/session";
 import { Empty, Loading } from "@/market/ui";
@@ -15,16 +15,33 @@ export default function ListingScreen() {
   const [manage, setManage] = useState(history === "1");
   const { user } = useSession();
   const { loading, items, saved, joined, toggleSave, refresh, error, memberReady, splits, splitsError } = useMarket();
+  const cached = items.find(row => row.id === id && row.type === kind);
+  const [direct, setDirect] = useState<{ key: string; item?: Listing; failed?: boolean }>();
+  const key = JSON.stringify([user?.id, kind, id]);
+  const lookup = !loading && !cached && (kind === "offer" || kind === "group");
+  useEffect(() => {
+    if (!lookup) {
+      setDirect(undefined);
+      return;
+    }
+    let current = true;
+    void linkedListing(kind, id, user?.id).then(
+      item => { if (current) setDirect({ key, item }); },
+      () => { if (current) setDirect({ key, failed: true }); },
+    );
+    return () => { current = false; };
+  }, [lookup, key, kind, id, user?.id, items]);
   if (!roomsEnabled && kind === "room") return <Page><RoomsLocked back={back} /></Page>;
-  const item = items.find(row => row.id === id && row.type === kind);
+  const result = lookup && direct?.key === key ? direct : undefined;
+  const item = cached ?? result?.item;
   const split = kind === "offer" && user ? splits.find(row => row.id === id) : undefined;
-  // Completion removes the live listing. Stay on its private receipt so the owner can rate each buyer.
-  if (split && (manage || !item || split.completedAt)) {
-    const active = !!item && !split.completedAt;
+  // Opening a chat avatar or a joined card always starts on the original ad.
+  // Only the explicit management/rating action starts on the receipt.
+  if (split && manage) {
     return <Page requireAccount>
       <SplitReceipt key={split.id} split={split}
-        back={active && history !== "1" ? () => setManage(false) : back}
-        viewListing={active && history === "1" ? () => setManage(false) : undefined} />
+        back={item && history !== "1" ? () => setManage(false) : back}
+        viewListing={item && history === "1" ? () => setManage(false) : undefined} />
     </Page>;
   }
   if (!loading && user && manage && !split) return (
@@ -36,17 +53,18 @@ export default function ListingScreen() {
   );
   return (
     <Page>
-      {loading ? <Loading /> : user && !memberReady || (!item && error) ? (
-        <Empty icon="cloud_off" title="Couldn’t load this listing" message={error} action="Try again" onPress={refresh} />
+      {loading || (lookup && !result) ? <Loading /> : user && !memberReady || result?.failed || (!item && error) ? (
+        <Empty icon="cloud_off" title="Couldn’t load this listing" message={error || "Check your connection and try again."} action="Try again" onPress={refresh} />
       ) : item ? (
         <Details
           key={listingKey(item) + user?.id}
           item={item} back={split && history === "1" ? () => setManage(true) : back} login={login} openChat={openChat}
+          split={split} deleted={back}
           manageSplit={() => setManage(true)}
           saved={saved.has(listingKey(item))} joined={joined.has(listingKey(item))}
           toggleSave={() => toggleSave(item)} refresh={refresh}
         />
-      ) : <Empty icon="search_off" title="Listing unavailable" action="Go back" onPress={back} />}
+      ) : <Empty icon="search_off" title="Listing unavailable" message="This listing may have been removed or is no longer shared with you." action="Go back" onPress={back} />}
     </Page>
   );
 }

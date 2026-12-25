@@ -164,9 +164,9 @@ function OfferCard({ o }: { o: Offer }) {
   )
 }
 export function Deals({ city }: { city: string }) {
-  const { offers, mode } = useMarket()
+  const { offers, mode, user } = useMarket()
   const selected = offers
-    .filter((o) => o.city === city && availability(o))
+    .filter((o) => o.ownerId !== user?.id && o.city === city && availability(o))
     .slice(0, 8)
   return (
     <section id="deals" className="bt-pale">

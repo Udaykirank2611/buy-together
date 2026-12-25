@@ -159,7 +159,7 @@ export function AdSteps(props: Props) {
       </>;
     case "Offer terms":
       return <>
-        {field("store", "Store name")}
+        {field("store", "Store name", { placeholder: "Enter now or use the map next" })}
         {select("offerType", "Offer type", offerTypes)}
         {price("original", "Original price per unit")}
         {price("split", "Price for one piece after split")}
@@ -172,7 +172,9 @@ export function AdSteps(props: Props) {
       </>;
     case "Location":
       return <>
-        <AdLocationField value={location} onChange={setLocation} areaLabel={offer ? "Store locality" : "Preferred seller locality"} />
+        <AdLocationField value={location} onChange={setLocation} areaLabel={offer ? "Store locality" : "Preferred seller locality"}
+          store={d.store} meetingArea={d.meetingArea} onStoreChange={offer ? edit : undefined} />
+        {offer && field("store", "Store name", { placeholder: "Shop, mall or outlet" })}
         {offer ? field("meetingArea", "Preferred meeting area", { placeholder: "Optional" }) : select("radius", "Search radius (km)", radiusOptions)}
       </>;
     case "Buying preferences":

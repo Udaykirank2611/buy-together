@@ -65,13 +65,25 @@ function dayLabel(value: string) {
   return niceDate(value)
 }
 
-function Avatar({ name, direct }: { name: string; direct: boolean }) {
-  return direct ? (
-    <Initials name={name} small />
+function Avatar({ thread, offer }: { thread: InboxThread; offer?: Offer }) {
+  const [failed, setFailed] = useState('')
+  const { person, listingLink, name } = thread
+  const picture = person?.avatar && person.avatar !== failed ? (
+    <img className="bt-avatar small" src={person.avatar} alt="" referrerPolicy="no-referrer"
+      onError={() => setFailed(person.avatar)} />
+  ) : person ? (
+    <Initials name={person.name} small />
   ) : (
     <span className="bt-chat-avatar-group" aria-hidden>
       <Users size={18} />
     </span>
+  )
+  const link = listingLink || (offer && detailLink('offer', offer.id))
+  if (!link) return picture
+  return (
+    <Link className="bt-chat-listing-link" to={link} aria-label={'View listing: ' + name} title="View full listing">
+      {picture}
+    </Link>
   )
 }
 
@@ -286,6 +298,9 @@ function Composer({
 type InboxThread = {
   conversation: Conversation
   name: string
+  subtitle: string
+  person?: { name: string; avatar: string }
+  listingLink?: string
   peerId?: string
   members: Market['conversationMembers']
   messages: Message[]
@@ -374,19 +389,12 @@ function ThreadView({
         >
           <ArrowLeft size={19} />
         </button>
-        {offer ? <ProductImage listing={offer} className="bt-chat-product" /> : <Avatar name={name} direct={direct} />}
+        <Avatar thread={thread} offer={offer} />
         <div className="bt-chat-peer-name">
-          <h2>{name}</h2>
+          <h2>{offer?.title || name}</h2>
           <small>
-            {kind === 'room' ? <><LockKeyhole size={12} /> Private Room Sharing chat</> : direct ? (
-              <>
-                <LockKeyhole size={12} /> Private chat
-              </>
-            ) : (
-              <>
-                <Users size={13} /> Member discussion
-              </>
-            )}
+            {direct || kind === 'room' ? <LockKeyhole size={12} /> : <Users size={13} />}
+            <span>{thread.subtitle}</span>
           </small>
         </div>
         {peerId && (
@@ -438,7 +446,7 @@ function ThreadView({
             <span className="bt-chat-empty-icon">
               <MessageCircle size={25} />
             </span>
-            <h3>{direct ? 'Say hello to ' + name : 'Start the discussion'}</h3>
+            <h3>{direct ? 'Say hello to ' + (thread.person?.name || 'your buyer') : 'Start the discussion'}</h3>
             <p>
               {offer
                 ? 'Ask about this offer or arrange the details here.'
@@ -535,7 +543,7 @@ function ThreadView({
         <ReportDialog kind="user" id={reportId} close={() => setReportId('')} />
       )}
       {block && peerId && (
-        <Dialog title={'Block ' + name + '?'} close={() => setBlock(false)}>
+        <Dialog title={'Block ' + (thread.person?.name || 'this member') + '?'} close={() => setBlock(false)}>
           <p>
             Their messages will be hidden and they’ll be unable to send you
             direct messages.
@@ -567,6 +575,7 @@ function ThreadView({
 }
 
 function inboxThreads(m: Market): InboxThread[] {
+  const profiles = new Map(m.profiles.map(p => [p.id, p]))
   const byThread = new Map<string, Message[]>()
   for (const message of m.messages) {
     if (m.blockedUsers.includes(message.senderId)) continue
@@ -581,27 +590,38 @@ function inboxThreads(m: Market): InboxThread[] {
     )
     const membership = members.find((r) => r.userId === m.user?.id)
     if (!membership) continue
-    const peerId =
-      conversation.kind === 'direct' || conversation.kind === 'room'
-        ? members.find((r) => r.userId !== m.user?.id)?.userId
-        : undefined
-    const peerName = peerId
-      ? m.profiles.find((p) => p.id === peerId)?.name || 'Buyer'
-      : conversation.title
+    const { kind, targetId } = conversation
+    const direct = kind === 'direct' || kind === 'room'
+    const others = members.filter(r => r.userId !== m.user?.id)
+    const peerId = direct ? others[0]?.userId : undefined
+    const visible = others.filter(r => !m.blockedUsers.includes(r.userId))
+    const person = others.length === 1 && visible.length ? profiles.get(visible[0].userId) : undefined
+    const peerName = person?.name || 'Marketplace member'
     const messages = (byThread.get(conversation.id) || []).sort(
       (a, b) =>
         Date.parse(a.createdAt) - Date.parse(b.createdAt) ||
         a.id.localeCompare(b.id),
     )
-    const linkedId = conversation.kind === 'offer' ? conversation.targetId : conversation.offerId || (conversation.kind === 'direct' ? messages.map((message) => parseOfferMessage(message.body).offerId).filter(Boolean).at(-1) : undefined)
+    const linkedId = kind === 'offer' ? targetId : kind === 'direct'
+      ? conversation.offerId || messages.map(message => parseOfferMessage(message.body).offerId).filter(Boolean).at(-1)
+      : undefined
     const offer = m.offers.find((item) => item.id === linkedId)
-    const name = offer ? offer.title + (conversation.kind === 'direct' ? ' — ' + peerName : '') : peerName
+    const group = kind === 'group' && m.groups.find(item => item.id === targetId)
+    const listingLink = linkedId ? detailLink('offer', linkedId)
+      : kind === 'group' && targetId ? detailLink('group', targetId) : undefined
+    const name = offer?.title || (group && group.title) || (direct && !listingLink ? peerName : conversation.title)
+    const groupLabel = kind === 'offer' ? 'Group chat' : 'Group buy'
+    const names = visible.slice(0, 2).map(r => profiles.get(r.userId)?.name).filter(Boolean).join(', ')
+    const subtitle = kind === 'room' ? 'Private Room Sharing chat'
+      : direct ? (listingLink ? peerName : 'Private chat')
+      : person ? peerName + ' · ' + groupLabel
+      : groupLabel + ' · ' + (names || 'Member discussion')
     const readAt = Date.parse(membership.lastRead) || 0
     const unread = messages.filter(
       (msg) =>
         msg.senderId !== m.user?.id && Date.parse(msg.createdAt) > readAt,
     ).length
-    threads.push({ conversation, name, peerId, messages, members, unread, offer })
+    threads.push({ conversation, name, subtitle, listingLink, person, peerId, messages, members, unread, offer })
   }
   const updated = (row: InboxThread) =>
     Date.parse(row.messages.at(-1)?.createdAt || row.conversation.createdAt)
@@ -617,7 +637,7 @@ export function Messages() {
     (row) => row.conversation.id === params.get('conversation'),
   )
   const visible = threads.filter((row) =>
-    (row.name + ' ' + row.conversation.title).toLowerCase().includes(search.trim().toLowerCase()),
+    (row.name + ' ' + row.subtitle + ' ' + row.conversation.title).toLowerCase().includes(search.trim().toLowerCase()),
   )
   return (
     <div className="bt-messaging">
@@ -637,7 +657,8 @@ export function Messages() {
             </label>
           </div>
           <div className="bt-chat-thread-list">
-            {visible.map(({ conversation, name, messages, unread, offer }) => {
+            {visible.map((thread) => {
+              const { conversation, name, subtitle, messages, unread } = thread
               const latest = messages.at(-1)
               const text =
                 latest &&
@@ -659,7 +680,7 @@ export function Messages() {
                       : '')
                   }
                 >
-                  {offer ? <ProductImage listing={offer} className="bt-chat-product" /> : <Avatar name={name} direct={conversation.kind === 'direct' || conversation.kind === 'room'} />}
+                  <Avatar thread={thread} />
                   <button
                     type="button"
                     className="bt-thread-text"
@@ -667,7 +688,8 @@ export function Messages() {
                     onClick={() => setParams({ conversation: conversation.id })}
                   >
                     <strong>{name}</strong>
-                    <small>{conversation.kind === 'room' && 'Room Sharing · '}{preview}</small>
+                    <small className="bt-chat-subject">{subtitle}</small>
+                    <small>{preview}</small>
                   </button>
                   <span className="bt-thread-meta">
                     {latest && (
