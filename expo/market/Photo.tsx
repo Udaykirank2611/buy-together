@@ -13,6 +13,12 @@ const vehiclePhotos: Record<string, number> = {
   "/images/nexon.webp": require("../assets/nexon.webp"),
   "/images/fronx.webp": require("../assets/fronx.webp"),
   "/images/city.webp": require("../assets/city.webp"),
+  "/images/bike.webp": require("../assets/bike.webp"),
+  "/images/activa.webp": require("../assets/activa.webp"),
+  "/images/apache.webp": require("../assets/apache.webp"),
+  "/images/pulsar.webp": require("../assets/pulsar.webp"),
+  "/images/r15.webp": require("../assets/r15.webp"),
+  "/images/ather.webp": require("../assets/ather.webp"),
 };
 
 const mediaOrigin = (process.env.EXPO_PUBLIC_LOVABLE_API_URL || "").replace(/\/+$/, "");
