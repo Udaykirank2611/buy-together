@@ -1,1 +1,1 @@
-{"extends":"../../tsconfig.json","include":["splitData.ts","splitDisplay.ts"]}
+{"extends":"../../tsconfig.json","include":["splitData.ts","splitDisplay.ts","gallery.ts"]}
