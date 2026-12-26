@@ -716,7 +716,9 @@ export type Database = {
           category: string
           city: string
           claimedPieces: number
+          completedAt: string | null
           createdAt: string
+          deletedAt: string | null
           description: string
           expiresAt: string
           id: string
@@ -746,7 +748,9 @@ export type Database = {
           category: string
           city: string
           claimedPieces?: number
+          completedAt?: string | null
           createdAt?: string
+          deletedAt?: string | null
           description?: string
           expiresAt: string
           id?: string
@@ -775,7 +779,9 @@ export type Database = {
           category?: string
           city?: string
           claimedPieces?: number
+          completedAt?: string | null
           createdAt?: string
+          deletedAt?: string | null
           description?: string
           expiresAt?: string
           id?: string
@@ -1467,6 +1473,7 @@ export type Database = {
         Args: { action: string; payload: Json }
         Returns: undefined
       }
+      my_split_history: { Args: Record<PropertyKey, never>; Returns: Json }
       nearby_listings: {
         Args: {
           origin_lat: number
@@ -1504,6 +1511,7 @@ export type Database = {
         Returns: Json[]
       }
       safe_market_text: { Args: { value: string }; Returns: boolean }
+      split_rating_summaries: { Args: { member_ids: string[] }; Returns: Json }
       travel_admin_stats: { Args: Record<PropertyKey, never>; Returns: Json }
       travel_member_signup: {
         Args: {
