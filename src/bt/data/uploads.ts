@@ -1,5 +1,6 @@
 import { client, isDemo, snapshot } from './store'
 import { approveImageUpload } from './moderation.functions'
+import { isVehiclePhoto } from './gallery'
 
 export type Bucket = 'listing-images' | 'avatars' | 'attachments'
 const imageMime = new Set(['image/png', 'image/jpeg', 'image/webp'])
@@ -42,11 +43,20 @@ async function db() {
   })
 }
 
-export async function upload(file: File, bucket: Bucket = 'listing-images', purpose: 'standard' | 'split-offer' = 'standard') {
+export async function upload(file: File, bucket: Bucket = 'listing-images', purpose: 'standard' | 'split-offer' | 'vehicle' = 'standard') {
   const user = snapshot().user
   if (!user?.id) throw new Error('Sign in to upload.')
   const type = await validateImageUpload(file)
   if (client) {
+    if (purpose === 'vehicle') {
+      const { data, error } = await client.functions.invoke('vehicle-photo', {
+        body: { base64: await toBase64(file) },
+      })
+      if (error || !data?.url || !isVehiclePhoto(data.url, user.id)) {
+        throw new Error('Could not upload the vehicle photo. Check your administrator access and try again.')
+      }
+      return data.url as string
+    }
     const { path } = await approveImageUpload({
       data: { bucket, purpose, contentType: type as 'image/jpeg' | 'image/png' | 'image/webp', base64: await toBase64(file) },
     })

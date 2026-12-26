@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { AdPhotos, publishPhotos } from '../components/AdPhotos'
-import { maxPhotos, photoPrefix } from '../data/gallery'
+import { isVehiclePhoto, maxPhotos, photoPrefix } from '../data/gallery'
 import { Link, Navigate, useNavigate, useSearchParams } from '@/bt/router'
 import {
   ArrowLeft,
@@ -23,8 +23,8 @@ import type { GroupInput, Kind, OfferInput } from '../data/types'
 import { lookupPublicArea } from '../services/geocoding'
 import { collection, detailLink } from './Marketplace'
 import { Busy, Field, Heading, useNotice, useTask } from './ui'
-import { pieceOfferTerms } from '../data/offerPieces'
-import { canPostCategory, groupQuestions } from '../data/groupCategories'
+import { pieceOfferTerms, splitOfferTypes } from '../data/offerPieces'
+import { canPostCategory, groupQuestions, isVehicleCategory } from '../data/groupCategories'
 
 const initial = {
   category: '',
@@ -63,6 +63,7 @@ function setGroupCategory(draft: Draft, category: string): Draft {
   if (draft.category === category) return draft
   return {
     ...draft, category, variant: '', spec: '', color: '',
+    ...(isVehicleCategory(draft.category) !== isVehicleCategory(category) ? { image: '', photos: [] } : {}),
     fuel: initial.fuel, transmission: initial.transmission, condition: initial.condition,
   }
 }
@@ -86,7 +87,8 @@ function readDraft(key: string, city: string): Draft {
       return {
         ...base,
         photos: photos.filter((image: unknown): image is string => typeof image === 'string' &&
-          (image.startsWith(photoPrefix) || image.startsWith('data:image/'))).slice(0, maxPhotos),
+          (image.startsWith(photoPrefix) || image.startsWith('data:image/') ||
+           (isVehicleCategory(base.category) && isVehiclePhoto(image)))).slice(0, maxPhotos),
       }
     }
   } catch {
@@ -222,7 +224,8 @@ export function Wizard({ kind }: { kind: Kind }) {
   )
   const photos = draft.photos || []
   const image = (
-    <AdPhotos images={photos} offer={offer} uploading={uploading} setUploading={setUploading}
+    <AdPhotos images={photos} offer={offer} vehicle={!offer && m.isAdmin && isVehicleCategory(draft.category)}
+      uploading={uploading} setUploading={setUploading}
       error={uploadError} setError={value => { setUploadError(value); setError('') }} disabled={busy}
       change={images => {
         setDraft(current => ({ ...current, image: images[0] || '', photos: images }))
@@ -284,7 +287,8 @@ export function Wizard({ kind }: { kind: Kind }) {
         brand: d.brand.trim(),
         description: d.description.trim(),
         category: d.category,
-        image: (await publishPhotos(photos, offer)) || (offer ? '' : defaultImage(d.category)),
+        image: (await publishPhotos(photos, offer)) ||
+          (offer || isVehicleCategory(d.category) ? '' : defaultImage(d.category)),
         ...(m.mode === 'demo' && photos.length > 1 ? { photos } : {}),
         city: d.city,
         area: d.area.trim(),
@@ -463,16 +467,7 @@ export function Wizard({ kind }: { kind: Kind }) {
           {offer && step === 2 && (
             <div className="bt-formgrid">
               {input('store', 'Store name')}
-              {options('offerType', 'Offer type', [
-                'Buy 1 Get 1',
-                'Buy 1 Get 2',
-                'Multi-buy discount',
-                'Family pack',
-                'Bulk discount',
-                'Combo deal',
-                'Bundle offer',
-                'Other',
-              ])}
+              {options('offerType', 'Offer type', splitOfferTypes)}
               {input('originalPrice', 'Original price per unit (₹)', {
                 type: 'number',
                 min: 0.01,

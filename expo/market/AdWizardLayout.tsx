@@ -10,21 +10,21 @@ import { useKeyboardInset } from "./useKeyboardInset";
 type Props = {
   children: ReactNode;
   title: string;
-  stages: string[];
-  step: number;
+  stages?: string[];
+  step?: number;
   error: string;
-  notice: string;
+  notice?: string;
   busy: boolean;
-  uploading: boolean;
+  uploading?: boolean;
   nextLabel: string;
   previous: () => void;
-  goTo: (step: number) => void;
-  save: () => void;
+  goTo?: (step: number) => void;
+  save?: () => void;
   next: () => void;
 };
 
 export function AdWizardLayout({
-  children, title, stages, step, error, notice, busy, uploading, nextLabel, previous, goTo, save, next,
+  children, title, stages, step = 0, error, notice, busy, uploading = false, nextLabel, previous, goTo, save, next,
 }: Props) {
   const { width, fontScale } = useWindowDimensions();
   const { bottom } = useSafeAreaInsets();
@@ -49,15 +49,15 @@ export function AdWizardLayout({
         </Pressable>
         <Text accessibilityRole="header" weight="heading" numberOfLines={2} maxFontSizeMultiplier={1.3}
           style={[s.title, compact && s.compactTitle]}>{title}</Text>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Save draft" disabled={pending}
+        {save && <TouchableOpacity accessibilityRole="button" accessibilityLabel="Save draft" disabled={pending}
           onPress={() => act(save)} style={[s.save, pending && s.dim]}>
           {!compact && <Icon name="save" size={18} color={colors.blue} />}
           <Text weight="bold" maxFontSizeMultiplier={1.2} style={[s.label, s.blue]}>Save draft</Text>
-        </TouchableOpacity>
+        </TouchableOpacity>}
       </View>
       <ScrollView key={step} style={s.scroll} contentContainerStyle={s.form} keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}>
-        <View style={s.steps}>
+        {stages && goTo && <View style={s.steps}>
           {stages.map((stage, index) => {
             const current = index === step;
             const done = index < step;
@@ -73,11 +73,11 @@ export function AdWizardLayout({
               </Pressable>
             );
           })}
-        </View>
-        <View style={s.heading}>
+        </View>}
+        {stages && <View style={s.heading}>
           <Text weight="bold" style={s.kicker}>Step {step + 1} of {stages.length}</Text>
           <Text accessibilityRole="header" weight="heading" style={s.stage}>{stages[step]}</Text>
-        </View>
+        </View>}
         {children}
       </ScrollView>
       {/* NativeWind drops Pressable style callbacks on device. Keep the layout in static styles. */}
@@ -99,7 +99,7 @@ export function AdWizardLayout({
             {pending ? <ActivityIndicator color={colors.white} accessibilityLabel={uploading ? "Uploading photo" : "Saving"} /> : (
               <>
                 <Text weight="bold" maxFontSizeMultiplier={1.2} style={[s.label, s.white]}>{nextLabel}</Text>
-                <Icon name="arrow_forward" size={18} color={colors.white} />
+                <Icon name={stages ? "arrow_forward" : "check"} size={18} color={colors.white} />
               </>
             )}
           </TouchableOpacity>

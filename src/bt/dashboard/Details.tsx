@@ -20,6 +20,7 @@ import { OfferInterestLink } from '../components/OfferInterestLink'
 import { MemberRating } from '../components/MemberRating'
 import { SplitAction } from './SplitRating'
 import { DeleteSplit } from './DeleteSplit'
+import { EditSplit } from './EditSplit'
 import { VehicleInterestDialog } from './VehicleInterestDialog'
 import { offerPiecePrice, remainingOfferPieces } from '../data/offerPieces'
 import { offerReviewLabel } from '../data/offerReview'
@@ -392,6 +393,7 @@ export function Details({ kind }: { kind: Kind }) {
             />
           </div>
           {split && <SplitAction split={split} />}
+          {isOffer && mine && <EditSplit offer={item} />}
           {mine && isOffer && !item.completedAt && (
             <DeleteSplit id={item.id} title={item.title} onDeleted={() => navigate('/dashboard/my-offers')} />
           )}

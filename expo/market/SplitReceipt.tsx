@@ -4,6 +4,7 @@ import { Image } from "expo-image";
 import { useMarket } from "./Market";
 import { MemberRating } from "./MemberRating";
 import { DeleteSplit } from "./DeleteSplit";
+import { EditSplitLink } from "./EditSplitLink";
 import { back as leaveListing } from "./navigation";
 import { profilePhoto } from "./session";
 import { completeSplit, rateSplit, type SplitHistory, type SplitPartner } from "./splits";
@@ -107,6 +108,7 @@ export function SplitReceipt({ split, back, viewListing }: {
             <Icon name="arrow_forward" color={colors.blue} size={18} />
           </TouchableOpacity>}
         </View>
+        {!confirm && <EditSplitLink offer={split} owner={posted} disabled={busy} />}
         {posted && split.canComplete && !completed && (
           <View style={s.section}>
             {confirm && <Text style={s.muted}>

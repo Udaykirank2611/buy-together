@@ -10,6 +10,14 @@ const hook = registerHooks({
   },
 });
 const { adDetails, adPlace, newDraft, photoFields, photoPaths, stages, uploadedImage, validateStep } = await import("./adPayload.ts");
+
+test("only admin vehicle drafts can keep their own public Storage paths", () => {
+  const id = "2134093d-daeb-40ea-86b2-062a4e45c36a";
+  const url = "https://demo.supabase.co/storage/v1/object/public/vehicle-images/" + id + "/" + id + ".jpeg";
+  assert.deepEqual(photoPaths(photoFields([url]), id, true), [url]);
+  assert.throws(() => photoPaths(photoFields([url]), id));
+  assert.throws(() => photoPaths(photoFields([url]), "another", true));
+});
 hook.deregister();
 
 const categories = ["Fashion", "Other"];

@@ -12,6 +12,7 @@ import { Photo } from "./Photo";
 import { listingPhotos } from "./gallery";
 import { MemberRating } from "./MemberRating";
 import { DeleteSplit } from "./DeleteSplit";
+import { EditSplitLink } from "./EditSplitLink";
 import type { SplitHistory } from "./splitData";
 import { needsRating, splitStatus } from "./splitDisplay";
 
@@ -252,6 +253,7 @@ export function Details({ item, saved, joined, back, toggleSave, refresh, openCh
             )}
           </View>
           <Text weight="heading" style={s.title}>{item.title}</Text>
+          {item.type === "offer" && !completed && <EditSplitLink offer={item} owner={owner} disabled={!!busy} />}
           {!isRoom && <MemberRating id={item.ownerId} label={item.type === "offer" ? "Seller" : "Organizer"} />}
           {!!location && (
             <View style={s.row}>

@@ -19,10 +19,10 @@ const messages = {
   unavailable: "We couldn’t get a reliable position. Try again or select a city.",
 };
 
-export function LocationPicker({ cities }: { cities: string[] }) {
+export function LocationPicker({ cities, withBell }: { cities: string[]; withBell?: boolean }) {
   const { city, detectedCity, current, locating, issue } = useDiscoveryLocation();
   const [open, setOpen] = useState(false);
-  const compact = useWindowDimensions().width < 370;
+  const compact = useWindowDimensions().width < (withBell ? 425 : 370);
   const label = locating && !current ? "Locating…" : current ? detectedCity || "My location"
     : city || (issue ? "Choose city" : "All cities");
 
@@ -144,7 +144,7 @@ function LocationSheet({ cities, close }: { cities: string[]; close: () => void 
 }
 
 const s = StyleSheet.create({
-  trigger: { minHeight: 44, flexShrink: 1, justifyContent: "center", maxWidth: "48%" },
+  trigger: { minHeight: 44, flexShrink: 1, justifyContent: "center" },
   pill: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 10, minHeight: 36, borderRadius: 18, backgroundColor: colors.bg },
   smallPill: { paddingHorizontal: 6, gap: 3 },
   city: { fontSize: 13, flexShrink: 1 },

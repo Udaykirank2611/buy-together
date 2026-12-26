@@ -1,3 +1,7 @@
+// Keep web and Expo on the same public vehicle gallery format.
+import { listingPhotos as publicPhotos } from '../../../expo/market/gallery'
+export { isVehiclePhoto, vehicleCover } from '../../../expo/market/gallery'
+
 export const photoPrefix = '/api/public/media/listing-images/'
 export const maxPhotos = 6
 
@@ -24,6 +28,6 @@ export function galleryObject(cover: string, index: number) {
 
 export function listingPhotos(image: string) {
   if (!image) return []
-  if (!image.startsWith(photoPrefix)) return [image]
+  if (!image.startsWith(photoPrefix)) return publicPhotos(image)
   return Array.from({ length: galleryCount(image) }, (_, i) => i ? image + '?photo=' + i : image)
 }

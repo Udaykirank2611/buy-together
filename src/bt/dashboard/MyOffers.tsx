@@ -12,6 +12,7 @@ import {
 import { detailLink, ProductImage } from "./Marketplace";
 import { SplitAction, SplitDialog } from "./SplitRating";
 import { DeleteSplit } from "./DeleteSplit";
+import { EditSplit } from "./EditSplit";
 import { Empty, Heading, niceDate } from "./ui";
 
 const tabs = [
@@ -70,6 +71,7 @@ function SplitRows({ rows, open }: { rows: SplitHistory[]; open?: (id: string) =
                   View offer <ArrowRight size={14} />
                 </Link>
               )}
+              {open && item && split.role === "posted" && <EditSplit offer={item} />}
               {open && split.role === "posted" && !split.completedAt && (
                 <DeleteSplit id={split.id} title={split.title} />
               )}

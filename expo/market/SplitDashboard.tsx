@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ActivityIndicator, StyleSheet, TouchableOpacity, View } from "react-native";
 import { router } from "expo-router";
 import { useMarket } from "./Market";
+import { EditSplitLink } from "./EditSplitLink";
 import { matchesSplit, needsRating, sharePrice, splitDate, splitList, splitStatus, type SplitFilter } from "./splitDisplay";
 import type { SplitHistory } from "./splits";
 import { colors, Icon, money, Text } from "./ui";
@@ -40,9 +41,12 @@ function SplitRow({ split }: { split: SplitHistory }) {
         <Icon name="chevron_right" size={22} color={colors.muted} />
       </View>
       </TouchableOpacity>
-      {!!action && <TouchableOpacity accessibilityRole="button" style={s.action} onPress={() => open(true)}>
-        <Text weight="bold" style={s.link}>{action}</Text>
-      </TouchableOpacity>}
+      <View style={s.actions}>
+        <EditSplitLink offer={split} owner={posted} />
+        {!!action && <TouchableOpacity accessibilityRole="button" style={s.action} onPress={() => open(true)}>
+          <Text weight="bold" style={s.link}>{action}</Text>
+        </TouchableOpacity>}
+      </View>
     </View>
   );
 }
@@ -122,7 +126,8 @@ const s = StyleSheet.create({
   caption: { color: "#516380", fontSize: 12 },
   card: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 18, borderWidth: 1, borderColor: colors.line },
   details: { gap: 7, paddingVertical: 3 },
-  action: { justifyContent: "center", minHeight: 40, marginBottom: -5 },
+  actions: { flexDirection: "row", alignItems: "center", gap: 12, flexWrap: "wrap" },
+  action: { justifyContent: "center", minHeight: 44 },
   title: { fontSize: 16, letterSpacing: -0.3 },
   meta: { color: colors.muted, fontSize: 13, lineHeight: 20, marginTop: 2 },
   link: { color: colors.blue, fontSize: 13 },

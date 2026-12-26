@@ -1,0 +1,91 @@
+-- Market writes stay behind the existing authenticated dispatcher.
+begin;
+alter function split_private.dispatch(text,jsonb) rename to dispatch_before_edit;
+revoke all on function split_private.dispatch_before_edit(text,jsonb) from public,anon,authenticated,service_role;
+
+create function split_private.dispatch(action text, payload jsonb)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  actor uuid := auth.uid();
+  original public.offers%rowtype;
+  edited public.offers%rowtype;
+  old_pieces integer;
+  reserved integer;
+  buyer uuid;
+  allowed text[] := array['id','expectedUpdatedAt','title','brand','category','description','store',
+    'city','area','meetingArea','lat','lng','offerType','originalPrice','totalPrice','expiresAt',
+    'quantity','capacity','minParticipants','ownerPieces'];
+begin
+  if action is distinct from 'edit_offer' then
+    return split_private.dispatch_before_edit(action,payload);
+  end if;
+  if actor is null or public.is_active() is not true then raise exception 'An active account is required.'; end if;
+  if jsonb_typeof(payload) is distinct from 'object' or octet_length(payload::text)>30000
+    or payload - allowed <> '{}'::jsonb then raise exception 'Invalid offer fields.'; end if;
+  select * into original from public.offers where id=(payload->>'id')::uuid for update;
+  if not found or original."ownerId" is distinct from actor or original."deletedAt" is not null then
+    raise exception 'Only the person who posted this split can edit it.' using errcode='42501';
+  end if;
+  if original.status not in ('Open','Full') or original."completedAt" is not null
+    or original."expiresAt"<=now() or original."imageReview" in ('processing','rejected') then
+    raise exception 'Only active, published split offers can be edited.';
+  end if;
+  if payload ? 'expectedUpdatedAt' and original."updatedAt" is distinct from (payload->>'expectedUpdatedAt')::timestamptz then
+    raise exception 'The offer changed. Reopen it before editing.';
+  end if;
+  perform public.assert_safe_market_payload(payload);
+  select pieces into old_pieces from public.offer_participants where "offerId"=original.id and "userId"=actor;
+  if old_pieces is null then raise exception 'Your reservation is unavailable.'; end if;
+  reserved := coalesce((payload->>'ownerPieces')::integer,old_pieces);
+  edited := jsonb_populate_record(original,payload - 'id' - 'expectedUpdatedAt' - 'ownerPieces');
+  edited.title := btrim(edited.title);
+  edited.store := btrim(edited.store);
+  edited.city := btrim(edited.city);
+  if edited."expiresAt" is null or not isfinite(edited."expiresAt") or edited."expiresAt"<=now()
+    then raise exception 'Choose a future expiry.'; end if;
+  if length(edited.brand)>100 or length(edited.area)>200 or length(edited."meetingArea")>200
+    or length(edited."offerType")>100 or btrim(coalesce(edited."offerType",''))='' then
+    raise exception 'Check your brand, location and offer type.';
+  end if;
+  if edited."totalPrice"<=0 or edited."originalPrice"<=0 or edited."totalPrice">edited."originalPrice"*edited.quantity
+    then raise exception 'Check the original and split prices.'; end if;
+  if reserved<1 or reserved>edited.quantity or edited."minParticipants"<>original."minParticipants"
+    or (edited.quantity<>original.quantity and (edited.quantity not between 2 and 1000 or edited.capacity<>edited.quantity))
+    or (edited.quantity=original.quantity and edited.capacity<>original.capacity) then
+    raise exception 'Check the total and reserved pieces.';
+  end if;
+  if (reserved<>old_pieces or edited.quantity<>original.quantity) and exists(
+    select 1 from public.offer_participants where "offerId"=original.id and "userId"<>actor)
+    then raise exception 'Piece counts are locked after another buyer joins.'; end if;
+  if original is not distinct from edited and old_pieces=reserved then return to_jsonb(original.id); end if;
+  perform public.rate_limit(actor,'edit_offer',30,3600);
+
+  -- Shrinking the owner's share first keeps claimedPieces <= quantity at all times.
+  if reserved<old_pieces then
+    update public.offer_participants set pieces=reserved where "offerId"=original.id and "userId"=actor;
+  end if;
+  update public.offers set title=edited.title, brand=edited.brand, category=edited.category,
+    description=edited.description, store=edited.store, city=edited.city, area=edited.area,
+    "meetingArea"=edited."meetingArea", lat=edited.lat, lng=edited.lng,
+    "offerType"=edited."offerType","originalPrice"=edited."originalPrice","totalPrice"=edited."totalPrice",
+    "expiresAt"=edited."expiresAt",quantity=edited.quantity,capacity=edited.capacity,
+    status=case when "claimedPieces">=edited.quantity or joined>=edited.capacity then 'Full' else 'Open' end
+    where id=original.id;
+  if reserved>old_pieces then
+    update public.offer_participants set pieces=reserved where "offerId"=original.id and "userId"=actor;
+  end if;
+  if original.title<>edited.title then
+    update public.conversations set title=edited.title where kind='offer' and "targetId"=original.id;
+  end if;
+  for buyer in select p."userId" from public.offer_participants p
+    where p."offerId"=original.id and p."userId"<>actor loop
+    perform public.deliver_notice(buyer,'Split offer updated',
+      edited.title || ' was edited by the owner. Review the latest details.','/dashboard/offers/'||original.id);
+  end loop;
+  insert into public.activity_logs("userId",body) values(actor,'Edited '||edited.title);
+  return to_jsonb(original.id);
+end $$;
+
+revoke all on function split_private.dispatch(text,jsonb) from public,anon;
+grant execute on function split_private.dispatch(text,jsonb) to authenticated,service_role;
+commit;

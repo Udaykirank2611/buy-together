@@ -95,6 +95,7 @@ it("completes a full split, rates in both directions and shows the public score 
   fireEvent.click(screen.getByRole("button", { name: "Completed (1)" }));
   await waitFor(() => expect(screen.queryByText(next.title)).toBeNull());
   expect(screen.getByText(offer.title)).toBeVisible();
+  expect(screen.queryByText("Edit split offer")).toBeNull();
   expect(snapshot().ratings[buyer.id]).toEqual({ average: 5, count: 1 });
   seller.unmount();
 
@@ -120,11 +121,94 @@ it("keeps a full split distinct from a completed transaction for a buyer", async
   await open(buyer.id, "/dashboard/my-offers?tab=joined");
   expect(await screen.findByText(offer.title)).toBeVisible();
   expect(screen.queryByText("Delete split offer")).toBeNull();
+  expect(screen.queryByText("Edit split offer")).toBeNull();
   expect(screen.getByRole("button", { name: "Completed (0)" })).toBeVisible();
   expect(screen.queryByRole("button", { name: /Mark as completed|Rate this split/ })).toBeNull();
   fireEvent.click(screen.getByText("View offer"));
   expect(await screen.findByText("Not interested")).toBeVisible();
+  expect(screen.queryByText("Edit split offer")).toBeNull();
   expect(screen.queryByRole("button", { name: /Mark as completed|Rate this split/ })).toBeNull();
+});
+
+it("lets the owner edit a full split without changing reservations, expiry, pin or photos", async () => {
+  const { owner, buyer, offer } = setup();
+  const seller = await open(owner.id, "/dashboard/my-offers?tab=posted");
+  const row = (await screen.findByText(offer.title)).closest("article")!;
+  fireEvent.click(within(row).getByText("Edit split offer"));
+  const form = within(await screen.findByRole("dialog", { name: "Edit split offer" }));
+  expect(form.getByLabelText("Product name")).toHaveValue(offer.title);
+  expect(form.getByLabelText("Total pieces")).toHaveAttribute("readonly");
+  expect(form.getByLabelText("Your pieces")).toHaveAttribute("readonly");
+  fireEvent.change(form.getByLabelText("Product name"), { target: { value: "Updated deal" } });
+  fireEvent.change(form.getByLabelText("Split price per piece (₹)"), {
+    target: { value: "12.50" },
+  });
+  fireEvent.click(form.getByText("Save changes"));
+  expect(await screen.findByText("Updated deal")).toBeVisible();
+  const saved = storedDemo();
+  expect(saved.offers.find((o) => o.id === offer.id)).toMatchObject({
+    ...offer,
+    title: "Updated deal",
+    totalPrice: 12.5 * offer.quantity,
+  });
+  const alerts = saved.notifications.filter((n) => n.title === "Split offer updated");
+  expect(alerts).toHaveLength(1);
+  expect(alerts[0]).toMatchObject({ userId: buyer.id, link: "/dashboard/offers/" + offer.id });
+  seller.unmount();
+  await open(buyer.id, alerts[0].link);
+  expect(await screen.findByRole("heading", { name: "Updated deal" })).toBeVisible();
+});
+
+it("keeps an unchanged edit silent and lets the owner update piece counts before anyone joins", async () => {
+  const { owner, next } = setup();
+  const seed = storedDemo();
+  seed.offers.find((o) => o.id === next.id)!.joined = 1;
+  localStorage.setItem(STORE, JSON.stringify(seed));
+  await open(owner.id, "/dashboard/offers/" + next.id);
+  fireEvent.click(await screen.findByText("Edit split offer"));
+  fireEvent.click(screen.getByText("Save changes"));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(storedDemo().activities).toEqual(seed.activities);
+  fireEvent.click(screen.getByText("Edit split offer"));
+  fireEvent.change(screen.getByLabelText("Total pieces"), { target: { value: "5" } });
+  fireEvent.change(screen.getByLabelText("Your pieces"), { target: { value: "6" } });
+  fireEvent.click(screen.getByText("Save changes"));
+  expect(await screen.findByRole("alert")).toHaveTextContent("remaining quantity");
+  fireEvent.change(screen.getByLabelText("Your pieces"), { target: { value: "3" } });
+  fireEvent.click(screen.getByText("Save changes"));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(storedDemo().offers.find((o) => o.id === next.id)).toMatchObject({
+    quantity: 5,
+    capacity: 5,
+    claimedPieces: 3,
+    status: "Open",
+  });
+});
+
+it("alerts every other interested buyer once and excludes people who only saved the offer", async () => {
+  const { owner, buyer, offer } = setup();
+  const seed = storedDemo();
+  const [second, savedOnly] = seed.profiles.filter((p) => p.id !== buyer.id && p.id !== owner.id);
+  const listing = seed.offers.find((o) => o.id === offer.id)!;
+  Object.assign(listing, { quantity: 4, joined: 3, capacity: 4, status: "Open" });
+  seed.offerMembers.push({ offerId: offer.id, userId: second.id, pieces: 1 });
+  seed.saved.push({ targetId: offer.id, userId: savedOnly.id, kind: "offer" });
+  localStorage.setItem(STORE, JSON.stringify(seed));
+  await open(owner.id, "/dashboard/offers/" + offer.id);
+  fireEvent.click(await screen.findByText("Edit split offer"));
+  fireEvent.change(screen.getByLabelText("Store locality"), { target: { value: "Miyapur" } });
+  fireEvent.click(screen.getByText("Save changes"));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  const saved = storedDemo();
+  expect(saved.offers.find((o) => o.id === offer.id)).toMatchObject({
+    area: "Miyapur",
+    lat: 17.496,
+    lng: 78.357,
+    status: "Open",
+    joined: 3,
+  });
+  const alerts = saved.notifications.filter((n) => n.title === "Split offer updated");
+  expect(alerts.map((n) => n.userId).sort()).toEqual([buyer.id, second.id].sort());
 });
 
 it("confirms owner deletion and tells the other buyer that the reservation was cancelled", async () => {
@@ -138,5 +222,8 @@ it("confirms owner deletion and tells the other buyer that the reservation was c
   fireEvent.click(await screen.findByText("Delete offer"));
   await waitFor(() => expect(screen.queryByText(offer.title)).toBeNull());
   expect(screen.getByText(next.title)).toBeVisible();
-  expect(storedDemo().notifications[0]).toMatchObject({ userId: buyer.id, title: "Split offer removed" });
+  expect(storedDemo().notifications[0]).toMatchObject({
+    userId: buyer.id,
+    title: "Split offer removed",
+  });
 });

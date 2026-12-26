@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { galleryCount, galleryObject, listingPhotos, photoPrefix } from './gallery'
+import { galleryCount, galleryObject, listingPhotos, photoPrefix, vehicleCover } from './gallery'
 import { galleryInput } from './galleryInput'
 import { storeGallery } from './gallery.server'
 import { isPublicImagePath } from '@/lib/media-response'
@@ -24,6 +24,13 @@ function backend(decisions: string[] = []) {
 }
 
 describe('ad galleries', () => {
+  it('opens Supabase vehicle photos directly and keeps the selected cover first', () => {
+    const images = paths.map(path => 'https://demo.supabase.co/storage/v1/object/public/vehicle-images/' + path)
+    const cover = vehicleCover(images)
+    expect(cover.split('#')[0]).toBe(images[0])
+    expect(listingPhotos(cover)).toEqual(images)
+    expect(listingPhotos(images[0] + '#photos=../a.png')).toEqual([images[0]])
+  })
   it('preserves the cover URL and gates every photo when any one needs review', async () => {
     const { client, insert, copy } = backend(['approved', 'processing', 'approved'])
     const { path } = await storeGallery(client, owner, split)

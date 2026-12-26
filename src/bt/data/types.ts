@@ -40,6 +40,7 @@ export interface Listing {
   createdAt: string
 }
 export interface Offer extends Listing {
+  updatedAt?: string
   completedAt?: string | null
   store: string
   offerType: string

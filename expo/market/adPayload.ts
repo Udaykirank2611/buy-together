@@ -1,5 +1,5 @@
 import type { AdLocation } from "./AdLocationField";
-import { listingPhotos, maxPhotos, photoPrefix } from "./gallery";
+import { isVehiclePhoto, listingPhotos, maxPhotos, photoPrefix } from "./gallery";
 import { groupQuestions, isVehicleCategory } from "./groupQuestions";
 
 export type AdKind = "offer" | "group";
@@ -73,9 +73,11 @@ export function photoFields(images: string[]): DraftPhotos {
   return { image: images[0] ?? "", extraImages: images.slice(1) };
 }
 
-export function photoPaths({ image, extraImages }: DraftPhotos, owner?: string) {
+export function photoPaths({ image, extraImages }: DraftPhotos, owner?: string, vehicle = false) {
   if (!image && !extraImages.length) return [];
   const images = [image, ...extraImages];
+  if (vehicle && images.length <= maxPhotos && new Set(images).size === images.length &&
+      images.every(value => typeof value === "string" && isVehiclePhoto(value, owner))) return images;
   if (images.length > maxPhotos || new Set(images).size !== images.length ||
     images.some(value => typeof value !== "string" || !listingPhoto.test(value) || listingPhotos(value).length !== 1 ||
       (owner !== undefined && !value.startsWith(photoPrefix + owner + "/")))) {
@@ -96,7 +98,7 @@ function product(draft: Draft) {
   const title = draft.title.trim();
   if (!title) throw new Error("Enter a product name.");
   if (title.length > 180) throw new Error("Keep the product name within 180 characters.");
-  photoPaths(draft);
+  photoPaths(draft, undefined, isVehicleCategory(draft.category));
   return { title, brand: draft.brand.trim(), image: draft.image };
 }
 
@@ -106,8 +108,8 @@ function storeName(draft: Draft) {
   return store;
 }
 
-function offerTerms(draft: Draft) {
-  if (!offerTypes.includes(draft.offerType)) throw new Error("Choose an offer type.");
+function offerTerms(draft: Draft, existingType?: string) {
+  if (draft.offerType !== existingType && !offerTypes.includes(draft.offerType)) throw new Error("Choose an offer type.");
   const originalPrice = amount(draft.original, "the original price");
   const pricePerPiece = amount(draft.split, "the split price");
   if (pricePerPiece > originalPrice) throw new Error("The split price can’t exceed the original price.");
@@ -149,10 +151,17 @@ function radius(draft: Draft) {
   return Number(draft.radius);
 }
 
+function adProduct(draft: Draft, categories: readonly string[]) {
+  return { category: category(draft, categories), ...product(draft), description: description(draft) };
+}
+
+export function offerDetails(draft: Draft, categories: readonly string[], existingType?: string) {
+  return { ...adProduct(draft, categories), store: storeName(draft), ...offerTerms(draft, existingType), meetingArea: draft.meetingArea.trim() };
+}
+
 export function adDetails(kind: AdKind, draft: Draft, categories: readonly string[]) {
-  const base = { category: category(draft, categories), ...product(draft), description: description(draft) };
-  if (kind === "offer") return { ...base, store: storeName(draft), ...offerTerms(draft), meetingArea: draft.meetingArea.trim() };
-  return { ...base, ...groupProduct(draft), ...preferences(draft), radius: radius(draft) };
+  if (kind === "offer") return offerDetails(draft, categories);
+  return { ...adProduct(draft, categories), ...groupProduct(draft), ...preferences(draft), radius: radius(draft) };
 }
 
 export function adPlace(location: AdLocation) {

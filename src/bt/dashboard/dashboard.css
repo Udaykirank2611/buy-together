@@ -474,6 +474,46 @@
   & .bt-dialog .bt-field {
     margin: 14px 0 20px;
   }
+  & .bt-dialog:has(.bt-split-edit) {
+    width: min(620px, calc(100% - 24px));
+    padding-bottom: 0;
+    scroll-padding-bottom: 86px;
+  }
+  & .bt-split-edit {
+    & fieldset {
+      display: grid;
+      gap: 14px;
+      margin: 0 0 22px;
+      padding: 0;
+      border: 0;
+    }
+    & legend {
+      margin-bottom: 10px;
+      color: var(--dash-ink);
+      font-size: 16px;
+      font-weight: 650;
+    }
+    & .bt-field {
+      margin: 0;
+    }
+    & input[readonly] {
+      background: var(--dash-light);
+      color: var(--dash-muted);
+    }
+    & footer {
+      position: sticky;
+      bottom: 0;
+      display: grid;
+      gap: 10px;
+      padding: 14px 0;
+      border-top: 1px solid var(--dash-edge);
+      background: white;
+    }
+    & footer .bt-row {
+      justify-content: flex-end;
+      flex-wrap: wrap;
+    }
+  }
   & .bt-spin {
     animation: bt-dash-spin 1s linear infinite;
   }

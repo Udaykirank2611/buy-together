@@ -6,7 +6,7 @@ import { ActivityIndicator, Keyboard, Platform, Pressable, StyleSheet, View } fr
 import { supabase } from "@/integrations/supabase/client";
 import { apiFetch, isBackendAvailable } from "@/lib/lovable-api";
 import { photoFields, photoPaths, uploadedImage, type AdKind, type DraftPhotos } from "./adPayload";
-import { maxPhotos, photoPrefix } from "./gallery";
+import { isVehiclePhoto, maxPhotos, photoPrefix, vehicleCover } from "./gallery";
 import { colors, Icon, Text } from "./ui";
 import { PhotoButton } from "./PhotoViewer";
 
@@ -73,9 +73,9 @@ function Preview({ kind, userId, image, local, index, single }: {
 }) {
   const [remote, setRemote] = useState("");
   const [failed, setFailed] = useState(false);
-  const src = local || remote;
+  const src = local || (isVehiclePhoto(image, userId) ? image : remote);
   useEffect(() => {
-    if (local) return;
+    if (local || isVehiclePhoto(image, userId)) return;
     let active = true;
     // Only the current owner can retrieve a short-lived preview of an unpublished split offer.
     if (kind === "offer") {
@@ -101,8 +101,16 @@ function Preview({ kind, userId, image, local, index, single }: {
   </PhotoButton>;
 }
 
+async function uploadVehicle(base64: string, userId: string) {
+  const { data, error } = await supabase.functions.invoke("vehicle-photo", { body: { base64 } });
+  if (error || !data?.url || !isVehiclePhoto(data.url, userId)) {
+    throw new Error("Couldn’t upload the vehicle photo. Check your administrator access and try again.");
+  }
+  return data.url as string;
+}
+
 export function useAdPhoto(kind: AdKind, userId: string, draft: DraftPhotos,
-  change: (photos: DraftPhotos) => void, submitting: boolean) {
+  change: (photos: DraftPhotos) => void, submitting: boolean, vehicle = false) {
   const images = draft.image ? [draft.image, ...draft.extraImages] : [];
   const remaining = maxPhotos - images.length;
   const purpose = kind === "offer" ? "split-offer" : "standard";
@@ -150,15 +158,15 @@ export function useAdPhoto(kind: AdKind, userId: string, draft: DraftPhotos,
         setProgress("Uploading " + (i + 1) + " of " + assets.length + "…");
         const { base64, contentType, uri } = await prepare(asset);
         if (base64.length > Math.ceil(maxBytes / 3) * 4) throw new Error("Choose a photo up to 5 MB.");
-        const { path } = await photoRequest(userId, { base64, contentType, purpose });
-        const image = uploadedImage(path, userId);
+        const image = vehicle ? await uploadVehicle(base64, userId) :
+          uploadedImage((await photoRequest(userId, { base64, contentType, purpose })).path, userId);
         if (images.includes(image) || additions[image]) throw new Error("Choose different photos for this ad.");
         additions[image] = uri;
       }
       if (!mounted.current) return;
       // Commit this selection only once every upload succeeds. Never save local URLs in drafts.
       const next = photoFields([...images, ...Object.keys(additions)]);
-      photoPaths(next, userId);
+      photoPaths(next, userId, vehicle);
       Object.values(additions).forEach(uri => blobs.current.add(uri));
       setPreviews(current => ({ ...current, ...additions }));
       change(next);
@@ -189,7 +197,8 @@ export function useAdPhoto(kind: AdKind, userId: string, draft: DraftPhotos,
   }
 
   async function coverForSubmission() {
-    const paths = photoPaths(draft, userId);
+    const paths = photoPaths(draft, userId, vehicle);
+    if (vehicle && isVehiclePhoto(draft.image, userId)) return vehicleCover(paths);
     if (paths.length < 2) return draft.image;
     const key = JSON.stringify({ purpose, paths });
     if (gallery.current?.key === key) return gallery.current.image;

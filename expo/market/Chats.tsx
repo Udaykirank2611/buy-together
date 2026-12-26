@@ -10,6 +10,7 @@ import {
   attachmentUrl, earlierMessages, messageText, pageSize, sendText, type Chat, type ChatMessage,
 } from "./chatApi";
 import { useChatFeed } from "./useChatFeed";
+import { NotificationBell } from "./Notifications";
 import { profilePhoto } from "./session";
 import { colors, Empty, Icon, Loading, Text } from "./ui";
 import { useKeyboardInset } from "./useKeyboardInset";
@@ -79,7 +80,10 @@ export function Chats({ userId, openChat }: InboxProps) {
     <View style={[s.screen, s.column]}>
       <View style={s.inboxHeading}>
         <Text accessibilityRole="header" weight="heading" style={s.heading}>Chats</Text>
-        {unread > 0 && <Text weight="bold" style={s.unread}>{unread} unread</Text>}
+        <View style={s.inboxActions}>
+          {unread > 0 && <Text weight="bold" style={s.unread}>{unread} unread</Text>}
+          <NotificationBell />
+        </View>
       </View>
       <View style={s.search}>
         <Icon name="search" size={22} color={colors.muted} />
@@ -362,6 +366,7 @@ const s = StyleSheet.create({
   flex: { flex: 1, minHeight: 0, minWidth: 0 },
   column: { alignSelf: "center", width: "100%", maxWidth: 680 },
   inboxHeading: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 18, minHeight: 68, paddingVertical: 12 },
+  inboxActions: { flexDirection: "row", alignItems: "center", gap: 10 },
   heading: { fontSize: 26, letterSpacing: -0.9, color: colors.ink },
   unread: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20, fontSize: 12, color: colors.blue, backgroundColor: colors.soft },
   search: { marginHorizontal: 18, marginBottom: 6, minHeight: 48, borderRadius: 15, paddingHorizontal: 13, backgroundColor: "#F2F5FA", flexDirection: "row", alignItems: "center", gap: 8 },

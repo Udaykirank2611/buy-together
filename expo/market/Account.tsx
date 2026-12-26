@@ -13,6 +13,7 @@ import { useMarket } from "./Market";
 import { MemberRating } from "./MemberRating";
 import { SplitDashboard } from "./SplitDashboard";
 import { GroupActivity } from "./GroupActivity";
+import { NotificationBell } from "./Notifications";
 
 // Google blocks its sign-in page inside the preview frame, so the browser build cannot finish this flow.
 const previewOnly = Platform.OS === "web";
@@ -315,6 +316,7 @@ export function Account({ onBack }: AccountProps) {
           <Text numberOfLines={1} style={s.help}>{user.email}</Text>
           <MemberRating id={user.id} />
         </View>
+        <NotificationBell />
       </View>
       <SplitDashboard />
       <GroupActivity userId={user.id} />

@@ -10,13 +10,27 @@ vi.mock('../data/uploads', () => ({ upload }))
 vi.mock('../data/gallery.functions', () => ({ assembleGallery: assemble }))
 vi.mock('./ReviewImage', () => ({ ReviewImage: () => null }))
 
-function Product() {
+function Product({ vehicle = false }: { vehicle?: boolean }) {
   const [photos, setPhotos] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  return <AdPhotos offer={false} images={photos} change={setPhotos} uploading={busy}
+  return <AdPhotos offer={false} vehicle={vehicle} images={photos} change={setPhotos} uploading={busy}
     setUploading={setBusy} error={error} setError={setError} />
 }
+
+it('publishes multiple vehicle photos as public Storage URLs without the private gallery proxy', async () => {
+  const folder = 'https://demo.supabase.co/storage/v1/object/public/vehicle-images/' + crypto.randomUUID() + '/'
+  const files = ['front','side'].map(name => new File(['bytes'], name + '.webp', { type: 'image/webp' }))
+  const names = files.map(() => crypto.randomUUID() + '.webp')
+  const urls = names.map(name => folder + name)
+  for (const url of urls) upload.mockResolvedValueOnce(url)
+  render(<Product vehicle />)
+  fireEvent.change(screen.getByLabelText('Upload product image'), { target: { files } })
+  await screen.findByLabelText('Remove photo 2')
+  expect(upload).toHaveBeenCalledWith(files[0], 'listing-images', 'vehicle')
+  const ordered = screen.getAllByAltText(/Product photo/).map(el => el.getAttribute('src')!)
+  expect(await publishPhotos(ordered, false)).toBe(urls[0] + '#photos=' + names[1])
+})
 
 it('accepts multiple photos, changes the cover and removes a photo before posting', async () => {
   const paths = ['first.jpeg', 'second.png', 'third.webp'].map(file => crypto.randomUUID() + '/' + file)

@@ -17,6 +17,7 @@ type Props = {
   location: AdLocation;
   setLocation: (value: AdLocation) => void;
   photo: ReactNode;
+  editing?: { locked: boolean };
 };
 
 function Field({ label, ...props }: TextInputProps & { label: string }) {
@@ -102,7 +103,7 @@ function Review({ kind, draft: d, location, photo }: Props) {
 }
 
 export function AdSteps(props: Props) {
-  const { stage, kind, categories, draft: d, edit, location, setLocation, photo } = props;
+  const { stage, kind, categories, draft: d, edit, location, setLocation, photo, editing } = props;
   const { width, fontScale } = useWindowDimensions();
   const singleColumn = Math.min(width, 680) < 344 * fontScale;
   const offer = kind === "offer";
@@ -144,6 +145,7 @@ export function AdSteps(props: Props) {
       </>;
     case "Product":
       return <>
+        {editing && select("category", "Category", categories)}
         {field("title", offer ? "Product name" : "Product or model name", { placeholder: "e.g. " + (offer ? "Everyday running shoes" : q.productExample) })}
         {field("brand", "Brand", { placeholder: "Optional" })}
         {photo}
@@ -159,16 +161,21 @@ export function AdSteps(props: Props) {
       </>;
     case "Offer terms":
       return <>
-        {field("store", "Store name", { placeholder: "Enter now or use the map next" })}
+        {!editing && field("store", "Store name", { placeholder: "Enter now or use the map next" })}
         {select("offerType", "Offer type", offerTypes)}
         {price("original", "Original price per unit")}
         {price("split", "Price for one piece after split")}
-        {count("quantity", "Total pieces in the offer")}
-        {count("owner", "How many pieces do you need?")}
+        {editing?.locked ? <View style={s.info}>
+          <Text weight="bold">{d.quantity} pieces · {d.owner} for you</Text>
+          <Text style={s.body}>Other buyers have reserved pieces, so the quantities are locked.</Text>
+        </View> : <>
+          {count("quantity", "Total pieces in the offer")}
+          {count("owner", "How many pieces do you need?")}
+        </>}
         {date}
-        <View style={s.info}>
+        {!editing?.locked && <View style={s.info}>
           <Text weight="medium" style={s.blue}>{Math.max(0, (+d.quantity - +d.owner) || 0)} pieces available for other buyers · Your share {money(+d.split * +d.owner || 0)}</Text>
-        </View>
+        </View>}
       </>;
     case "Location":
       return <>

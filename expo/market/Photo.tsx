@@ -37,7 +37,7 @@ export function Photo({ uri, item, style, fallback, hero }: {
     </Pressable> : <View style={frame}>{icon}</View>;
   }
   const gallery = item.type === "room" ? [] : listingPhotos(item.image);
-  const sources = gallery.length > 1 ? gallery.map(path => mediaOrigin + path) : undefined;
+  const sources = gallery.length > 1 ? gallery.map(path => path.startsWith("/") ? mediaOrigin + path : path) : undefined;
   return <PhotoButton source={source} sources={sources} style={frame} title={item.title} badge={hero ? "hero" : "corner"}>
     <Image style={StyleSheet.absoluteFill} source={source} contentFit="cover" recyclingKey={uri} onError={() => setFailed(uri)} />
   </PhotoButton>;

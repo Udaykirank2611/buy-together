@@ -1,1 +1,5 @@
 project_id = "vvehwbwmcorsudyscmri"
+
+[functions.vehicle-photo]
+# The function verifies the signed-in user with Auth and checks the live admin role.
+verify_jwt = false

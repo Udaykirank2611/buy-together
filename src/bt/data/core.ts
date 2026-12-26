@@ -1,5 +1,6 @@
 import { client, isDemo, refresh, snapshot } from './store'
-import { completeDemoSplit, deleteDemoSplit, rateDemoSplit } from './splitDemo'
+import { completeDemoSplit, deleteDemoSplit, editDemoSplit, rateDemoSplit } from './splitDemo'
+import type { SplitEdit } from './splitEdit'
 import {
   transact,
   setDemoSession,
@@ -93,6 +94,10 @@ const openConversation = (kind: Kind | 'direct', targetId: string) =>
   )
 
 export const api = {
+  editSplit: (input: SplitEdit, expectedUpdatedAt?: string) => {
+    validatePosting(input, snapshot().isAdmin)
+    return change('edit_offer', { ...input, expectedUpdatedAt }, (s, actor) => editDemoSplit(s, actor, input))
+  },
   deleteSplit: (id: string) =>
     change('delete_split', { id }, (s, actor) => deleteDemoSplit(s, actor, id)),
   completeSplit: (id: string) =>

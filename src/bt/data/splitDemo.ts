@@ -1,6 +1,8 @@
 import { activity, notify, now } from './demo'
 import type { DemoStore } from './seed'
 import type { RatingSummary, SplitHistory } from './types'
+import { canEditSplit, hasSplitChanges, type SplitEdit } from './splitEdit'
+import { validateOfferPieces } from './offerPieces'
 
 export function demoSplitData(s: DemoStore, actor: string) {
   const scores = s.ratings ?? []
@@ -40,6 +42,33 @@ export function demoSplitData(s: DemoStore, actor: string) {
     })
   }
   return { ratings, splits }
+}
+
+export function editDemoSplit(s: DemoStore, actor: string, input: SplitEdit) {
+  const offer = s.offers.find(o => o.id === input.id)
+  if (!offer || !canEditSplit(offer, actor)) throw new Error('You can only edit your own active split offers.')
+  const participants = s.offerMembers.filter(m => m.offerId === offer.id)
+  const owner = participants.find(m => m.userId === actor)
+  if (!owner) throw new Error('Your reservation is unavailable.')
+  const pieces = owner.pieces ?? offer.quantity / offer.capacity
+  const { ownerPieces, ...fields } = input
+  const buyers = participants.filter(m => m.userId !== actor)
+  if (buyers.length && (pieces !== ownerPieces || offer.quantity !== fields.quantity ||
+      offer.capacity !== fields.capacity || offer.minParticipants !== fields.minParticipants))
+    throw new Error('Piece counts are locked after another buyer joins.')
+  validateOfferPieces(ownerPieces, fields.quantity)
+  if (!hasSplitChanges(offer, pieces, input)) return offer.id
+  Object.assign(offer, fields)
+  if (!buyers.length) {
+    owner.pieces = ownerPieces
+    offer.claimedPieces = ownerPieces
+    offer.status = ownerPieces === offer.quantity ? 'Full' : 'Open'
+  }
+  for (const buyer of buyers) {
+    notify(s, buyer.userId, 'Split offer updated', offer.title + ' was edited by the owner. Review the latest details.', '/dashboard/offers/' + offer.id)
+  }
+  activity(s, actor, 'Edited ' + offer.title)
+  return offer.id
 }
 
 export function deleteDemoSplit(s: DemoStore, actor: string, id: string) {

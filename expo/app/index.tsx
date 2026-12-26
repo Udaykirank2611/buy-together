@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useLocalSearchParams } from "expo-router";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Account } from "@/market/Account";
 import { Browse } from "@/market/Browse";
@@ -18,7 +19,8 @@ const tabs = [
 type Tab = typeof tabs[number]["name"];
 
 export default function HomeScreen() {
-  const [tab, select] = useState<Tab>("Home");
+  const params = useLocalSearchParams<{ tab?: string }>();
+  const [tab, select] = useState<Tab>(params.tab === "Account" ? "Account" : "Home");
   const { user } = useSession();
   function screen() {
     if (tab === "Account") return <Account key={user?.id} />;

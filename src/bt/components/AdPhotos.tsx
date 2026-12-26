@@ -1,13 +1,14 @@
 import { useRef, useState } from 'react'
 import { ImagePlus, X } from 'lucide-react'
 import { upload } from '../data/uploads'
-import { maxPhotos, photoPrefix } from '../data/gallery'
+import { isVehiclePhoto, maxPhotos, photoPrefix, vehicleCover } from '../data/gallery'
 import { assembleGallery } from '../data/gallery.functions'
 import { ReviewImage } from './ReviewImage'
 import { ZoomImage } from './ZoomImage'
 import './ad-photos.css'
 
 export async function publishPhotos(images: string[], offer: boolean) {
+  if (!offer && images.some(url => isVehiclePhoto(url))) return vehicleCover(images)
   if (images.length < 2 || images.every(src => src.startsWith('data:image/'))) return images[0] || ''
   const { path } = await assembleGallery({
     data: {
@@ -19,11 +20,12 @@ export async function publishPhotos(images: string[], offer: boolean) {
 }
 
 export function AdPhotos({
-  images, change, offer, uploading, setUploading, error, setError, disabled,
+  images, change, offer, vehicle, uploading, setUploading, error, setError, disabled,
 }: {
   images: string[]
   change: (images: string[]) => void
   offer: boolean
+  vehicle?: boolean
   uploading: boolean
   setUploading: (value: boolean) => void
   error: string
@@ -43,7 +45,7 @@ export function AdPhotos({
     try {
       for (const [i, file] of files.entries()) {
         setProgress('Uploading ' + (i + 1) + ' of ' + files.length + '…')
-        next.push(await upload(file, 'listing-images', offer ? 'split-offer' : 'standard'))
+        next.push(await upload(file, 'listing-images', offer ? 'split-offer' : vehicle ? 'vehicle' : 'standard'))
         change([...next])
       }
     } catch (cause) {

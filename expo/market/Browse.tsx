@@ -3,6 +3,7 @@ import { FlatList, Pressable, StyleSheet, TextInput, TouchableOpacity, View, use
 import { ListingRow, Spotlight } from "./Cards";
 import { useDiscoveryLocation } from "./Location";
 import { LocationPicker } from "./LocationPicker";
+import { NotificationBell } from "./Notifications";
 import { cityName, supportedCities } from "./geo";
 import { useMarket } from "./Market";
 import { useSession } from "./session";
@@ -78,7 +79,10 @@ export function Browse({ section, explore }: { section: Section; explore: () => 
   return <View style={s.page}>
     <View style={[s.row, s.header]}>
       {home ? <Wordmark /> : <Text weight="heading" style={s.heading}>{vehicles ? "Vehicles" : "My collection"}</Text>}
-      <LocationPicker cities={cities} />
+      <View style={s.headerActions}>
+        <LocationPicker cities={cities} withBell={!!user} />
+        {user && <NotificationBell />}
+      </View>
     </View>
     <View style={s.toolbar}>
       <View style={s.search}>
@@ -144,7 +148,8 @@ export function Browse({ section, explore }: { section: Section; explore: () => 
 const s = StyleSheet.create({
   page: { flex: 1, alignSelf: "center", width: "100%", maxWidth: 680 },
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
-  header: { paddingHorizontal: 18, paddingTop: 12, paddingBottom: 13, minHeight: 68 },
+  header: { paddingHorizontal: 18, paddingTop: 12, paddingBottom: 13, minHeight: 68, gap: 5 },
+  headerActions: { flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: 3, flexShrink: 1, maxWidth: "56%" },
   heading: { fontSize: 25, letterSpacing: -1, flexShrink: 1 },
   toolbar: { marginHorizontal: 18, flexDirection: "row", alignItems: "stretch", gap: 9 },
   search: { flex: 1, paddingHorizontal: 12, minHeight: 48, flexDirection: "row", alignItems: "center", gap: 7, backgroundColor: "#F2F5FA", borderRadius: 15 },

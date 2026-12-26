@@ -8,7 +8,7 @@ import { useAdPhoto } from "./AdPhoto";
 import { AdSteps } from "./AdSteps";
 import { AdWizardLayout } from "./AdWizardLayout";
 import { adDetails, adPlace, newDraft, photoPaths, stages, validateStep, type AdKind, type Draft } from "./adPayload";
-import { postingCategories } from "./groupQuestions";
+import { isVehicleCategory, postingCategories } from "./groupQuestions";
 import { useDiscoveryLocation } from "./Location";
 import { useMarket } from "./Market";
 import { back, openListing } from "./navigation";
@@ -29,7 +29,7 @@ function restore(raw: string, kind: AdKind, userId: string): Form {
   // Earlier drafts stored only image. Validate the entire gallery before previewing anything.
   draft.extraImages = saved.draft.extraImages ?? [];
   if (!Array.isArray(draft.extraImages)) throw new Error("Invalid draft photos");
-  photoPaths(draft, userId);
+  photoPaths(draft, userId, isVehicleCategory(draft.category));
   const { city, area, point, source, suggested } = saved.location;
   const attached = point && (source === "pin" || source === "place") && Number.isFinite(point.lat) && Number.isFinite(point.lng);
   return { draft, location: {
@@ -71,11 +71,15 @@ export function PostAd({ kind }: { kind: AdKind }) {
   }
 
   function edit(change: Partial<Draft>) {
-    setDraft(previous => ({ ...previous, ...change }));
+    setDraft(previous => ({
+      ...previous, ...change,
+      ...(!offer && change.category && isVehicleCategory(change.category) !== isVehicleCategory(previous.category)
+        ? { image: "", extraImages: [] } : {}),
+    }));
     clearFeedback();
   }
 
-  const photo = useAdPhoto(kind, userId, draft, edit, busy);
+  const photo = useAdPhoto(kind, userId, draft, edit, busy, !offer && admin && isVehicleCategory(draft.category));
 
   // A GPS fix can arrive after opening the form. Only prefill the city and
   // never overwrite a saved draft, a pin, or a manually edited location.

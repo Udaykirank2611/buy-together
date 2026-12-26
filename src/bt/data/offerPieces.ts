@@ -1,5 +1,16 @@
 import type { Offer } from './types'
 
+export const splitOfferTypes = [
+  'Buy 1 Get 1',
+  'Buy 1 Get 2',
+  'Multi-buy discount',
+  'Family pack',
+  'Bulk discount',
+  'Combo deal',
+  'Bundle offer',
+  'Other',
+]
+
 export function offerPiecePrice(offer: Pick<Offer, 'totalPrice' | 'quantity'>) {
   return Math.round((offer.totalPrice / offer.quantity) * 100) / 100
 }
