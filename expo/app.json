@@ -24,6 +24,13 @@
     "plugins": [
       "./plugins/lovable-android-min-sdk",
       "expo-router",
+      [
+        "expo-notifications",
+        {
+          "defaultChannel": "marketplace",
+          "color": "#245AE7"
+        }
+      ],
       "expo-asset",
       "expo-status-bar",
       "expo-web-browser",

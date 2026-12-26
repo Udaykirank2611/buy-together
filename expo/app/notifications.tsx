@@ -4,6 +4,7 @@ import { router, useFocusEffect } from "expo-router";
 import { useMarket } from "@/market/Market";
 import { Page, back } from "@/market/navigation";
 import { useNotifications } from "@/market/Notifications";
+import { DeviceAlertControl } from "@/market/DeviceNotifications";
 import { notificationTarget, noticeBody, type Notice } from "@/market/noticeLinks";
 import { colors, Empty, Icon, Loading, Text } from "@/market/ui";
 
@@ -64,6 +65,7 @@ function Inbox() {
         </Pressable>
         <Text accessibilityRole="header" weight="heading" style={s.heading}>Notifications</Text>
       </View>
+      <DeviceAlertControl />
       {loaded && <View style={s.summary}>
         <Text weight="bold" accessibilityLiveRegion="polite" style={s.summaryText}>
           {unread ? unread + " unread" : "All caught up"}

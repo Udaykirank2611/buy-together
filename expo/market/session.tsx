@@ -1,4 +1,5 @@
 import type { User } from "@supabase/supabase-js";
+import { Platform } from "react-native";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { startGoogleSignIn } from "./google";
@@ -143,6 +144,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   async function signOut() {
     try {
+      // Unregister before discarding the JWT. Session deletion also cascades on the server.
+      if (Platform.OS !== "web" && buyer) {
+        try {
+          await supabase.rpc("market_action", { action: "mobile_device", payload: { enabled: false } })
+            .abortSignal(AbortSignal.timeout(3000));
+        } catch {
+          // A network failure must never prevent local sign-out.
+        }
+      }
       const { error } = await supabase.auth.signOut({ scope: "local" });
       if (error) throw error;
       setSessionId(null);

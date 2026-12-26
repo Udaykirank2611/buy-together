@@ -7,3 +7,8 @@ web-build/
 *.log
 .DS_Store
 .env*.local
+google-services.json
+GoogleService-Info.plist
+*.p8
+*.p12
+*service-account*.json

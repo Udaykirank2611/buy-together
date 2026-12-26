@@ -7,6 +7,7 @@ import { fonts } from "@/market/ui";
 import { SessionProvider } from "@/market/session";
 import { MarketProvider } from "@/market/Market";
 import { NotificationProvider } from "@/market/Notifications";
+import { DeviceNotifications } from "@/market/DeviceNotifications";
 import { LocationProvider } from "@/market/Location";
 import { Stack, ThemeProvider } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -95,11 +96,13 @@ export default function RootLayout() {
                 <SessionProvider>
                   <MarketProvider>
                     <NotificationProvider>
-                      <LocationProvider>
-                        <ExpandHost>
-                          <Stack screenOptions={{ headerShown: false, ...platformStackOptions }} />
-                        </ExpandHost>
-                      </LocationProvider>
+                      <DeviceNotifications>
+                        <LocationProvider>
+                          <ExpandHost>
+                            <Stack screenOptions={{ headerShown: false, ...platformStackOptions }} />
+                          </ExpandHost>
+                        </LocationProvider>
+                      </DeviceNotifications>
                     </NotificationProvider>
                   </MarketProvider>
                 </SessionProvider>
