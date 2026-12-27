@@ -244,6 +244,7 @@ export function Cars({ market, onTask }: { market: Market; onTask: (task: Task) 
           {results.map((group) => (
             <article key={group.id} className="ad-car-row" aria-label={group.title}>
               <ZoomImage
+                thumbnail
                 src={group.image || "/images/car.webp"}
                 alt={group.title}
                 loading="lazy"

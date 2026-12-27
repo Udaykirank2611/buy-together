@@ -1,9 +1,11 @@
 import { makeSeed } from './seed'
 import { emptySplits, loadHistory, loadRatings } from '../../../expo/market/splitData'
 import { demoSplitData } from './splitDemo'
-import { useSyncExternalStore } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 import type { Market, Notice } from './types'
 import { messageNoticeBody } from './chat'
+import { inboxPreviews, replacePreviews } from './webInbox'
+import { browsing, catalogRows, pageSize } from './webCatalog'
 import { withoutRoomActivity } from '../rooms/lock'
 import { demoCurrent, demoAdmin, storedDemo, STORE } from './demo'
 import { supabase } from '@/integrations/supabase/client'
@@ -41,8 +43,10 @@ const empty: Market = {
   auditLogs: [],
 }
 let state: Market = empty
+let roomThreads: Market['conversations'] = []
 const listeners = new Set<() => void>()
 const publish = (next: Market) => {
+  roomThreads = next.conversations.filter(row => row.kind === 'room')
   state = withoutRoomActivity(next)
   listeners.forEach((fn) => fn())
 }
@@ -62,18 +66,36 @@ function getServerMarket(): Market {
   }
   return initialPublicMarket
 }
-export const useMarket = () =>
-  useSyncExternalStore(subscribe, snapshot, getServerMarket)
+export function useMarket() {
+  const current = useSyncExternalStore(subscribe, snapshot, getServerMarket)
+  const expand = current.compactCatalog && !browsing()
+  useEffect(() => {
+    if (expand) void refresh()
+  }, [expand])
+  // A direct detail, edit, analytics or chat screen requires complete rows.
+  return expand ? { ...current, ready: false } : current
+}
 let sessionVersion = 0
 let lastRefresh = Promise.resolve()
 let pendingRefresh: Promise<void> | undefined
-export function refresh() {
+type Scope = 'all' | 'inbox' | string[]
+function combineScope(first: Scope, next: Scope): Scope {
+  if (first === 'all' || next === 'all') return 'all'
+  if (first === 'inbox' || next === 'inbox') return 'inbox'
+  const ids = [...new Set([...first, ...next])]
+  return ids.length > 40 ? 'inbox' : ids
+}
+let needed: Scope = []
+export function refresh(scope: Scope = 'all') {
+  needed = combineScope(needed, scope)
   // Coalesce overlapping requests. A mutation waits for a read that starts
   // after it commits, even when a realtime event is refreshing the inbox.
   if (!pendingRefresh) {
     pendingRefresh = lastRefresh.then(() => {
       pendingRefresh = undefined
-      return loadMarket()
+      const scope = needed
+      needed = []
+      return loadMarket(scope)
     })
     lastRefresh = pendingRefresh
   }
@@ -86,7 +108,7 @@ function formatNotice(notice: Notice) {
     : notice
 }
 
-async function loadMarket() {
+async function loadMarket(scope: Scope) {
   const ticket = sessionVersion
   try {
     if (invalidConfiguration)
@@ -172,10 +194,7 @@ async function loadMarket() {
     }
     const { data, error: sessionError } = await client.auth.getSession()
     if (sessionError) throw sessionError
-    const verified = data.session ? await client.auth.getUser() : null
-    if (verified?.error) throw verified.error
-    const id = verified?.data.user?.id
-    const query = async (table: string, field?: string, value?: string) => {
+    const query = async (table: string, field?: string, value?: string | string[]) => {
       const compound: Record<string, string[]> = {
         user_roles: ['userId'],
         user_preferences: ['userId'],
@@ -188,7 +207,7 @@ async function loadMarket() {
         conversation_members: ['conversationId', 'userId'],
       }
       let builder = client.from(table).select('*')
-      if (field && value) builder = builder.eq(field, value)
+      if (field && value) builder = Array.isArray(value) ? builder.in(field, value) : builder.eq(field, value)
       for (const key of compound[table] || ['id']) builder = builder.order(key)
       const result: NonNullable<Awaited<typeof builder>['data']> = []
       const pageSize = 250
@@ -203,9 +222,41 @@ async function loadMarket() {
         if (rows.length < pageSize) return result
       }
     }
+    const viewer = data.session?.user.id
+    if (scope !== 'all' && viewer && state.user?.id === viewer) {
+      if (Array.isArray(scope) && !scope.length) {
+        const notices = await query('notifications', 'userId', viewer)
+        if (ticket === sessionVersion && state.user?.id === viewer)
+          publish({ ...state, conversations: [...state.conversations, ...roomThreads],
+            notifications: (notices as Notice[]).map(formatNotice) })
+        return
+      }
+      const threads = Array.isArray(scope) && scope.length && scope.every(id => state.conversations.some(c => c.id === id))
+        ? scope : undefined
+      const [members, notices] = await Promise.all([
+        query('conversation_members', 'conversationId', threads),
+        query('notifications', 'userId', viewer),
+      ])
+      const inbox = await inboxPreviews(client, viewer, members, state.blockedUsers, threads)
+      if (ticket !== sessionVersion || state.user?.id !== viewer) return
+      const known = new Set(state.profiles.map(p => p.id))
+      // A newly connected member may also have a new listing or profile.
+      // Fall through once for those joins instead of losing their name.
+      if (members.every(row => known.has(row.userId))) {
+        const updates = threads ? replacePreviews(state, threads, members, inbox) : { ...inbox, conversationMembers: members }
+        publish({ ...state, ...updates,
+          conversations: threads ? [...updates.conversations, ...roomThreads] : updates.conversations,
+          notifications: (notices as Notice[]).map(formatNotice) })
+        return
+      }
+    }
+    const verified = data.session ? await client.auth.getUser() : null
+    if (verified?.error) throw verified.error
+    const id = verified?.data.user?.id
+    const browse = browsing()
     const [offers, groups, dealers, quotes, history] = await Promise.all([
-      id ? query('offers') : query('offers', 'status', 'Open'),
-      query('buying_groups'),
+      catalogRows(client, 'offers', !id, browse),
+      catalogRows(client, 'buying_groups', !id, browse),
       query('dealerships'),
       id ? query('dealer_quotes') : [],
       loadHistory(client, id),
@@ -216,22 +267,20 @@ async function loadMarket() {
       ...groups.map(g => g.ownerId),
       ...history.splits.flatMap(row => row.partners.map(partner => partner.id)),
     ])
-    const shared = { ...empty, ...history, ready: true, offers, groups, dealers, quotes }
+    const compactCatalog = browse && (offers.length > pageSize || groups.length > pageSize)
+    const shared = { ...empty, ...history, ready: true, offers, groups, dealers, quotes, compactCatalog }
     if (!id) {
       const publicRatings = await ratings
       if (ticket === sessionVersion) publish({ ...shared, ...publicRatings })
       return
     }
     const [
-      profiles,
       roles,
       prefs,
       groupMembers,
       offerMembers,
       notifications,
       reports,
-      conversations,
-      messages,
       acts,
       savedO,
       savedG,
@@ -239,26 +288,44 @@ async function loadMarket() {
       blocks,
       cm,
     ] = await Promise.all([
-      query('profiles'),
       query('user_roles', 'userId', id),
       query('user_preferences', 'userId', id),
       query('buying_group_members'),
       query('offer_participants'),
       query('notifications', 'userId', id),
       query('reports'),
-      query('conversations'),
-      query('messages'),
-      query('activity_logs'),
-      query('saved_offers'),
-      query('saved_groups'),
-      query('quote_interests'),
-      query('user_blocks'),
+      query('activity_logs', 'userId', id),
+      query('saved_offers', 'userId', id),
+      query('saved_groups', 'userId', id),
+      query('quote_interests', 'userId', id),
+      query('user_blocks', 'userId', id),
       query('conversation_members'),
     ])
-    const isAdmin =
-      roles.some((r) => r.role === 'admin') &&
-      profiles.some((p) => p.id === id && p.status === 'active')
-    const auditLogs = isAdmin ? await query('admin_audit_logs') : []
+    const adminRole = roles.some((r) => r.role === 'admin')
+    const visibleProfiles = async () => {
+      if (adminRole) return query('profiles')
+      // Keep directory data in the admin workspace. A shopper only needs
+      // profiles referenced by their offers, groups, conversations or blocks.
+      const ids = [...new Set([
+        id, ...offers.map(row => row.ownerId), ...groups.map(row => row.ownerId),
+        ...cm.map(row => row.userId), ...blocks.map(row => row.targetId),
+        ...groupMembers.map(row => row.userId), ...offerMembers.map(row => row.userId),
+        ...history.splits.flatMap(row => row.partners.map(p => p.id)),
+      ].filter(Boolean))]
+      const result: Awaited<ReturnType<typeof query>> = []
+      for (let i = 0; i < ids.length; i += 80)
+        result.push(...await query('profiles', 'id', ids.slice(i, i + 80)))
+      return result
+    }
+    const [profiles, active] = await Promise.all([
+      visibleProfiles(),
+      adminRole ? null : client.from('profiles').select('id', { count: 'exact', head: true }).eq('status', 'active'),
+    ])
+    const isAdmin = adminRole && profiles.some((p) => p.id === id && p.status === 'active')
+    const [auditLogs, inbox] = await Promise.all([
+      isAdmin ? query('admin_audit_logs') : [],
+      inboxPreviews(client, id, cm, blocks.map(b => b.targetId)),
+    ])
     const summaries = await ratings
     const profile = profiles.find((p) => p.id === id)
     const pref = prefs[0] || {}
@@ -275,6 +342,7 @@ async function loadMarket() {
       publish({
         ...shared,
         ...summaries,
+        activeProfileCount: active?.count ?? undefined,
         user,
         profiles: profiles.map((p) => ({
           ...p,
@@ -287,8 +355,7 @@ async function loadMarket() {
         offerMembers,
         notifications: (notifications as Notice[]).map(formatNotice),
         reports,
-        conversations,
-        messages,
+        ...inbox,
         activities: acts,
         conversationMembers: cm,
         savedOffers: savedO.map((r) => r.offerId),
@@ -304,6 +371,9 @@ async function loadMarket() {
         auditLogs,
       })
   } catch (e) {
+    // Transient network loss in the chat channel should not unmount an
+    // active editor. The reconnect or foreground catch-up will retry.
+    if (scope !== 'all' && state.user && ticket === sessionVersion) return
     if (ticket === sessionVersion)
       publish({
         ...empty,
@@ -326,12 +396,15 @@ if (typeof window !== 'undefined') {
   )
   if (client) {
     let timer: ReturnType<typeof setTimeout> | undefined
-    const reload = () => {
+    let pendingScope: Scope = []
+    const reload = (scope: Scope = 'all') => {
+      pendingScope = combineScope(pendingScope, scope)
       if (timer) return
       timer = setTimeout(() => {
         timer = undefined
-        void refresh()
-      }, 80)
+        void refresh(pendingScope)
+        pendingScope = []
+      }, 180)
     }
     let userId: string | undefined
     let connected = false
@@ -356,16 +429,31 @@ if (typeof window !== 'undefined') {
           if (nextUser) {
             const nextChannel = client.channel('market-' + nextUser)
             channel = nextChannel
-            nextChannel
-              .on('postgres_changes', { event: '*', schema: 'public' }, reload)
-              .subscribe((status) => {
-                if (channel !== nextChannel) return
-                connected = status === 'SUBSCRIBED'
-                if (connected) reload()
+            for (const table of ['offers', 'buying_groups', 'dealer_quotes']) {
+              nextChannel.on('postgres_changes', { event: '*', schema: 'public', table }, () => {
+                if (channel === nextChannel) reload()
               })
+            }
+            for (const table of ['messages', 'conversation_members', 'notifications']) {
+              nextChannel.on('postgres_changes', {
+                event: '*', schema: 'public', table,
+                ...(table === 'notifications' ? { filter: 'userId=eq.' + nextUser } : {}),
+              }, (event) => {
+                if (channel !== nextChannel) return
+                const row = event.eventType === 'DELETE' ? event.old : event.new
+                const id = row.conversationId
+                if (typeof id === 'string') reload([id])
+                else reload(table === 'notifications' ? [] : 'inbox')
+              })
+            }
+            nextChannel.subscribe((status) => {
+              if (channel !== nextChannel) return
+              connected = status === 'SUBSCRIBED'
+              if (connected) reload()
+            })
           }
         }
-        if (event !== 'TOKEN_REFRESHED') reload()
+        if (changed || (event !== 'TOKEN_REFRESHED' && event !== 'INITIAL_SESSION')) reload()
       }, 0)
     })
     const catchUp = () => {

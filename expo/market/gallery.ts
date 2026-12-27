@@ -12,6 +12,19 @@ export function isVehiclePhoto(url: string, owner?: string) {
   return !!match && (!owner || match[1] === owner) && vehicleFile.test(match[2]);
 }
 
+const publicCover = new RegExp("^" + photoPrefix + id + "/" + id + "\\.(?:jpeg|webp|png)$");
+
+// Only optimize published covers. The local media route still authorizes the
+// original before Vercel can read it. Signed URLs never enter the optimizer.
+export function adThumbnail(image: string, origin: string, override?: string) {
+  const host = (override || origin).replace(/\/+$/, "");
+  if (!/^https:\/\/[a-z0-9.-]+$/i.test(host) || (!override && !host.endsWith(".vercel.app"))) return;
+  const cover = image.split("#", 1)[0];
+  if (!publicCover.test(cover) &&
+      !(cover.startsWith("https://vvehwbwmcorsudyscmri.supabase.co/") && isVehiclePhoto(cover))) return;
+  return host + "/_vercel/image?url=" + encodeURIComponent(cover) + "&w=640&q=75";
+}
+
 export function vehicleCover(photos: string[]) {
   const cover = photos[0];
   if (!cover) return "";

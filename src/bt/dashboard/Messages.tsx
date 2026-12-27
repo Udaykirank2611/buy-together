@@ -1,6 +1,7 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from '@/bt/router'
-import { useQuery } from '@tanstack/react-query'
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
+import { historyPage } from '../data/webInbox'
 import { roomChatContext } from '../rooms/api'
 import {
   ArrowLeft,
@@ -23,6 +24,7 @@ import {
 } from 'lucide-react'
 import {
   api,
+  client,
   calculateSavings,
   messageCharacterLimit,
   money,
@@ -41,6 +43,7 @@ export function unreadMessages(m: Market, id: string) {
     (row) => row.userId === m.user?.id && row.conversationId === id,
   )
   if (!member) return 0
+  if (m.unreadByThread?.[id] !== undefined) return m.unreadByThread[id]
   const readAt = Date.parse(member.lastRead) || 0
   return m.messages.filter(
     (message) =>
@@ -318,7 +321,7 @@ function ThreadView({
   back: () => void
 }) {
   const m = useMarket()
-  const { conversation, name, peerId, messages, members, unread } = thread
+  const { conversation, name, peerId, members, unread } = thread
   const { id, kind } = conversation
   const direct = kind === 'direct'
   const userId = m.user?.id
@@ -333,6 +336,42 @@ function ThreadView({
   const { busy, run } = useTask()
   const log = useRef<HTMLDivElement>(null)
   const pinned = useRef(true)
+  const history = useInfiniteQuery({
+    queryKey: ['thread-history', userId, id, m.blockedUsers],
+    enabled: !!client && !!userId,
+    gcTime: 0,
+    retry: 1,
+    initialPageParam: undefined as Message | undefined,
+    queryFn: ({ pageParam }) => historyPage(client, id, m.blockedUsers, pageParam),
+    getNextPageParam: page => page.more ? page.rows.at(-1) : undefined,
+  })
+  const latestPreview = thread.messages.at(-1)?.id
+  const lastPreview = useRef(latestPreview)
+  useEffect(() => {
+    if (!client || latestPreview === lastPreview.current) return
+    lastPreview.current = latestPreview
+    void history.refetch()
+  }, [latestPreview, history.refetch])
+  const messages = useMemo(() => {
+    if (!history.data) return thread.messages
+    const byId = new Map(history.data.pages.flatMap(page => page.rows).reverse().map(row => [row.id, row]))
+    for (const row of thread.messages) byId.set(row.id, row)
+    return Array.from(byId.values())
+  }, [history.data, thread.messages])
+  const previousHeight = useRef(0)
+  useLayoutEffect(() => {
+    const el = log.current
+    if (!el || history.isFetchingNextPage) return
+    if (previousHeight.current) {
+      el.scrollTop += el.scrollHeight - previousHeight.current
+      previousHeight.current = 0
+    } else if (pinned.current) {
+      el.scrollTop = el.scrollHeight
+    }
+  }, [history.data, history.isFetchingNextPage])
+  useEffect(() => {
+    if (history.isError) notify('Unable to load earlier messages. Please reopen this conversation.', true)
+  }, [history.isError, notify])
   const latest = messages.at(-1)
   const blocked = !!peerId && m.blockedUsers.includes(peerId)
   const offers = new Map(
@@ -439,6 +478,10 @@ function ThreadView({
         onScroll={(event) => {
           const el = event.currentTarget
           pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80
+          if (el.scrollTop < 80 && history.hasNextPage && !history.isFetching && !previousHeight.current) {
+            previousHeight.current = el.scrollHeight
+            void history.fetchNextPage()
+          }
         }}
       >
         {!messages.length && (
@@ -616,11 +659,7 @@ function inboxThreads(m: Market): InboxThread[] {
       : direct ? (listingLink ? peerName : 'Private chat')
       : person ? peerName + ' · ' + groupLabel
       : groupLabel + ' · ' + (names || 'Member discussion')
-    const readAt = Date.parse(membership.lastRead) || 0
-    const unread = messages.filter(
-      (msg) =>
-        msg.senderId !== m.user?.id && Date.parse(msg.createdAt) > readAt,
-    ).length
+    const unread = unreadMessages(m, conversation.id)
     threads.push({ conversation, name, subtitle, listingLink, person, peerId, messages, members, unread, offer })
   }
   const updated = (row: InboxThread) =>

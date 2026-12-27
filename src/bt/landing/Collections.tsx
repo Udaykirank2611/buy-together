@@ -103,7 +103,7 @@ function OfferCard({ o }: { o: Offer }) {
   return (
     <article className="bt-listing">
       <div className="bt-listing-image">
-        <ZoomImage loading="lazy" src={o.image} alt={o.title} />
+        <ZoomImage thumbnail loading="lazy" src={o.image} alt={o.title} />
         <span className="bt-badge">
           <Tag size={12} />
           {o.offerType}
@@ -209,7 +209,7 @@ function GroupCard({ g }: { g: Group }) {
   return (
     <article className="bt-listing bt-group-listing">
       <div className="bt-listing-image">
-        <ZoomImage loading="lazy" src={g.image} alt={g.title} />
+        <ZoomImage thumbnail loading="lazy" src={g.image} alt={g.title} />
         <span className="bt-badge">
           <span className="bt-dot" />
           {g.status}

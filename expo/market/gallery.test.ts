@@ -1,6 +1,26 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isVehiclePhoto, listingPhotos, photoPrefix, vehicleCover } from "./gallery.ts";
+import { adThumbnail, isVehiclePhoto, listingPhotos, photoPrefix, vehicleCover } from "./gallery.ts";
+
+test("only approved public media routes and this project's vehicle covers use the thumbnail service", () => {
+  const origin = "https://market.vercel.app";
+  const path = "2134093d-daeb-40ea-86b2-062a4e45c36a/ad6a11e3-daeb-40ea-86b2-062a4e45c36a.jpeg";
+  const image = photoPrefix + path;
+  const vehicle = "https://vvehwbwmcorsudyscmri.supabase.co/storage/v1/object/public/vehicle-images/" + path;
+  const expected = (url: string) => origin + "/_vercel/image?url=" + encodeURIComponent(url) + "&w=640&q=75";
+  assert.equal(adThumbnail(image, origin), expected(image));
+  assert.equal(adThumbnail(image, "https://example.org", origin + "/"), expected(image));
+  assert.equal(adThumbnail(vehicle + "#photos=more.jpeg", origin), expected(vehicle));
+  for (const src of [
+    "blob:preview", "data:image/png;base64,abc", "/images/car.webp",
+    image + "?photo=1", image + "?token=secret", vehicle + "?signature=secret",
+    vehicle.replace("vvehwbwmcorsudyscmri", "other"), "/api/public/media/attachments/" + path,
+    "/api/public/media/avatars/" + path, image.replace("jpeg", "svg"),
+  ]) assert.equal(adThumbnail(src, origin), undefined);
+  assert.equal(adThumbnail(image, "http://localhost:5173"), undefined);
+  assert.equal(adThumbnail(image, "https://example.org"), undefined);
+  assert.equal(adThumbnail(image, origin, "https://example.org/?token=secret"), undefined);
+});
 
 test("mobile galleries read the same cover and photo indices as the website", () => {
   const base = photoPrefix + "2134093d-daeb-40ea-86b2-062a4e45c36a/";

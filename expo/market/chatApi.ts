@@ -57,28 +57,36 @@ export async function attachmentUrl(path: string) {
   return data.signedUrl;
 }
 
-export async function loadChats(userId: string, id?: string): Promise<Chat[]> {
+export async function loadChats(userId: string, id?: string, updated?: ReadonlySet<string>): Promise<Chat[]> {
   const blocks = await supabase.from("user_blocks").select("targetId").eq("userId", userId);
   if (blocks.error) throw blocks.error;
   const hidden = blocks.data.map((row) => String(row.targetId));
   // The embedded limit is per conversation, so a busy group cannot crowd out quiet chats.
-  let query = supabase.from("conversations")
-    .select(`id,title,kind,createdAt,offerId,targetId,
-      mine:conversation_members!inner(userId,lastRead),
-      others:conversation_members(userId,lastRead,profile:profiles(name,avatar)),
-      messages(${messageFields})`)
-    .eq("mine.userId", userId)
-    .neq("others.userId", userId)
-    .limit(2, { referencedTable: "others" })
-    .order("createdAt", { referencedTable: "messages", ascending: false })
-    .order("id", { referencedTable: "messages", ascending: false })
-    .limit(id ? pageSize : 1, { referencedTable: "messages" });
-  if (!roomsEnabled) query = query.neq("kind", "room");
-  if (id) query = query.eq("id", id);
-  if (hidden.length) query = query.not("messages.senderId", "in", "(" + hidden.join(",") + ")");
-  const { data, error } = await query.overrideTypes<Conversation[], { merge: false }>();
-  if (error) throw error;
-  const results = data.map((row) => describeChat(row, userId, hidden)).filter((row): row is Chat => row !== null);
+  const batch = 100;
+  const results: Chat[] = [];
+  let cursor: string | undefined;
+  do {
+    let query = supabase.from("conversations")
+      .select(`id,title,kind,createdAt,offerId,targetId,
+        mine:conversation_members!inner(userId,lastRead),
+        others:conversation_members(userId,lastRead,profile:profiles(name,avatar)),
+        messages(${messageFields})`)
+      .eq("mine.userId", userId)
+      .neq("others.userId", userId)
+      .limit(2, { referencedTable: "others" })
+      .order("createdAt", { referencedTable: "messages", ascending: false })
+      .order("id", { referencedTable: "messages", ascending: false })
+      .limit(id ? pageSize : 1, { referencedTable: "messages" });
+    if (!roomsEnabled) query = query.neq("kind", "room");
+    if (id) query = query.eq("id", id);
+    else if (updated) query = query.in("id", [...updated]);
+    if (hidden.length) query = query.not("messages.senderId", "in", "(" + hidden.join(",") + ")");
+    if (cursor) query = query.gt("id", cursor);
+    const { data, error } = await query.order("id").limit(batch).overrideTypes<Conversation[], { merge: false }>();
+    if (error) throw error;
+    results.push(...data.map((row) => describeChat(row, userId, hidden)).filter((row): row is Chat => row !== null));
+    cursor = data.length === batch ? data[batch - 1].id : undefined;
+  } while (cursor);
   if (id && results[0]?.kind === "room") {
     const context = await supabase.rpc("room_chat_context", { thread_id: id });
     if (context.error) throw context.error;

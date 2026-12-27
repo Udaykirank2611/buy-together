@@ -66,6 +66,15 @@ Add variables in Vercel → Project → Settings → Environment Variables for P
 | `SUPABASE_URL` | `https://vvehwbwmcorsudyscmri.supabase.co` — the existing project | Server |
 | `SUPABASE_SERVICE_ROLE_KEY` | Existing project's service-role/secret key from secure Supabase settings | **Server secret; never prefix with `VITE_`, commit, or share in chat** |
 
+### Optional ad thumbnails on custom domains and Lovable builds
+
+Listing cards request a 640-pixel thumbnail from [Vercel Image Optimization](https://vercel.com/docs/image-optimization) when the website or app media origin is on `*.vercel.app`. For a custom domain or Lovable build, set the corresponding public build variable to the verified HTTPS origin of the Vercel deployment for **the same environment and Supabase project**. Use the origin alone, without a path, token or query.
+
+- Website builds use `VITE_THUMBNAIL_ORIGIN`.
+- Expo builds use `EXPO_PUBLIC_THUMBNAIL_ORIGIN` and keep `EXPO_PUBLIC_LOVABLE_API_URL` for the existing API and full-size photos.
+
+Check that a card requests `/_vercel/image` with width 640 and quality 75. Expanding the photo must still load the full-size source. The optimizer only accepts the existing moderated listing route and public vehicle covers. Private previews, avatars and attachments bypass it. Unconfigured hosts use the original image. A failed thumbnail retries the original. Monitor image optimization usage in Vercel after rollout.
+
 ### Required for other existing server features
 
 | Name | Used by |

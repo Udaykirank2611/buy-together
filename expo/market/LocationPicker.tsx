@@ -1,10 +1,12 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ActivityIndicator, Keyboard, KeyboardAvoidingView, Linking, Modal, Platform, Pressable,
   ScrollView, StyleSheet, TextInput, TouchableOpacity, View, useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { cityName } from "./geo";
+import { otherCities } from "./listings";
+import { useMarket } from "./Market";
 import { useDiscoveryLocation } from "./Location";
 import { locations } from "./session";
 import { useKeyboardInset } from "./useKeyboardInset";
@@ -44,6 +46,20 @@ export function LocationPicker({ cities, withBell }: { cities: string[]; withBel
 }
 
 function LocationSheet({ cities, close }: { cities: string[]; close: () => void }) {
+  const { cursors } = useMarket();
+  const [extra, setExtra] = useState<string[]>([]);
+  useEffect(() => {
+    setExtra([]);
+    if (!cursors.offer && !cursors.group) return;
+    const controller = new AbortController();
+    void Promise.all([
+      cursors.offer ? otherCities("offer", controller.signal) : [],
+      cursors.group ? otherCities("group", controller.signal) : [],
+    ]).then(sets => {
+      if (!controller.signal.aborted) setExtra(sets.flat());
+    }).catch(() => { /* Keep the supported cities and locally loaded labels. */ });
+    return () => controller.abort();
+  }, [cursors]);
   const { city, current, detectedCity, origin, locating, issue, locate, choose } = useDiscoveryLocation();
   const [query, setQuery] = useState("");
   const [settingsFailed, setSettingsFailed] = useState(false);
@@ -52,7 +68,8 @@ function LocationSheet({ cities, close }: { cities: string[]; close: () => void 
   const compact = width < 360 || fontScale > 1.2;
   const keyboard = useKeyboardInset();
   const term = cityName(query).toLowerCase();
-  const results = term ? cities.filter(option => option.toLowerCase().includes(term)) : ["", ...cities];
+  const choices = [...new Set([...cities, ...extra])].sort();
+  const results = term ? choices.filter(option => option.toLowerCase().includes(term)) : ["", ...choices];
   const needsSettings = issue === "blocked" && Platform.OS !== "web";
   const action = locating ? "Finding your location…" : needsSettings ? "Open settings" : "Use my current location";
   const precision = origin?.recent ? "Recent position" : origin?.approximate ? "Approximate position" : "Current position";

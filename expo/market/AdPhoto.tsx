@@ -42,18 +42,31 @@ async function prepare(asset: Picker.ImagePickerAsset) {
       throw new Error("Choose a JPEG, PNG or WebP image.");
     }
     if ((asset.fileSize ?? 0) > maxBytes) throw new Error("Choose a photo up to 5 MB.");
-    return { base64: asset.base64, contentType: asset.mimeType, uri: asset.uri };
+    const original = { base64: asset.base64, contentType: asset.mimeType, uri: asset.uri };
+    // Preserve animated and transparent web uploads. Keep the existing blob
+    // for preview so the picker still owns exactly one URL per selection.
+    if (asset.mimeType !== "image/jpeg" || asset.base64.length < 128 * 1024) return original;
+    try {
+      const prepared = await encodePhoto(asset);
+      release(prepared.uri);
+      return prepared.base64.length < original.base64.length ? { ...prepared, uri: asset.uri } : original;
+    } catch {
+      return original;
+    }
   }
+  return encodePhoto(asset);
+}
 
+async function encodePhoto(asset: Picker.ImagePickerAsset) {
   // Convert phone formats such as HEIC and avoid sending camera location metadata.
   const context = ImageManipulator.manipulate(asset.uri);
   try {
-    if (Math.max(asset.width, asset.height) > 2200) {
-      context.resize(asset.width > asset.height ? { width: 2200 } : { height: 2200 });
+    if (Math.max(asset.width, asset.height) > 1920) {
+      context.resize(asset.width > asset.height ? { width: 1920 } : { height: 1920 });
     }
     const image = await context.renderAsync();
     try {
-      const result = await image.saveAsync({ format: SaveFormat.JPEG, compress: 0.85, base64: true });
+      const result = await image.saveAsync({ format: SaveFormat.JPEG, compress: 0.84, base64: true });
       if (!result.base64) throw new Error("Couldn’t read this photo. Try another one.");
       return { base64: result.base64, contentType: "image/jpeg", uri: result.uri };
     } finally {

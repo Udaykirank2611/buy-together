@@ -15,7 +15,7 @@ export function back() {
 export const login = () => router.push("/sign-in");
 export const postAd = (kind: "offer" | "group") => router.push({ pathname: "/post", params: { kind } });
 export const openChat = (id: string) => router.push({ pathname: "/chat", params: { id } });
-export const openListing = (item: Listing) => router.push({ pathname: "/listing", params: { kind: item.type, id: item.id } });
+export const openListing = (item: Pick<Listing, "type" | "id">) => router.push({ pathname: "/listing", params: { kind: item.type, id: item.id } });
 
 export function Page({ children, requireAccount = false }: { children: ReactNode; requireAccount?: boolean }) {
   const { user, profile, loading, hasSession } = useSession();

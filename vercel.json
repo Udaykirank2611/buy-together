@@ -1,6 +1,23 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "tanstack-start",
+  "regions": ["hnd1"],
   "buildCommand": "bun run build:vercel",
+  "images": {
+    "sizes": [640],
+    "qualities": [75],
+    "formats": ["image/webp"],
+    "localPatterns": [{
+      "pathname": "^/api/public/media/listing-images/[0-9a-f-]{36}/[0-9a-f-]{36}\\.(jpeg|webp|png)$",
+      "search": ""
+    }],
+    "remotePatterns": [{
+      "protocol": "https",
+      "hostname": "^vvehwbwmcorsudyscmri\\.supabase\\.co$",
+      "port": "",
+      "pathname": "^/storage/v1/object/public/vehicle-images/[0-9a-f-]{36}/[0-9a-f-]{36}\\.(jpeg|webp|png)$",
+      "search": ""
+    }]
+  },
   "outputDirectory": null
 }

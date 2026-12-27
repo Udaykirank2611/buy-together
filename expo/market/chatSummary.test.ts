@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { describeChat, type Conversation } from "./chatSummary.ts";
+import { conversationFilters, describeChat, mergeChatUpdates, type Conversation } from "./chatSummary.ts";
 
 const lastRead = "2026-04-12T15:00:00Z";
 const partner = { userId: "buyer", profile: { name: "Maya Rao", avatar: "https://example.test/avatar.jpg" }, lastRead };
@@ -12,6 +12,24 @@ const conversation: Conversation = {
     body: "Can we meet at the store?", attachment: "",
   }],
 };
+
+test("chat subscriptions only include known threads in stable batches of 100", () => {
+  const ids = Array.from({ length: 201 }, (_, i) => "thread" + String(i).padStart(3, "0"));
+  const filters = conversationFilters(ids);
+  assert.equal(filters.length, 3);
+  assert.equal(filters[2], "conversationId=in.(thread200)");
+  assert.deepEqual(filters, conversationFilters([...ids, "thread200"].reverse()));
+  assert.deepEqual(conversationFilters([]), []);
+});
+
+test("partial chat refresh retains quiet threads, drops inaccessible ones and reorders updated summaries", () => {
+  const row = describeChat(conversation, "owner", [])!;
+  const quiet = { ...row, id: "quiet" };
+  const fresh = { ...row, updated: "2026-04-13T12:00:00Z" };
+  const before = [quiet, row, { ...row, id: "left" }];
+  assert.deepEqual(mergeChatUpdates(before, new Set(["chat", "left"]), [fresh]), [fresh, quiet]);
+  assert.equal(before.length, 3);
+});
 
 test("direct offer chats lead with the listing, link by offerId and show the peer and latest unread message", () => {
   const chat = describeChat(conversation, "owner", []);

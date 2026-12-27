@@ -50,7 +50,9 @@ async function change<T = void>(
     value = data as T
   } else if (isDemo) value = await transact((s) => demo(s, demoActor(s)))
   else throw new Error('Complete the backend configuration.')
-  await refresh()
+  if ((action === 'message' || action === 'thread_read') && typeof payload.id === 'string')
+    await refresh([payload.id])
+  else await refresh(action === 'notice_read' ? [] : 'all')
   return value
 }
 export async function demoSession(id: string | null, remember = true) {

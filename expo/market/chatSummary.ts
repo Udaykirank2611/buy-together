@@ -37,6 +37,23 @@ export type Chat = Conversation & {
   hiddenSenders: string[];
 };
 
+// Rows that are no longer visible under RLS must disappear from the inbox.
+export function mergeChatUpdates(previous: Chat[], requested: ReadonlySet<string>, fresh: Chat[]) {
+  return [...previous.filter(chat => !requested.has(chat.id)), ...fresh]
+    .sort((a, b) => Date.parse(b.updated) - Date.parse(a.updated));
+}
+
+// Realtime's IN filter accepts at most 100 values. Keep the subscription
+// stable when the latest message merely changes the inbox's sort order.
+export function conversationFilters(ids: string[]) {
+  const ordered = [...new Set(ids)].sort();
+  const result: string[] = [];
+  for (let i = 0; i < ordered.length; i += 100) {
+    result.push("conversationId=in.(" + ordered.slice(i, i + 100).join(",") + ")");
+  }
+  return result;
+}
+
 function chatListing(row: Conversation): Chat["listing"] {
   // targetId is a person for DMs and a listing for shared discussions.
   if (row.kind === "direct") {

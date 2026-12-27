@@ -126,7 +126,7 @@ export function ListingRow({ item, highlightOffer, report }: {
       <View style={s.offerCard}>
         <View style={s.offerBody}>
           <View style={s.offerTop}>
-            <Photo style={s.offerThumb} item={item} uri={item.image} fallback={() => openListing(item)} />
+            <Photo thumbnail style={s.offerThumb} item={item} uri={item.image} fallback={() => openListing(item)} />
             <Pressable accessibilityRole="button" onPress={() => openListing(item)} style={s.offerSummary}>
               <View style={s.offerHeading}>
                 <Text numberOfLines={2} weight="bold" style={s.offerTitle}>{item.title}</Text>
@@ -191,7 +191,7 @@ export function ListingRow({ item, highlightOffer, report }: {
   }
   return <View style={s.row}>
     <View style={s.open}>
-      <Photo style={s.thumb} item={item} uri={item.image} fallback={() => openListing(item)} />
+      <Photo thumbnail style={s.thumb} item={item} uri={item.image} fallback={() => openListing(item)} />
       <Pressable accessibilityRole="button" style={s.info} android_ripple={{ color: colors.soft }}
         onPress={() => openListing(item)}>
         <Text weight="bold" numberOfLines={1} style={[s.type, item.type === "offer" && { color: colors.green }]}>

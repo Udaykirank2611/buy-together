@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useCardPages } from './useCardPages'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate, useSearchParams } from '@/bt/router'
 import {
@@ -83,6 +84,7 @@ export function ProductImage({
         <ReviewImage image={image} alt={alt} />
       ) : image && failedImage !== image ? (
         <ZoomImage
+          thumbnail={!gallery}
           loading="lazy"
           src={image}
           alt={alt}
@@ -497,6 +499,7 @@ export function Marketplace({
         return Date.parse(b.item.createdAt) - Date.parse(a.item.createdAt)
     }
   })
+  const cards = useCardPages(filtered, [view, activeKind, params.toString()].join('/'), m.user?.id)
   const keys = Array.from(params.keys()).filter(
     (x) => !['q', 'view', 'sort', 'tab'].includes(x),
   )
@@ -826,8 +829,8 @@ export function Marketplace({
           browse by clearing the radius.
         </Empty>
       ) : filtered.length ? (
-        <div className={'bt-grid ' + (isList ? 'bt-list' : '')}>
-          {filtered.map(({ item, km }) => (
+        <div className={'bt-grid ' + (isList ? 'bt-list' : '')} ref={cards.grid}>
+          {cards.rows.map(({ item, km }) => (
             <ListingCard
               key={item.id}
               item={item}
@@ -836,6 +839,7 @@ export function Marketplace({
               cityOnly={!!radius && km === undefined}
             />
           ))}
+          {cards.failed && <button className="bt-btn" onClick={cards.retry}>Try again</button>}
         </div>
       ) : (
         <Empty

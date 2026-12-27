@@ -11,6 +11,7 @@ import { colors, Icon, Text } from "./ui";
 
 const labels = { category: "Interests", store: "Shops", brand: "Brands" };
 type Props = {
+  counting: boolean;
   offers: OfferValues[];
   interests: string[];
   value: Filters;
@@ -58,7 +59,7 @@ export function OfferFilters(props: Props) {
   );
 }
 
-function FilterSheet({ field, value, offers, interests, onChange, close }: Props & { field: Field; close: () => void }) {
+function FilterSheet({ field, value, offers, interests, onChange, close, counting }: Props & { field: Field; close: () => void }) {
   const [draft, setDraft] = useState(value[field]);
   const [query, setQuery] = useState("");
   const insets = useSafeAreaInsets();
@@ -126,7 +127,7 @@ function FilterSheet({ field, value, offers, interests, onChange, close }: Props
               <Text weight="bold">Reset</Text>
             </TouchableOpacity>
             <TouchableOpacity accessibilityRole="button" style={[s.flex, s.apply]} onPress={() => { onChange(next); dismiss(); }}>
-              <Text weight="bold" style={s.applyText}>Show {count} {count === 1 ? "offer" : "offers"}</Text>
+              <Text weight="bold" style={s.applyText}>Show {counting ? "…" : count} {!counting && count === 1 ? "offer" : "offers"}</Text>
             </TouchableOpacity>
           </View>
         </View>

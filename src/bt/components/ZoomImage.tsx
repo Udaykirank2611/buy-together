@@ -1,4 +1,5 @@
 import { lazy, Suspense, useState, type ComponentProps } from "react";
+import { adThumbnail } from "../../../expo/market/gallery";
 import "./photo-viewer.css";
 
 const Viewer = lazy(() => import("./PhotoViewer"));
@@ -22,17 +23,23 @@ export function PhotoPreview(props: Preview) {
 export function ZoomImage({
   src,
   fullSize,
+  thumbnail,
   alt,
   ...props
-}: ComponentProps<"img"> & { alt: string; fullSize?: string }) {
+}: ComponentProps<"img"> & { alt: string; fullSize?: string; thumbnail?: boolean }) {
   const [trigger, setTrigger] = useState<HTMLImageElement | null>(null);
+  const [failedThumbnail, setFailedThumbnail] = useState<string>();
   if (!src) return null;
+  const preview = thumbnail && failedThumbnail !== src && typeof window !== "undefined"
+    ? adThumbnail(src, window.location.origin, import.meta.env.VITE_THUMBNAIL_ORIGIN)
+    : undefined;
 
   return (
     <>
       <img
         {...props}
-        src={src}
+        src={preview ?? src}
+        onError={preview ? () => setFailedThumbnail(src) : props.onError}
         alt={alt}
         role="button"
         aria-label={"Expand photo of " + alt}

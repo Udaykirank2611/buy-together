@@ -1,10 +1,11 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Keyboard, Pressable, StyleSheet, TextInput, View, useWindowDimensions, type TextInputProps } from "react-native";
 import { DateField } from "@/components/native/DateField";
 import { AdLocationField, type AdLocation } from "./AdLocationField";
 import { type AdKind, type Draft, offerTypes, radiusOptions } from "./adPayload";
 import { groupQuestions, isVehicleCategory } from "./groupQuestions";
 import { useMarket } from "./Market";
+import { similarGroups } from "./listings";
 import { openListing } from "./navigation";
 import { colors, Icon, money, Text } from "./ui";
 
@@ -54,7 +55,17 @@ function Select({ label, value, options, change }: {
 }
 
 function Review({ kind, draft: d, location, photo }: Props) {
-  const { items } = useMarket();
+  const { items, cursors } = useMarket();
+  const [nearby, setNearby] = useState<Awaited<ReturnType<typeof similarGroups>>>();
+  useEffect(() => {
+    setNearby(undefined);
+    if (kind === "offer" || !cursors.group) return;
+    const controller = new AbortController();
+    void similarGroups(location.city, d.category, d.title, controller.signal).then(rows => {
+      if (!controller.signal.aborted) setNearby(rows);
+    }).catch(() => { /* Retain the offline suggestions. */ });
+    return () => controller.abort();
+  }, [cursors, kind, location.city, d.category, d.title]);
   const offer = kind === "offer";
   const q = groupQuestions(d.category);
   const date = d.date.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
@@ -75,7 +86,7 @@ function Review({ kind, draft: d, location, photo }: Props) {
       ["Expected purchase", date], ["Search radius", d.radius + " km"], ["Buying preferences", d.flexible],
     ]),
   ];
-  const matches = offer ? [] : items.filter(item => item.type === "group" && item.city === location.city
+  const matches = offer ? [] : nearby ?? items.filter(item => item.type === "group" && item.city === location.city
     && item.category === d.category && item.title.trim().toLowerCase() === d.title.trim().toLowerCase()
     && ["Recruiting", "Ready for Quotations"].includes(item.status)).slice(0, 3);
   return <>

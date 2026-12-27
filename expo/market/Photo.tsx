@@ -4,7 +4,7 @@ import { Image } from "expo-image";
 import { Icon } from "./ui";
 import { PhotoButton } from "./PhotoViewer";
 import type { Listing } from "./listings";
-import { listingPhotos } from "./gallery";
+import { adThumbnail, listingPhotos } from "./gallery";
 
 const vehiclePhotos: Record<string, number> = {
   "/images/car.webp": require("../assets/car.webp"),
@@ -23,10 +23,11 @@ const vehiclePhotos: Record<string, number> = {
 
 const mediaOrigin = (process.env.EXPO_PUBLIC_LOVABLE_API_URL || "").replace(/\/+$/, "");
 
-export function Photo({ uri, item, style, fallback, hero }: {
-  uri?: string; item: Listing; style: StyleProp<ViewStyle>; fallback?: () => void; hero?: boolean;
+export function Photo({ uri, item, style, fallback, hero, thumbnail }: {
+  uri?: string; item: Listing; style: StyleProp<ViewStyle>; fallback?: () => void; hero?: boolean; thumbnail?: boolean;
 }) {
   const [failed, setFailed] = useState<string>();
+  const [failedThumbnail, setFailedThumbnail] = useState<string>();
   const source = uri && (vehiclePhotos[uri] || (/^https:\/\//i.test(uri) ? uri :
     mediaOrigin && /^\/(api\/public\/media\/listing-images|images)\//.test(uri) ? mediaOrigin + uri : null));
   const frame = [s.photo, style];
@@ -38,8 +39,12 @@ export function Photo({ uri, item, style, fallback, hero }: {
   }
   const gallery = item.type === "room" ? [] : listingPhotos(item.image);
   const sources = gallery.length > 1 ? gallery.map(path => path.startsWith("/") ? mediaOrigin + path : path) : undefined;
+  const preview = thumbnail && item.type !== "room" && uri && failedThumbnail !== uri
+    ? adThumbnail(uri, mediaOrigin, process.env.EXPO_PUBLIC_THUMBNAIL_ORIGIN) : undefined;
   return <PhotoButton source={source} sources={sources} style={frame} title={item.title} badge={hero ? "hero" : "corner"}>
-    <Image style={StyleSheet.absoluteFill} source={source} contentFit="cover" recyclingKey={uri} onError={() => setFailed(uri)} />
+    <Image style={StyleSheet.absoluteFill} source={preview ?? source} contentFit="cover" recyclingKey={uri}
+      enforceEarlyResizing={thumbnail}
+      onError={() => preview ? setFailedThumbnail(uri) : setFailed(uri)} />
   </PhotoButton>;
 }
 

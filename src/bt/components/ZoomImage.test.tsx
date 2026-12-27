@@ -17,6 +17,28 @@ afterAll(() => {
   Object.assign(dialog, methods);
 });
 
+it("requests a lightweight ad cover, keeps the original for zoom and retries it on optimizer failure", async () => {
+  vi.stubEnv("VITE_THUMBNAIL_ORIGIN", "https://market.vercel.app");
+  try {
+    const src = "/api/public/media/listing-images/2134093d-daeb-40ea-86b2-062a4e45c36a/ad6a11e3-daeb-40ea-86b2-062a4e45c36a.jpeg";
+    const failed = vi.fn();
+    render(<ZoomImage thumbnail src={src} alt="Bicycle" onError={failed} />);
+    const card = screen.getByRole("button", { name: "Expand photo of Bicycle" });
+    expect(card).toHaveAttribute("src", "https://market.vercel.app/_vercel/image?url=" + encodeURIComponent(src) + "&w=640&q=75");
+    fireEvent.click(card);
+    const viewer = await screen.findByRole("dialog");
+    expect(within(viewer).getByRole("img")).toHaveAttribute("src", src);
+    fireEvent.click(within(viewer).getByRole("button", { name: "Close image" }));
+    fireEvent.error(card);
+    expect(card).toHaveAttribute("src", src);
+    expect(failed).not.toHaveBeenCalled();
+    fireEvent.error(card);
+    expect(failed).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
 it("opens the full-size photo without activating the upload control, and restores focus", async () => {
   const chooseFile = vi.fn();
   render(

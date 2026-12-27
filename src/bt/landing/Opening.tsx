@@ -245,6 +245,7 @@ export function Hero({ city, chooseCity }: { city: string; chooseCity: () => voi
               {o.image && (
                 <span className="bt-mini-photo">
                   <ZoomImage
+                    thumbnail
                     loading="lazy"
                     fetchPriority="low"
                     src={o.image === image('sneakers') ? image('sneakers-small') : o.image}
@@ -305,7 +306,7 @@ function Count({ value, currency = false }: { value: number; currency?: boolean 
   return <span ref={ref}>{format(value)}</span>
 }
 export function Stats() {
-  const { profiles, offers, groups, mode } = useMarket()
+  const { profiles, offers, groups, mode, activeProfileCount } = useMarket()
   const saved = offers
     .filter((o) => o.status === 'Open' || o.status === 'Full')
     .reduce(
@@ -319,7 +320,7 @@ export function Stats() {
   const stats = [
     {
       Icon: UsersRound,
-      num: profiles.filter((p) => p.status === 'active').length,
+      num: activeProfileCount ?? profiles.filter((p) => p.status === 'active').length,
       label: 'Active buyers',
       tone: 'blue',
     },

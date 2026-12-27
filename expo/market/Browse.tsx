@@ -6,6 +6,8 @@ import { LocationPicker } from "./LocationPicker";
 import { NotificationBell } from "./Notifications";
 import { cityName, supportedCities } from "./geo";
 import { useMarket } from "./Market";
+import { useDiscoveryPages } from "./useDiscoveryPages";
+import { containsText } from "./discovery";
 import { useSession } from "./session";
 import { OfferFilters } from "./OfferFilters";
 import { emptyFilters, fields, isOtherPoster, selectOffers, visibleJoinedOffer } from "./offerFacets";
@@ -30,14 +32,13 @@ function matches(item: Listing, section: Section, filter: number) {
 }
 
 function contains(item: Listing, query: string) {
-  const fields = item.type === "room"
-    ? [item.locality, item.bhk, item.propertyType, item.roomType, ...item.amenities]
-    : [item.brand, item.area, item.category, item.type === "group" ? item.variant : item.store];
-  return [item.title, item.city, ...fields].join(" ").toLowerCase().includes(query);
+  if (item.type !== "room") return containsText(item.type, item, query);
+  return [item.title, item.city, item.locality, item.bhk, item.propertyType, item.roomType, ...item.amenities]
+    .join(" ").toLowerCase().includes(query);
 }
 
 export function Browse({ section, explore }: { section: Section; explore: () => void }) {
-  const { items, saved, joined, loading, refreshing, refresh, error } = useMarket();
+  const { items, saved, joined, loading, refreshing, refresh, error: initialError } = useMarket();
   const { user, profile } = useSession();
   const { width, fontScale } = useWindowDimensions();
   const { city, choose } = useDiscoveryLocation();
@@ -69,6 +70,14 @@ export function Browse({ section, explore }: { section: Section; explore: () => 
     ? results.filter(item => item.type !== "room" && item.image).slice(0, Math.min(3, results.length - 1))
     : [];
   const rows = results.filter(item => !feature.includes(item));
+  const pages = useDiscoveryPages(collection ? "collection" : vehicles ? "vehicles" : split ? "offer" : "group", {
+    city, query, vehicle: vehicles ? sections.Vehicles[filter].label : undefined,
+    filters: refined ? choices : undefined,
+  }, results.length);
+  const allOffers = pages.summary?.offers ?? offers;
+  const total = refined ? selectOffers(allOffers, choices).length : pages.summary?.count ?? results.length;
+  const count = Math.max(0, total - feature.length);
+  const error = initialError || (pages.failed ? "Couldn’t load more listings." : "");
   const filtered = !!query || !!city || refined;
   const noResults = filtered ? "No matches" : collection ? filter ? "No deals joined yet" : "No saved items yet"
     : "No " + category.label.toLowerCase() + " available";
@@ -122,18 +131,19 @@ export function Browse({ section, explore }: { section: Section; explore: () => 
       key={section + city + filter + query}
       refreshing={refreshing} onRefresh={refresh} keyboardShouldPersistTaps="handled"
       data={rows} keyExtractor={listingKey} contentContainerStyle={s.content} showsVerticalScrollIndicator={false}
+      onEndReached={pages.request} onEndReachedThreshold={0.6}
       ListHeaderComponent={<>
         {split && !query && !refined && <SplitIntro />}
         {feature.length > 0 && <Spotlight items={feature} report={setNotice} />}
         {(rows.length > 0 || split) && <View style={[s.row, s.subhead]}>
           <Text weight="heading" style={s.sectionTitle}>{query ? "Search results" : collection ? filter ? "Joined deals" : "Saved items"
             : split ? "Latest split offers" : home ? "Open group buys" : (feature.length ? "More " : "Available ") + category.label.toLowerCase()}</Text>
-          <Text weight="medium" style={s.muted}>{rows.length} {rows.length === 1 ? "listing" : "listings"}</Text>
+          <Text weight="medium" style={s.muted}>{pages.counting ? "…" : count} {!pages.counting && count === 1 ? "listing" : "listings"}</Text>
         </View>}
-        {split && <OfferFilters offers={offers} interests={profile?.interests ?? []} value={choices} onChange={setChoices} />}
+        {split && <OfferFilters counting={pages.counting} offers={allOffers} interests={profile?.interests ?? []} value={choices} onChange={setChoices} />}
       </>}
       renderItem={({ item }) => <ListingRow item={item} highlightOffer={split} report={setNotice} />}
-      ListEmptyComponent={error ? <Empty icon="cloud_off" title="Couldn’t refresh listings" action="Try again" onPress={refresh} />
+      ListEmptyComponent={pages.loading && !error ? <Loading /> : error ? <Empty icon="cloud_off" title="Couldn’t refresh listings" action="Try again" onPress={refresh} />
         : <Empty icon={filtered ? "search_off" : category.icon}
           title={noResults} message={message}
           action={filtered ? "Clear filters" : collection ? "Explore deals" : "Refresh"}

@@ -23,6 +23,7 @@ export interface Profile {
   preferences: Record<string, unknown>
 }
 export interface Listing {
+  updatedAt?: string
   photos?: string[]
   id: string
   title: string
@@ -40,7 +41,6 @@ export interface Listing {
   createdAt: string
 }
 export interface Offer extends Listing {
-  updatedAt?: string
   completedAt?: string | null
   store: string
   offerType: string
@@ -135,6 +135,8 @@ export interface Activity {
   createdAt: string
 }
 export interface Market extends SplitData {
+  compactCatalog?: boolean
+  activeProfileCount?: number
   ready: boolean
   error: string
   mode: 'demo' | 'live'
@@ -149,6 +151,7 @@ export interface Market extends SplitData {
   notifications: Notice[]
   conversations: Conversation[]
   messages: Message[]
+  unreadByThread?: Record<string, number>
   activities: Activity[]
   savedOffers: string[]
   savedGroups: string[]
