@@ -19,6 +19,7 @@ import type { Group, Kind, Quote } from '../data/types'
 import { OfferInterestLink } from '../components/OfferInterestLink'
 import { MemberRating } from '../components/MemberRating'
 import { SplitAction } from './SplitRating'
+import { splitStatus } from '../../../expo/market/splitDisplay'
 import { DeleteSplit } from './DeleteSplit'
 import { EditSplit } from './EditSplit'
 import { VehicleInterestDialog } from './VehicleInterestDialog'
@@ -223,11 +224,26 @@ export function Details({ kind }: { kind: Kind }) {
     [removeBuyer, setRemoveBuyer] = useState(''),
     [leave, setLeave] = useState(false)
   const item = (kind === 'offer' ? m.offers : m.groups).find((x) => x.id === id)
+  const split = kind === 'offer' ? m.splits.find((s) => s.id === id) : undefined
+  // Former participants may only have access to their own history entry.
+  if (!item && m.user && split?.left) {
+    return (
+      <section className="bt-panel">
+        <span className="bt-former-member">Left</span>
+        <h1>{split.title}</h1>
+        <p className="bt-muted">{[split.store, split.city].filter(Boolean).join(' · ')}</p>
+        <div className="bt-row bt-wrap">
+          <SplitAction split={split} />
+          <Link className="bt-text" to="/dashboard/my-offers?tab=joined">View joined history</Link>
+        </div>
+      </section>
+    )
+  }
   // Keep private management and existing conversations accessible to participants,
   // including an existing direct chat whose offer filled before the buyer joined.
   const inConversation = kind === 'offer' && m.conversations.some(c => c.offerId === id)
   if (!item || ('expiresAt' in item && !available(item) &&
-    !(m.user && (item.ownerId === m.user.id || m.joinedOffers.includes(id) || m.isAdmin || inConversation))))
+    !(m.user && (item.ownerId === m.user.id || m.joinedOffers.includes(id) || split?.left || m.isAdmin || inConversation))))
     return (
       <Empty
         title="Listing unavailable"
@@ -254,7 +270,6 @@ export function Details({ kind }: { kind: Kind }) {
   }
   const mine = m.user?.id === item.ownerId,
     owner = m.profiles.find((p) => p.id === item.ownerId)
-  const split = isOffer ? m.splits.find((s) => s.id === id) : undefined
   const members = isOffer
     ? m.offerMembers.filter((x) => x.offerId === id).map((x) => x.userId)
     : m.groupMembers.filter((x) => x.groupId === id).map((x) => x.userId)
@@ -323,7 +338,7 @@ export function Details({ kind }: { kind: Kind }) {
           </span>
           <h1>{item.title}</h1>
           <div className="bt-row bt-wrap bt-muted">
-            <span className="bt-pill">{split?.completedAt ? 'Completed' : item.status}</span>
+            <span className="bt-pill">{split ? splitStatus(split) : item.status}</span>
             <MapPin size={15} />
             {[item.area, item.city].filter(Boolean).join(', ')}
             <MemberRating userId={item.ownerId} poster />
@@ -528,7 +543,7 @@ export function Details({ kind }: { kind: Kind }) {
                     {(uid === item.ownerId || mine && isOffer) && <MemberRating userId={uid} />}
                   </div>
                   {isOffer && <span className="bt-pill">{m.offerMembers.find((member) => member.offerId === id && member.userId === uid)?.pieces ?? item.quantity / item.capacity} pieces</span>}
-                  {isOffer && mine && !split?.completedAt && uid !== item.ownerId && <Button variant="outline" className="bt-btn bt-small" disabled={busy} onClick={() => setRemoveBuyer(uid)}>Remove buyer</Button>}
+                  {isOffer && mine && !item.completedAt && ['Open', 'Full'].includes(item.status) && uid !== item.ownerId && <Button variant="outline" className="bt-btn bt-small" disabled={busy} onClick={() => setRemoveBuyer(uid)}>Remove buyer</Button>}
                   {!isOffer && uid !== m.user?.id && !m.blockedUsers.includes(uid) && (
                     <button
                       className="bt-btn bt-small"

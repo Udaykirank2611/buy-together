@@ -123,11 +123,125 @@ it("keeps a full split distinct from a completed transaction for a buyer", async
   expect(screen.queryByText("Delete split offer")).toBeNull();
   expect(screen.queryByText("Edit split offer")).toBeNull();
   expect(screen.getByRole("button", { name: "Completed (0)" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "Rate seller" })).toBeVisible();
   expect(screen.queryByRole("button", { name: /Mark as completed|Rate this split/ })).toBeNull();
   fireEvent.click(screen.getByText("View offer"));
   expect(await screen.findByText("Not interested")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Rate seller" })).toBeVisible();
   expect(screen.queryByText("Edit split offer")).toBeNull();
   expect(screen.queryByRole("button", { name: /Mark as completed|Rate this split/ })).toBeNull();
+});
+
+it("removes a buyer with confirmation, keeps them in both histories and allows both ratings before completion", async () => {
+  const { owner, buyer, offer } = setup();
+  const seller = await open(owner.id, "/dashboard/my-offers?tab=posted");
+  const article = (await screen.findByText(offer.title)).closest("article")!;
+  fireEvent.click(within(article).getByRole("button", { name: "Interested people" }));
+  const people = within(await screen.findByRole("dialog", { name: "Interested people" }));
+  expect(people.getByText(buyer.name)).toBeVisible();
+  expect(people.getByText("1 piece")).toBeVisible();
+  fireEvent.click(people.getByRole("button", { name: "Remove " + buyer.name }));
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(snapshot().splits.find((s) => s.id === offer.id)?.canComplete).toBe(true);
+  fireEvent.click(people.getByRole("button", { name: "Remove " + buyer.name }));
+  fireEvent.click(screen.getByRole("button", { name: "Remove buyer" }));
+  expect(await people.findByText("Left")).toBeVisible();
+  expect(people.queryByRole("button", { name: /Remove/ })).toBeNull();
+  expect(within(article).queryByText("Mark as completed")).toBeNull();
+  await rate(buyer.name, 5);
+  expect(snapshot().splits.find((s) => s.id === offer.id)?.completedAt).toBeNull();
+  seller.unmount();
+
+  const joined = await open(buyer.id, "/dashboard/my-offers?tab=joined");
+  const previous = (await screen.findByText(offer.title)).closest("article")!;
+  expect(within(previous).getByText("Left")).toBeVisible();
+  expect(previous).not.toHaveTextContent("0 of");
+  expect(previous).not.toHaveTextContent("Your share");
+  fireEvent.click(within(previous).getByRole("button", { name: "Rate seller" }));
+  await rate(owner.name, 4);
+  fireEvent.click(screen.getByRole("button", { name: "Done" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(screen.getByRole("button", { name: "To rate (0)" })).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "View your rating" }));
+  expect(await screen.findByText(/You gave 4 out of 5/)).toBeVisible();
+  expect(screen.queryByRole("radio")).toBeNull();
+  expect(storedDemo().ratings).toHaveLength(2);
+  joined.unmount();
+});
+
+it("keeps former buyers available to rate without including them in the purchase", async () => {
+  const { owner, buyer, offer } = setup();
+  const data = storedDemo();
+  const former = data.profiles.find((p) => p.id !== owner.id && p.id !== buyer.id)!;
+  data.pastOfferMembers = [{ offerId: offer.id, userId: former.id, pieces: 1, removed: false }];
+  localStorage.setItem(STORE, JSON.stringify(data));
+  const seller = await open(owner.id, "/dashboard/my-offers?tab=posted");
+  fireEvent.click(await screen.findByRole("button", { name: "Mark as completed" }));
+  const confirm = within(await screen.findByRole("dialog", { name: "Mark as completed?" }));
+  expect(confirm.getByText(buyer.name)).toBeVisible();
+  expect(confirm.queryByText(new RegExp(former.name))).toBeNull();
+  fireEvent.click(confirm.getByRole("button", { name: "Confirm completion" }));
+  const people = within(await screen.findByRole("dialog", { name: "Interested people" }));
+  expect(people.getByText("1 currently joined · 1 left")).toBeVisible();
+  expect(people.queryByRole("button", { name: /Remove/ })).toBeNull();
+  await rate(former.name, 4);
+  expect(people.getByRole("form", { name: "Rate " + buyer.name })).toBeVisible();
+  seller.unmount();
+
+  await open(former.id, "/dashboard/my-offers?tab=joined");
+  expect(await screen.findByText(offer.title)).toBeVisible();
+  expect(screen.getByRole("button", { name: "Completed (0)" })).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Rate seller" }));
+  await rate(owner.name, 5);
+});
+
+it("lets a buyer rate after leaving and the organizer rate directly on the offer", async () => {
+  const { owner, buyer, offer } = setup();
+  const participant = await open(buyer.id, "/dashboard/offers/" + offer.id);
+  fireEvent.click(await screen.findByText("Not interested"));
+  fireEvent.click(screen.getByRole("button", { name: "Leave offer" }));
+  expect(await screen.findByText("Left")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Rate seller" }));
+  await rate(owner.name, 3);
+  participant.unmount();
+  await open(owner.id, "/dashboard/offers/" + offer.id);
+  fireEvent.click(await screen.findByRole("button", { name: "Interested people" }));
+  expect(screen.getByText("Left")).toBeVisible();
+  await rate(buyer.name, 4);
+});
+
+it("offers a future expiry on an expired split and preserves the reservation and edit notice", async () => {
+  const { owner, buyer, offer } = setup();
+  const data = storedDemo();
+  data.offers[0].expiresAt = "2000-05-20T05:00:00Z";
+  localStorage.setItem(STORE, JSON.stringify(data));
+  await open(owner.id, "/dashboard/my-offers?tab=posted");
+  const article = (await screen.findByText(offer.title)).closest("article")!;
+  expect(within(article).getByText("Expired")).toBeVisible();
+  fireEvent.click(within(article).getByText("Edit split offer"));
+  const expiry = screen.getByLabelText("Offer expiry");
+  expect(expiry).toBeRequired();
+  expect(expiry).toHaveValue("");
+  const future = new Date();
+  future.setDate(future.getDate() + 5);
+  const date = future.toISOString().slice(0, 10);
+  fireEvent.change(expiry, { target: { value: date } });
+  fireEvent.click(screen.getByText("Save changes"));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  const saved = storedDemo();
+  expect(Date.parse(saved.offers[0].expiresAt)).toBeGreaterThan(Date.now());
+  expect(saved.offerMembers).toEqual(data.offerMembers);
+  expect(saved.notifications[0]).toMatchObject({ title: "Split offer updated", userId: buyer.id });
+});
+
+it("shows a clear empty list and no removal or rating actions before the first buyer joins", async () => {
+  const { owner, next } = setup();
+  await open(owner.id, "/dashboard/offers/" + next.id);
+  fireEvent.click(await screen.findByRole("button", { name: "Interested people" }));
+  const people = within(screen.getByRole("dialog", { name: "Interested people" }));
+  expect(people.getByText(/appear here/)).toBeVisible();
+  expect(people.queryByRole("radio")).toBeNull();
+  expect(people.queryByRole("button", { name: /Remove/ })).toBeNull();
 });
 
 it("lets the owner edit a full split without changing reservations, expiry, pin or photos", async () => {

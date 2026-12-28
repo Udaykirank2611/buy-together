@@ -8,6 +8,8 @@ const buyer = '10000000-0000-4000-8000-000000000002'
 const outsider = '10000000-0000-4000-8000-000000000003'
 const ratingsMigration = readFileSync('features/split-offers/db/20261225044939_split_ratings.sql', 'utf8')
 const deleteMigration = readFileSync('features/split-offers/db/20261225154814_owner_delete_split.sql', 'utf8')
+const editMigration = readFileSync('features/split-offers/db/20261225190001_edit_split.sql', 'utf8')
+const interestMigration = readFileSync('supabase/migrations/20261228202337_339f9ce6-7b1d-405e-aea5-fe63d70eb937.sql', 'utf8')
 const migration = readFileSync('supabase/migrations/20261127140254_9641c512-fe72-422f-af3e-fe5b935da070.sql', 'utf8')
 const approvalMigration = readFileSync('supabase/migrations/20261127141350_55f98dda-1b6d-4288-9812-3f80e0c3d69d.sql', 'utf8')
 let db: PGlite
@@ -34,7 +36,12 @@ async function enableRatings() {
     alter table profiles add column completed integer default 0,
       add column name text default 'Member', add column avatar text default '';
     alter table offers add column "createdAt" timestamptz default now(), add column store text,
-      add column city text, add column "imageReview" text default '';
+      add column city text, add column "imageReview" text default '',
+      add column "updatedAt" timestamptz default now(), add column brand text,
+      add column area text, add column description text, add column "meetingArea" text,
+      add column lat numeric, add column lng numeric, add column "offerType" text default 'Other';
+    create function public.assert_safe_market_payload(jsonb) returns void language plpgsql as $$ begin return; end $$;
+    create function public.rate_limit(uuid,text,integer,integer) returns void language plpgsql as $$ begin return; end $$;
   `)
   await db.exec(ratingsMigration)
   await db.exec(`
@@ -46,6 +53,18 @@ async function enableRatings() {
       returns void language sql as $$insert into public.notices values(who,heading)$$;
   `)
   await db.exec(deleteMigration)
+  await db.exec(editMigration)
+  // Preserve the device dispatcher's delegation without installing network
+  // extensions, queuing notifications or using any real user sessions.
+  await db.exec(`
+    alter function split_private.dispatch(text,jsonb) rename to dispatch_before_devices;
+    revoke all on function split_private.dispatch_before_devices(text,jsonb) from public,anon,authenticated,service_role;
+    create function split_private.dispatch(action text, payload jsonb)
+      returns jsonb language sql security definer set search_path = '' as $$
+        select split_private.dispatch_before_devices(action, payload)
+      $$;
+  `)
+  await db.exec(interestMigration)
   await db.exec('set role authenticated')
 }
 async function history() {
@@ -105,6 +124,8 @@ describe('live offer migration rules in isolated PostgreSQL', () => {
     await actor(owner)
     await action('delete_split', { id })
     expect(await history()).toEqual([])
+    await expect(action('edit_offer', { id, expiresAt: '2098-01-01' })).rejects.toThrow('Only the person')
+    await expect(action('rate_split', { id, partnerId: buyer, stars: 5 })).rejects.toThrow('Offer unavailable')
     await expect(action('delete_split', { id })).rejects.toThrow('unavailable')
     await expect(action('complete_split', { id })).rejects.toThrow('open or full')
     await actor(buyer)
@@ -128,7 +149,7 @@ describe('live offer migration rules in isolated PostgreSQL', () => {
     await actor(buyer)
     await action('join', { kind: 'offer', id, pieces: 1 })
     await expect(action('complete_split', { id })).rejects.toThrow('person who posted')
-    await expect(action('rate_split', { id, partnerId: owner, stars: 5 })).rejects.toThrow('before rating')
+    await action('rate_split', { id, partnerId: owner, stars: 5 })
     await actor(owner)
     expect((await history())[0]).toMatchObject({ role: 'posted', pieces: 2, canComplete: true, completedAt: null })
     await action('complete_split', { id })
@@ -137,6 +158,7 @@ describe('live offer migration rules in isolated PostgreSQL', () => {
     await expect(action('remove_offer_member', { id, userId: buyer })).rejects.toThrow('already completed')
     await actor(buyer)
     await expect(action('leave', { id, kind: 'offer' })).rejects.toThrow('already completed')
+    await expect(action('rate_split', { id, partnerId: owner, stars: 3 })).rejects.toThrow('already rated')
     expect((await history())[0]).toMatchObject({ role: 'joined', status: 'Closed', pieces: 1, canComplete: false, completedAt: expect.any(String) })
     await actor(outsider)
     expect(await history()).toEqual([])
@@ -173,7 +195,7 @@ describe('live offer migration rules in isolated PostgreSQL', () => {
     expect(result.rows[0]).toEqual({ summary: { [owner]: { average: 5, count: 1 }, [buyer]: { average: 4, count: 1 } } })
   })
 
-  it('separates buyers on multi-person splits and leaves administrator closures unrated', async () => {
+  it('separates buyers on multi-person splits and allows ratings after administrator closure', async () => {
     await enableRatings()
     const second = await action('create_offer', { title: 'Shirt', originalPrice: 600, pricePerPiece: 400, quantity: 3, ownerPieces: 1, expiresAt: '2099-01-01' })
     await actor(buyer)
@@ -184,17 +206,77 @@ describe('live offer migration rules in isolated PostgreSQL', () => {
     await db.exec(`reset role; update offers set status='Closed' where id='${id}'; set role authenticated;`)
     await actor(owner)
     await expect(action('complete_split', { id })).rejects.toThrow('open or full')
-    await expect(action('rate_split', { id, partnerId: buyer, stars: 3 })).rejects.toThrow('before rating')
+    await action('rate_split', { id, partnerId: buyer, stars: 3 })
     await action('complete_split', { id: second })
-    expect((await history())[0].partners).toHaveLength(2)
+    expect((await history()).find(s => s.id === second)?.partners).toHaveLength(2)
     for (const [member, stars] of [[buyer, 4], [outsider, 5]] as const) {
       await actor(member)
-      expect((await history())[0].partners).toMatchObject([{ id: owner }])
+      expect((await history()).find(s => s.id === second)?.partners).toMatchObject([{ id: owner }])
       await expect(action('rate_split', { id: second, partnerId: member === buyer ? outsider : buyer, stars })).rejects.toThrow('only rate')
       await action('rate_split', { id: second, partnerId: owner, stars })
     }
     const result = await db.query('select split_rating_summaries($1::uuid[]) as summary', [[owner]])
     expect(result.rows[0]).toEqual({ summary: { [owner]: { average: 4.5, count: 2 } } })
+  })
+
+  it('remembers departures and removals, keeping a single partner and vote across rejoins', async () => {
+    await enableRatings()
+    await actor(buyer)
+    await action('join', { kind: 'offer', id, pieces: 1 })
+    await action('leave', { kind: 'offer', id })
+    expect((await history())[0]).toMatchObject({ role: 'joined', left: true, pieces: 0, partners: [{ id: owner, left: false, pieces: 2 }] })
+    await action('rate_split', { id, partnerId: owner, stars: 4 })
+    await expect(db.query('select * from split_private.past_members')).rejects.toThrow('permission denied')
+    await actor(owner)
+    expect((await history())[0]).toMatchObject({ canComplete: false, partners: [{ id: buyer, left: true, pieces: 1, stars: null }] })
+    await expect(action('complete_split', { id })).rejects.toThrow('buyer must join')
+    await actor(buyer)
+    await action('join', { kind: 'offer', id, pieces: 1 })
+    expect((await history())[0]).toMatchObject({ left: false, pieces: 1, partners: [{ id: owner, stars: 4 }] })
+    await actor(owner)
+    expect((await history())[0]).toMatchObject({ canComplete: true, partners: [{ id: buyer, left: false }] })
+    await action('remove_offer_member', { id, userId: buyer })
+    await action('rate_split', { id, partnerId: buyer, stars: 5 })
+    expect((await history())[0].partners).toMatchObject([{ id: buyer, left: true, stars: 5 }])
+    await actor(buyer)
+    await expect(action('rate_split', { id, partnerId: owner, stars: 5 })).rejects.toThrow('already rated')
+    await actor(outsider)
+    expect(await history()).toEqual([])
+    await expect(action('rate_split', { id, partnerId: owner, stars: 5 })).rejects.toThrow('only rate')
+    await action('join', { kind: 'offer', id, pieces: 1 })
+    await actor(owner)
+    expect((await history())[0].partners).toMatchObject([{ id: outsider, left: false }, { id: buyer, left: true }])
+    await action('complete_split', { id })
+    await actor(buyer)
+    expect((await history())[0]).toMatchObject({ left: true, completedAt: expect.any(String) })
+    await db.exec('reset role')
+    expect((await db.query('select completed from profiles order by id')).rows).toEqual([{ completed: 1 }, { completed: 0 }, { completed: 1 }])
+  })
+
+  it('renews expired published splits only for the owner with a future date, notifying current buyers', async () => {
+    await enableRatings()
+    await actor(outsider)
+    await action('join', { kind: 'offer', id, pieces: 1 })
+    await action('leave', { kind: 'offer', id })
+    await actor(buyer)
+    await action('join', { kind: 'offer', id, pieces: 1 })
+    await db.exec(`reset role; update offers set "expiresAt" = '2001-01-01'; set role authenticated;`)
+    const edit = { id, expiresAt: '2098-01-01' }
+    await expect(action('edit_offer', edit)).rejects.toThrow('Only the person')
+    await actor(owner)
+    await expect(action('edit_offer', { id, title: 'Expired' })).rejects.toThrow('future expiry')
+    await expect(action('edit_offer', { ...edit, expectedUpdatedAt: '2000-01-01' })).rejects.toThrow('offer changed')
+    for (const review of ['processing', 'rejected']) {
+      await db.exec(`reset role; update offers set "imageReview"='${review}'; set role authenticated;`)
+      await expect(action('edit_offer', edit)).rejects.toThrow('Only published')
+    }
+    await db.exec(`reset role; update offers set "imageReview"='approved'; set role authenticated;`)
+    expect(await action('edit_offer', edit)).toBe(id)
+    expect((await history())[0].expiresAt).toContain('2098-01-01')
+    await action('complete_split', { id })
+    await expect(action('edit_offer', { ...edit, expiresAt: '2099-01-01' })).rejects.toThrow('Only published')
+    await db.exec('reset role')
+    expect((await db.query("select recipient from notices where title='Split offer updated'")).rows).toEqual([{ recipient: buyer }])
   })
 
   it('stores ₹500 per piece as a ₹1500 bundle and reserves the owner’s two pieces', async () => {

@@ -31,7 +31,7 @@ export function EditSplit({ id, userId }: { id: string; userId: string }) {
   if (failed) return <Empty icon="cloud_off" title="Couldn’t load your offer" message="Check your connection and try again."
     action="Try again" onPress={() => setRetry(value => value + 1)} />;
   if (!data) return <Loading />;
-  if (!data.offer) return <Empty icon="lock" title="Editing unavailable" message="You can only edit your own active split offers."
+  if (!data.offer) return <Empty icon="lock" title="Editing unavailable" message="You can edit your own published split offers until they’re completed or closed."
     action="Go back" onPress={back} />;
   return <Editor offer={data.offer} categories={postingCategories(interests, data.admin)} />;
 }
@@ -76,7 +76,10 @@ function Editor({ offer, categories }: { offer: OwnedSplit; categories: string[]
     <AdWizardLayout title="Edit split offer" error={error} busy={busy} previous={back} next={save} nextLabel="Save changes">
       <View style={s.notice}>
         <Icon name="notifications" color={colors.blue} size={21} />
-        <Text style={s.note}>We’ll notify interested buyers when you save changes. Your photos stay the same.</Text>
+        <Text style={s.note}>
+          {Date.parse(offer.expiresAt) <= Date.now() && "This offer has expired. Set a new expiry under Offer terms to renew it. "}
+          We’ll notify current buyers when you save changes. Your photos stay the same.
+        </Text>
       </View>
       {["Product", "Offer terms", "Location"].map(stage => (
         <View key={stage} style={s.section}>

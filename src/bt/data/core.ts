@@ -342,6 +342,12 @@ export const api = {
         s.offerMembers = s.offerMembers.filter(
           (m) => m.userId !== id && !offers.includes(m.offerId),
         )
+        s.pastOfferMembers = s.pastOfferMembers?.filter(
+          (m) => m.userId !== id && !offers.includes(m.offerId),
+        )
+        s.ratings = s.ratings?.filter(
+          (r) => r.author !== id && r.recipient !== id && !offers.includes(r.offerId),
+        )
         for (const g of s.groups) {
           g.joined = s.groupMembers.filter((m) => m.groupId === g.id).length
           if (g.status === 'Ready for Quotations' && g.joined < g.capacity)

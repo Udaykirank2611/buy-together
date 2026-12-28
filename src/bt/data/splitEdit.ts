@@ -23,13 +23,18 @@ export type SplitEdit = Pick<
   | "minParticipants"
 > & { ownerPieces: number };
 
-export function canEditSplit(offer: Offer, userId: string | undefined) {
+export function canEditSplit(
+  offer: Offer & { deletedAt?: string | null },
+  userId: string | undefined,
+) {
   return Boolean(
     userId &&
     userId === offer.ownerId &&
+    !offer.deletedAt &&
     !offer.completedAt &&
     (offer.status === "Open" || offer.status === "Full") &&
-    Date.parse(offer.expiresAt) > Date.now(),
+    offer.imageReview !== "processing" &&
+    offer.imageReview !== "rejected",
   );
 }
 

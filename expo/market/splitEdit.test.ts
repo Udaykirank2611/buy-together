@@ -20,15 +20,40 @@ const offer: OwnedSplit = {
 };
 const categories = ["Fashion", "Other"];
 
-test("only the owner can edit unexpired, active split ads, including full ones", () => {
+test("owners can edit published open and full ads after expiry, but not deleted or unapproved ads", () => {
   assert.ok(canEditSplit(offer, true));
   assert.ok(canEditSplit({ ...offer, status: "Full" }, true));
   assert.ok(!canEditSplit(offer, false));
-  assert.ok(!canEditSplit({ ...offer, expiresAt: "2000-01-01" }, true));
+  assert.ok(canEditSplit({ ...offer, expiresAt: "2000-01-01" }, true));
+  assert.ok(canEditSplit({ ...offer, status: "Full", expiresAt: "2000-01-01" }, true));
+  assert.ok(!canEditSplit({ ...offer, expiresAt: "2000-01-01" }, false));
+  assert.ok(!canEditSplit({ ...offer, deletedAt: offer.updatedAt }, true));
+  for (const imageReview of ["processing", "rejected"]) {
+    assert.ok(!canEditSplit({ ...offer, imageReview }, true));
+  }
   assert.ok(!canEditSplit({ ...offer, completedAt: offer.updatedAt }, true));
   for (const status of ["Processing", "Rejected", "Closed", "Cancelled"]) {
     assert.ok(!canEditSplit({ ...offer, status }, true));
   }
+});
+
+test("renewing an expired offer requires a future expiry and preserves buyer reservations", () => {
+  const expired = { ...offer, joined: 2, expiresAt: "2000-01-01T12:00:00Z" };
+  const { draft, location } = splitDraft(expired);
+  assert.throws(() => splitEditPayload(expired, draft, location, categories), /today or a later/);
+  const renewal = splitEditPayload(expired, { ...draft, date: new Date(offer.expiresAt) }, location, categories);
+  assert.ok(Date.parse(renewal.expiresAt) > Date.now());
+  assert.equal(renewal.expectedUpdatedAt, expired.updatedAt);
+  assert.equal(renewal.ownerPieces, expired.ownerPieces);
+  assert.equal(renewal.capacity, expired.capacity);
+});
+
+test("an expiry earlier today can be renewed to the end of today", t => {
+  t.mock.timers.enable({ apis: ["Date"], now: new Date(2026, 8, 15, 12) });
+  const expired = { ...offer, expiresAt: new Date(2026, 8, 15, 9).toISOString() };
+  const { draft, location } = splitDraft(expired);
+  const renewal = splitEditPayload(expired, draft, location, categories);
+  assert.equal(renewal.expiresAt, new Date(2026, 8, 15, 23, 59, 59, 999).toISOString());
 });
 
 test("editing a title preserves legacy totals, photos, reservations, expiry and the public pin", () => {

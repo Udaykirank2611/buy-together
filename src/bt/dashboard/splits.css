@@ -64,9 +64,15 @@
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
-    gap: 4px;
+    gap: 7px;
+  }
+  & .bt-split-cta > .bt-btn {
+    flex: 1 1 158px;
+    padding-inline: 9px;
   }
   & .bt-split-status,
+  & .bt-former-member,
+  & .bt-current-member,
   & .bt-rated {
     display: inline-flex;
     align-items: center;
@@ -81,6 +87,28 @@
   & .bt-rated {
     color: #096854;
     background: #e5f6ed;
+  }
+  & .bt-former-member {
+    background: #f0f2f6;
+    color: #526179;
+  }
+  & .bt-partner-head {
+    gap: 12px;
+  }
+  & .bt-partner-info {
+    flex: 1;
+    min-width: 0;
+    display: grid;
+    gap: 4px;
+    justify-items: start;
+  }
+  & .bt-rate-partner form {
+    width: 100%;
+    min-width: 0;
+  }
+  & .bt-dialog .bt-partner-count {
+    color: var(--dash-blue);
+    font-weight: 600;
   }
   & .bt-split-title,
   & .bt-rate-partner strong {

@@ -347,6 +347,7 @@ export interface DemoStore {
   groupMembers: Market['groupMembers']
   carInterestContacts: { groupId: string; userId: string; phone: string }[]
   offerMembers: Market['offerMembers']
+  pastOfferMembers?: { offerId: string; userId: string; pieces: number; removed: boolean }[]
   conversationMembers: Market['conversationMembers']
   saved: { kind: 'offer' | 'group'; targetId: string; userId: string }[]
   interests: { quoteId: string; userId: string }[]

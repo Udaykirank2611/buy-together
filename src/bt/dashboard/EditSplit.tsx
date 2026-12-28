@@ -46,6 +46,7 @@ function EditDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const expiry = localDate(new Date(offer.expiresAt));
+  const expired = Date.parse(offer.expiresAt) <= Date.now();
   const price = offerPiecePrice(offer);
   const locked = offer.joined > 1;
 
@@ -90,7 +91,7 @@ function EditDialog({
             ? offer.totalPrice
             : terms.totalPrice,
         expiresAt:
-          value("expiresAt") === expiry
+          value("expiresAt") === expiry && Date.parse(offer.expiresAt) > Date.now()
             ? offer.expiresAt
             : new Date(value("expiresAt") + "T23:59:59").toISOString(),
       };
@@ -116,7 +117,12 @@ function EditDialog({
       }}
     >
       <form className="bt-split-edit" onSubmit={save}>
-        <p>Interested buyers will be notified when you save changes. Your photos stay the same.</p>
+        <p>Current buyers will be notified when you save changes. Your photos stay the same.</p>
+        {expired && (
+          <p className="bt-info">
+            This offer expired on {expiry}. Choose a new expiry to publish your changes.
+          </p>
+        )}
         <fieldset disabled={busy}>
           <legend>Product</legend>
           <div className="bt-formgrid">
@@ -207,7 +213,7 @@ function EditDialog({
               name="expiresAt"
               min={localDate(new Date())}
               required
-              defaultValue={expiry}
+              defaultValue={expired ? "" : expiry}
             />
           </Field>
         </fieldset>

@@ -16,9 +16,10 @@ const filters = [
 function SplitRow({ split }: { split: SplitHistory }) {
   const posted = split.role === "posted";
   const status = splitStatus(split);
-  const accent = split.completedAt ? colors.green : ["Open", "Full"].includes(status) ? colors.blue : colors.muted;
+  const accent = status === "Completed" ? colors.green : ["Open", "Full"].includes(status) ? colors.blue : colors.muted;
   const partner = split.partners[0]?.name || "Community member";
-  const action = needsRating(split) ? "Rate this split" : split.canComplete ? "Mark as completed" : "";
+  const action = posted ? "Interested people" : needsRating(split) ? "Rate seller" : "View split";
+  const current = split.partners.filter(person => !person.left).length;
   const open = (history = false) => router.push({
     pathname: "/listing", params: { kind: "offer", id: split.id, ...(history ? { history: "1" } : {}) },
   });
@@ -27,15 +28,16 @@ function SplitRow({ split }: { split: SplitHistory }) {
       <TouchableOpacity accessibilityRole="button" accessibilityLabel={"View offer " + split.title}
         style={s.details} onPress={() => open()}>
       <View style={s.row}>
-        <Text style={[s.caption, s.flex]}>{posted ? "Posted" : "Joined"} · {splitDate(split.completedAt ?? split.createdAt)}</Text>
+        <Text style={[s.caption, s.flex]}>{posted ? "Posted" : "Joined"} · {splitDate(split.left ? split.createdAt : split.completedAt ?? split.createdAt)}</Text>
         <Text weight="bold" style={[s.caption, { color: accent }]}>{status}</Text>
       </View>
       <View style={s.row}>
         <View style={s.flex}>
           <Text weight="bold" style={s.title} numberOfLines={2}>{split.title}</Text>
           <Text numberOfLines={1} style={s.meta}>
-            {money(sharePrice(split))} share
-            {split.partners.length ? " · With " + partner + (split.partners.length > 1 ? " +" + (split.partners.length - 1) : "") : ""}
+            {!split.left && money(sharePrice(split)) + " share · "}
+            {posted ? current + " joined" + (current < split.partners.length ? " · " + (split.partners.length - current) + " left" : "") :
+              "Seller · " + partner}
           </Text>
         </View>
         <Icon name="chevron_right" size={22} color={colors.muted} />
@@ -43,9 +45,9 @@ function SplitRow({ split }: { split: SplitHistory }) {
       </TouchableOpacity>
       <View style={s.actions}>
         <EditSplitLink offer={split} owner={posted} />
-        {!!action && <TouchableOpacity accessibilityRole="button" style={s.action} onPress={() => open(true)}>
+        <TouchableOpacity accessibilityRole="button" style={s.action} onPress={() => open(true)}>
           <Text weight="bold" style={s.link}>{action}</Text>
-        </TouchableOpacity>}
+        </TouchableOpacity>
       </View>
     </View>
   );

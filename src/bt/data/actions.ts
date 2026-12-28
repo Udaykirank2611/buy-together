@@ -24,7 +24,8 @@ export function changeMembership(
   pieces = 1,
   removedUser?: string,
 ) {
-  const actor = removedUser ?? demoActor(s),
+  const viewer = demoActor(s),
+    actor = removedUser ?? viewer,
     group = kind === 'group',
     listing = (group ? s.groups : s.offers).find((l) => l.id === id)
   if (!listing) throw new Error('Listing no longer available.')
@@ -86,7 +87,13 @@ export function changeMembership(
     } else {
       const offer = listing as Offer
       const member = s.offerMembers.find((m) => m.offerId === id && m.userId === actor)
-      offer.claimedPieces = offer.quantity - remainingOfferPieces(offer) - (member?.pieces ?? offer.quantity / offer.capacity)
+      const released = member?.pieces ?? offer.quantity / offer.capacity
+      offer.claimedPieces = offer.quantity - remainingOfferPieces(offer) - released
+      const previous = (s.pastOfferMembers ??= [])
+      const saved = previous.find(m => m.offerId === id && m.userId === actor)
+      const departed = { offerId: id, userId: actor, pieces: released, removed: viewer !== actor }
+      if (saved) Object.assign(saved, departed)
+      else previous.push(departed)
       s.offerMembers = s.offerMembers.filter(
         (m) => m.offerId !== id || m.userId !== actor,
       )
@@ -105,7 +112,10 @@ export function changeMembership(
       listing.joined >= listing.capacity ? 'Ready for Quotations' : 'Recruiting'
   if (!group && ['Open', 'Full'].includes(listing.status))
     listing.status = remainingOfferPieces(listing as Offer) === 0 || listing.joined >= listing.capacity ? 'Full' : 'Open'
-  activity(s, actor, (joining ? 'Joined ' : 'Left ') + listing.title)
+  if (removedUser) {
+    activity(s, viewer, 'Removed a buyer from ' + listing.title)
+    notify(s, actor, 'Offer participation ended', listing.title, '/dashboard/offers/' + id)
+  } else activity(s, actor, (joining ? 'Joined ' : 'Left ') + listing.title)
   if (joining && actor !== listing.ownerId)
     notify(
       s,

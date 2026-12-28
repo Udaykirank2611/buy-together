@@ -35,9 +35,9 @@ export default function ListingScreen() {
   const result = lookup && direct?.key === key ? direct : undefined;
   const item = cached ?? result?.item;
   const split = kind === "offer" && user ? splits.find(row => row.id === id) : undefined;
-  // Opening a chat avatar or a joined card always starts on the original ad.
-  // Only the explicit management/rating action starts on the receipt.
-  if (split && manage) {
+  // Prefer the original ad when opening a chat or history card. If a former
+  // member can only see the private history, they can still rate the seller.
+  if (split && (manage || (result && !result.failed && !item && !error))) {
     return <Page requireAccount>
       <SplitReceipt key={split.id} split={split}
         back={item && history !== "1" ? () => setManage(false) : back}

@@ -160,7 +160,9 @@ export function Details({ item, saved, joined, back, toggleSave, refresh, openCh
   const lock = useRef(false);
   const isRoom = item.type === "room";
   const owner = !!user && user.id === item.ownerId;
-  const member = !isRoom && (owner || joined || !!split);
+  // History also includes people who left. Only active members can open the discussion or release a reservation.
+  const member = !isRoom && (owner || (split ? !split.left : joined));
+  const rateSeller = !owner && split && needsRating(split);
   const completed = item.type === "offer" && !!(split?.completedAt || item.completedAt);
   const reviewOnly = item.type === "offer" && ["Processing", "Rejected"].includes(item.status);
   const room = useRequests(isRoom ? user?.id : undefined);
@@ -284,12 +286,12 @@ export function Details({ item, saved, joined, back, toggleSave, refresh, openCh
           )}
         </View>
         <Price item={item} />
-        {item.type === "offer" && member && (
+        {item.type === "offer" && (member || !!split) && (
           <Pressable accessibilityRole="button" style={s.manage} onPress={manageSplit}>
-            <Icon name="receipt_long" color={colors.blue} size={21} />
+            <Icon name={owner ? "group" : rateSeller ? "star" : "receipt_long"} color={colors.blue} size={21} />
             <Text weight="bold" style={[s.distanceValue, s.flex]}>
-              {completed ? split && needsRating(split) ? "Rate this split" : "View split receipt" :
-                owner ? "Manage split" : "View my reservation"}
+              {owner ? "Interested people" : rateSeller ? "Rate seller" :
+                split?.left ? "View my rating" : completed ? "View split receipt" : "View my reservation"}
             </Text>
             <Icon name="chevron_right" color={colors.blue} size={21} />
           </Pressable>

@@ -42,13 +42,21 @@ function SplitRows({ rows, open }: { rows: SplitHistory[]; open?: (id: string) =
             )}
             <div className="bt-split-main">
               <div className="bt-row bt-wrap">
-                <span className={split.completedAt ? "bt-rated" : "bt-split-status"}>
-                  {split.completedAt && <CheckCircle2 size={13} />}
+                <span
+                  className={
+                    split.left
+                      ? "bt-former-member"
+                      : split.completedAt
+                        ? "bt-rated"
+                        : "bt-split-status"
+                  }
+                >
+                  {!split.left && split.completedAt && <CheckCircle2 size={13} />}
                   {status}
                 </span>
                 <small>
-                  {niceDate(split.completedAt || split.createdAt)} ·{" "}
-                  {split.role === "posted" ? "You posted" : "You joined"}
+                  {niceDate(split.left ? split.createdAt : (split.completedAt ?? split.createdAt))}{" "}
+                  · {split.role === "posted" ? "You posted" : "You joined"}
                 </small>
               </div>
               <h3>
@@ -58,11 +66,17 @@ function SplitRows({ rows, open }: { rows: SplitHistory[]; open?: (id: string) =
               {item?.reviewReason && <small className="bt-split-reason">{item.reviewReason}</small>}
             </div>
             <div className="bt-split-cost">
-              <small>Your share</small>
-              <strong>{money(sharePrice(split))}</strong>
-              <small>
-                {split.pieces} of {split.quantity} pieces
-              </small>
+              {split.left ? (
+                <small>No active reservation</small>
+              ) : (
+                <>
+                  <small>Your share</small>
+                  <strong>{money(sharePrice(split))}</strong>
+                  <small>
+                    {split.pieces} of {split.quantity} pieces
+                  </small>
+                </>
+              )}
             </div>
             <div className="bt-split-cta">
               <SplitAction split={split} open={open && (() => open(split.id))} />
@@ -145,7 +159,7 @@ export function MyOffers() {
       <Heading
         kicker="Split history"
         title="My offers"
-        sub="Track offers you posted or joined. After a purchase, the organizer can mark the split as completed."
+        sub="Track your offers, manage interested buyers and rate the people you’ve dealt with."
         action={
           <Link className="bt-btn bt-primary" to="/dashboard/offers/new">
             <Plus size={17} /> Create split offer
@@ -212,11 +226,11 @@ export function MyOffers() {
           {search || status
             ? "Try a different search or status."
             : tab === "rate"
-              ? "When a split is completed, you can rate the person you met."
+              ? "You’re up to date. New buyers and sellers you connect with will appear here."
               : "Offers you post or join will appear in your split history."}
         </Empty>
       )}
-      {selected && (selected.canComplete || selected.completedAt) && (
+      {selected && (selected.role === "posted" || selected.partners.length > 0) && (
         <SplitDialog key={selected.id} split={selected} close={() => update("offer", "")} />
       )}
     </>

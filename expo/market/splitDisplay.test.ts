@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { SplitHistory } from "./splitData.ts";
-import { needsRating, sharePrice, splitList, splitStatus } from "./splitDisplay.ts";
+import { canRemoveBuyer, needsRating, sharePrice, splitList, splitStatus } from "./splitDisplay.ts";
 
 const split: SplitHistory = {
   id: "a", title: "Sharing groceries", city: "Hyderabad", store: "Market", image: "",
@@ -11,18 +11,39 @@ const split: SplitHistory = {
 };
 const complete = { ...split, id: "b", role: "joined" as const, completedAt: "2026-06-29T00:00Z" };
 
-test("posted and joined retain completed splits, but only verified completions qualify for ratings", () => {
+test("posted and joined splits allow ratings independently of completion", () => {
   const original = [split, complete];
   assert.deepEqual(splitList(original).map((s) => s.id), ["b", "a"]);
   assert.deepEqual(original.map((s) => s.id), ["a", "b"]);
   assert.deepEqual(splitList(original, "posted"), [split]);
   assert.deepEqual(splitList(original, "joined"), [complete]);
   assert.deepEqual(splitList(original, "completed"), [complete]);
-  assert.deepEqual(splitList(original, "rate"), [complete]);
-  assert.equal(needsRating(split), false);
+  assert.deepEqual(splitList(original, "rate"), [complete, split]);
+  assert.equal(needsRating(split), true);
   assert.equal(splitStatus(split), "Closed");
   assert.equal(splitStatus(complete), "Completed");
   assert.equal(sharePrice(split), 400);
+});
+
+test("leaving keeps seller ratings available without claiming a later completion", () => {
+  const left = { ...complete, pieces: 0, left: true };
+  assert.equal(splitStatus(left), "Left");
+  assert.deepEqual(splitList([left], "joined"), [left]);
+  assert.deepEqual(splitList([left], "completed"), []);
+  assert.deepEqual(splitList([left], "rate"), [left]);
+  assert.equal(needsRating({ ...left, partners: [{ ...left.partners[0], stars: 3 }] }), false);
+});
+
+test("an owner can remove current buyers only, and still rate past buyers", () => {
+  const current = { ...split.partners[0], left: false, pieces: 2 };
+  const past = { ...current, id: "past", left: true };
+  const active = { ...split, status: "Full", partners: [current, past] };
+  assert.equal(canRemoveBuyer(active, current), true);
+  assert.equal(canRemoveBuyer(active, past), false);
+  assert.equal(canRemoveBuyer(active, { ...current, id: "unrelated" }), false);
+  assert.equal(canRemoveBuyer({ ...active, role: "joined" }, current), false);
+  assert.equal(canRemoveBuyer({ ...active, completedAt: complete.completedAt }, current), false);
+  assert.equal(needsRating({ ...active, partners: [past] }), true);
 });
 
 test("a completed split stays pending until every other party is rated", () => {

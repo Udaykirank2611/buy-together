@@ -2,11 +2,15 @@ import type { GetOfferOutput } from "@/lib/api.gen";
 import { adPlace, newDraft, offerDetails, type Draft } from "./adPayload";
 import type { AdLocation } from "./adPin";
 
-type OfferStatus = { id: string; status: string; completedAt?: string | null; expiresAt: string };
+type OfferStatus = {
+  id: string; status: string; completedAt?: string | null; expiresAt: string;
+  deletedAt?: string | null; imageReview?: string | null;
+};
 
 export function canEditSplit(offer: OfferStatus, owner: boolean) {
-  return owner && !offer.completedAt && (offer.status === "Open" || offer.status === "Full")
-    && Date.parse(offer.expiresAt) > Date.now();
+  return owner && !offer.completedAt && !offer.deletedAt &&
+    (offer.status === "Open" || offer.status === "Full") &&
+    offer.imageReview !== "processing" && offer.imageReview !== "rejected";
 }
 
 export type OwnedSplit = OfferStatus & Pick<GetOfferOutput,
@@ -45,7 +49,10 @@ export function splitEditPayload(offer: OwnedSplit, draft: Draft, location: AdLo
     title, brand, category, description, store, meetingArea, offerType, originalPrice, quantity, ownerPieces,
     ...adPlace(location), capacity: resized ? quantity : offer.capacity, minParticipants: offer.minParticipants,
     totalPrice: resized || details.pricePerPiece !== unitPrice(offer) ? details.totalPrice : offer.totalPrice,
-    expiresAt: draft.date.toDateString() === new Date(offer.expiresAt).toDateString() ? offer.expiresAt : details.expiresAt,
+    // Only retain a precise legacy time when it is still in the future.
+    // An offer which expired earlier today can be renewed through tonight.
+    expiresAt: Date.parse(offer.expiresAt) > Date.now() &&
+      draft.date.toDateString() === new Date(offer.expiresAt).toDateString() ? offer.expiresAt : details.expiresAt,
   };
   if (!(Object.keys(changes) as (keyof typeof changes)[]).some(key => changes[key] !== offer[key])) {
     throw new Error("Change at least one detail before saving.");

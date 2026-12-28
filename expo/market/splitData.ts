@@ -1,6 +1,13 @@
 // The website also imports this dependency-free client. Keep Expo's checkout self-contained.
 export type RatingSummary = { average: number; count: number };
-export type SplitPartner = { id: string; name: string; avatar: string; stars: number | null };
+export type SplitPartner = {
+  id: string;
+  name: string;
+  avatar: string;
+  stars: number | null;
+  pieces?: number;
+  left?: boolean;
+};
 export type SplitHistory = {
   id: string;
   title: string;
@@ -11,6 +18,7 @@ export type SplitHistory = {
   expiresAt: string;
   status: string;
   role: "posted" | "joined";
+  left?: boolean;
   pieces: number;
   quantity: number;
   totalPrice: number;

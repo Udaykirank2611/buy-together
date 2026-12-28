@@ -10,7 +10,7 @@ import { cityName } from "./geo";
 
 type ListingCoordinates = { lat: number | null; lng: number | null };
 type Group = GetGroupOutput & ListingCoordinates & { type: "group"; ownerId: string | null };
-type Offer = GetOfferOutput & ListingCoordinates & { type: "offer"; ownerId: string | null; joined: number; capacity: number; completedAt?: string | null };
+type Offer = GetOfferOutput & ListingCoordinates & { type: "offer"; ownerId: string | null; joined: number; capacity: number; completedAt?: string | null; imageReview?: string | null };
 type Room = GetRoomOutput & { type: "room"; ownerId: string | null; status: string; expiresAt: string | null };
 export type Listing = Group | Offer | Room;
 export const listingKey = (item: Listing) => item.type + ":" + item.id;
@@ -82,7 +82,7 @@ async function groups(ids?: string[], cursor?: Cursor, scope?: Scope) {
 
 async function offers(userId?: string, ids?: string[], cursor?: Cursor, scope?: Scope) {
   const query = supabase.from("offers")
-    .select("id,ownerId,title,brand,category,image,description,city,area,lat,lng,meetingArea,store,offerType,originalPrice,totalPrice,quantity,claimedPieces,joined,capacity,status,expiresAt,createdAt,completedAt");
+    .select("id,ownerId,title,brand,category,image,description,city,area,lat,lng,meetingArea,store,offerType,originalPrice,totalPrice,quantity,claimedPieces,joined,capacity,status,expiresAt,createdAt,completedAt,imageReview");
   // Participants can still return to an existing discussion after reserving the final piece.
   const visible = ids ? query.in("id", ids) :
     (userId ? query.in("status", ["Open", "Full"]) : query.eq("status", "Open")).gt("expiresAt", new Date().toISOString());

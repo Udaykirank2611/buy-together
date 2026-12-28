@@ -135,7 +135,7 @@ export function Overview() {
     },
     {
       title: 'Completed splits',
-      value: m.splitsError ? '—' : m.splits.filter((s) => s.completedAt).length,
+      value: m.splitsError ? '—' : m.splits.filter((s) => s.completedAt && !s.left).length,
       icon: CircleCheck,
       color: 'amber',
     },

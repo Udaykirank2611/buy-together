@@ -176,7 +176,7 @@ export function Profile() {
                 </div>
                 <div>
                   <dt>Completed splits</dt>
-                  <dd>{m.splits.filter((s) => s.completedAt).length}</dd>
+                  <dd>{m.splits.filter((s) => s.completedAt && !s.left).length}</dd>
                 </div>
               </>
             )}
