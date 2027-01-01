@@ -1,5 +1,12 @@
-import { useState } from 'react'
-import { Calculator as CalculatorIcon, Plus, Trash2 } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import {
+  Calculator as CalculatorIcon,
+  ChevronUp,
+  MailPlus,
+  Plus,
+  Trash2,
+} from 'lucide-react'
+import DealInvitation from './DealInvitation'
 import { exactShares } from './split'
 import { allocateItems, calculateSavings, money } from '../data/domain'
 type Item = {
@@ -28,24 +35,35 @@ const firstItems: Item[] = [
 export default function Calculator() {
   const [v, setV] = useState(['2500', '2', '4000', '2']),
     [itemMode, setMode] = useState(false),
-    [items, setItems] = useState(firstItems)
-  const n = v.map(Number),
+    [items, setItems] = useState(firstItems),
+    [showInvite, setShowInvite] = useState(false)
+  const preview = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (showInvite) preview.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [showInvite])
+
+  const [price, quantity, offer, participants] = v.map(Number)
+  const unitPaise = Math.round(price * 100),
+    offerPaise = Math.round(offer * 100),
+    originalPaise = unitPaise * quantity,
     valid =
       v.every((x) => x.trim() !== '') &&
-      n.every(Number.isFinite) &&
-      Number.isSafeInteger(Math.round(n[0] * 100) * n[1]) &&
-      Number.isSafeInteger(Math.round(n[2] * 100)) &&
-      n[0] > 0 &&
-      n[2] >= 0 &&
-      n[2] <= (Math.round(n[0] * 100) * n[1]) / 100 &&
-      Number.isInteger(n[1]) &&
-      n[1] >= 1 &&
-      Number.isInteger(n[3]) &&
-      n[3] >= 1 &&
-      n[3] <= n[1],
-    divisible = valid && n[1] % n[3] === 0
-  const s = divisible ? calculateSavings(n[0], n[1], n[2], n[3]) : null
-  const shares = s ? exactShares(n[2], n[3]) : null
+      Number.isSafeInteger(originalPaise) &&
+      unitPaise > 0 &&
+      price === unitPaise / 100 &&
+      offerPaise >= 0 &&
+      offerPaise <= originalPaise &&
+      offer === offerPaise / 100 &&
+      Number.isSafeInteger(quantity) &&
+      quantity >= 1 &&
+      Number.isSafeInteger(participants) &&
+      participants >= 1 &&
+      participants <= quantity,
+    divisible = valid && quantity % participants === 0
+  const s = divisible
+    ? calculateSavings(price, quantity, offer, participants)
+    : null
+  const shares = s ? exactShares(offer, participants) : null
   const itemsValid =
     items.length &&
     items.every(
@@ -118,7 +136,7 @@ export default function Calculator() {
                     {label}
                     <input
                       type="number"
-                      min={i === 2 ? 0 : 1}
+                      min={i === 0 ? 0.01 : i === 2 ? 0 : 1}
                       step={i === 0 || i === 2 ? '.01' : '1'}
                       value={v[i]}
                       onChange={(e) =>
@@ -131,11 +149,19 @@ export default function Calculator() {
               {s ? (
                 <div className="bt-results" aria-live="polite">
                   <div>
-                    <span>Each participant pays</span>
+                    <span>
+                      {shares?.higherCount
+                        ? 'Average payment'
+                        : 'Each participant pays'}
+                    </span>
                     <strong>{money(s.paymentPerParticipant)}</strong>
                   </div>
                   <div>
-                    <span>Each participant saves</span>
+                    <span>
+                      {shares?.higherCount
+                        ? 'Average savings'
+                        : 'Each participant saves'}
+                    </span>
                     <strong>{money(s.savingsPerParticipant)}</strong>
                   </div>
                   <p>
@@ -156,9 +182,32 @@ export default function Calculator() {
                 <p className="bt-form-hint" role="status">
                   {valid
                     ? 'The quantities cannot be divided equally. Choose item allocation.'
-                    : 'Enter valid quantities and an offer total within the regular price.'}
+                    : 'Use whole quantities and prices with up to two decimals. The offer cannot exceed the regular total.'}
                 </p>
               )}
+              <button
+                type="button"
+                className={
+                  'bt-btn bt-invite-toggle' +
+                  (showInvite && s ? ' outline' : '')
+                }
+                disabled={!s}
+                aria-expanded={showInvite && !!s}
+                aria-controls={showInvite && s ? 'deal-invitation' : undefined}
+                onClick={() => setShowInvite(!showInvite)}
+              >
+                {showInvite && s ? (
+                  <>
+                    <ChevronUp aria-hidden />
+                    Hide invite
+                  </>
+                ) : (
+                  <>
+                    <MailPlus aria-hidden />
+                    Generate Invite
+                  </>
+                )}
+              </button>
             </>
           ) : (
             <>
@@ -236,6 +285,23 @@ export default function Calculator() {
             </>
           )}
         </div>
+        {!itemMode && showInvite && s && shares && (
+          <section
+            id="deal-invitation"
+            ref={preview}
+            className="bt-invite"
+            aria-label="Invitation preview"
+          >
+            <DealInvitation
+              originalPaise={originalPaise}
+              quantity={quantity}
+              offer={offer}
+              participants={participants}
+              savings={s}
+              shares={shares}
+            />
+          </section>
+        )}
       </div>
     </section>
   )
