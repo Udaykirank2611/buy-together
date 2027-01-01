@@ -1196,8 +1196,8 @@
 }
 .bt-calc {
   background: #f0f3ff;
-  grid-template-columns: 0.8fr 1.2fr;
-  gap: 6%;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: 24px 6%;
 }
 .bt-calc-copy small {
   display: block;
@@ -1247,6 +1247,7 @@
 }
 .bt-results div {
   display: grid;
+  grid-template-rows: 1fr auto;
   gap: 4px;
 }
 .bt-results span {
@@ -1262,6 +1263,168 @@
   grid-column: 1/-1;
   font-size: 10px;
   color: #4b695f;
+}
+.bt-input-grid label,
+.bt-input-grid input,
+.bt-results div {
+  min-width: 0;
+}
+.bt-results strong,
+.bt-invite {
+  overflow-wrap: anywhere;
+}
+.bt-invite-toggle {
+  width: 100%;
+  margin-top: 16px;
+}
+.bt-invite {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  background: white;
+  border: 1px solid #dce3f2;
+  border-radius: 18px;
+  box-shadow: 0 10px 30px #233f8610;
+  animation: bt-open 0.22s ease-out;
+  scroll-margin-bottom: 48px;
+}
+.bt-invite-cover,
+.bt-invite-body {
+  min-width: 0;
+  padding: clamp(20px, 2.4vw, 34px);
+}
+.bt-invite-cover {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 14px;
+  border-radius: 17px 0 0 17px;
+  background:
+    radial-gradient(circle at 106% 106%, #ffffff0c 23%, transparent 23.2% 30%, #ffffff0c 30.2% 37%, transparent 37.2%),
+    linear-gradient(125deg, #132b5d, #224db8);
+  color: white;
+}
+.bt-invite-cover .bt-home-kicker {
+  color: #c3dcff;
+  margin: 0;
+}
+.bt-invite-cover h3 {
+  max-width: 17ch;
+  font-size: clamp(21px, 2.05vw, 32px);
+  line-height: 1.23;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+.bt-invite-cover p {
+  color: #e3ecff;
+  font-size: 14px;
+  line-height: 1.6;
+  max-width: 36ch;
+}
+.bt-invite-brand {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  font-size: 11px;
+  color: #c3dcff;
+  margin-top: 8px;
+}
+.bt-invite .bt-brand {
+  font-size: 16px;
+  letter-spacing: -1px;
+  gap: 4px;
+}
+.bt-invite .bt-brand svg {
+  width: 24px;
+  height: 24px;
+}
+.bt-invite dl > div,
+.bt-invite dt,
+.bt-invite-feedback {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.bt-invite dl > div {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding-block: 8px;
+  font-size: 14px;
+  color: var(--bt-muted);
+}
+.bt-invite dt svg {
+  color: #4764a1;
+}
+.bt-invite dd {
+  margin-left: auto;
+  font: 750 16px/1.35 var(--bt-fig);
+  font-variant-numeric: tabular-nums;
+  color: var(--bt-ink);
+}
+.bt-invite dl > div:last-child {
+  border-top: 1px dashed #cedbec;
+  margin-top: 5px;
+  padding-top: 13px;
+}
+.bt-invite dl > div:last-child :is(dt, svg, dd) {
+  color: #097252;
+  font-weight: 700;
+}
+.bt-invite-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+.bt-invite-actions .bt-btn {
+  flex: 1 1 auto;
+  padding-inline: 12px;
+  min-height: 46px;
+  height: auto;
+  white-space: normal;
+}
+.bt-invite .bt-whatsapp {
+  background: #087953;
+  border-color: #087953;
+}
+.bt-invite .bt-whatsapp:hover {
+  background: #056242;
+}
+.bt-invite-feedback:not(:empty) {
+  justify-content: center;
+  color: #096444;
+  margin-top: 12px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.bt-invite textarea {
+  width: 100%;
+  padding: 12px;
+  margin-top: 10px;
+  border: 1px solid #cdd8e7;
+  border-radius: 10px;
+  font-size: 14px;
+}
+@media (max-width: 700px) {
+  .bt-invite {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bt-invite-cover {
+    border-radius: 17px 17px 0 0;
+    gap: 9px;
+  }
+  .bt-invite-body {
+    padding: 12px 16px 16px;
+  }
+  .bt-invite dl > div {
+    font-size: 13px;
+    gap: 4px;
+  }
+  .bt-invite dd {
+    font-size: 14px;
+  }
 }
 .bt-form-hint,
 .bt-allocation p {
